@@ -52,8 +52,11 @@ namespace Samples.Shared
             Path.Combine(Application.dataPath, "SampleAssets/Synthetic");
         private static string DefaultFromBlenderDirectory =>
             Path.Combine(Application.dataPath, "SampleAssets/FromBlender");
+        // Same root and filter as the Characters test harness (CharacterSamples' CharacterManifest.All).
         private static string DefaultCharactersDirectory =>
-            Path.Combine(Application.dataPath, "SampleAssets/Characters");
+            System.Environment.GetEnvironmentVariable("KHR_CHARACTERS_DIR") is string dir && dir.Length > 0
+                ? dir
+                : Path.Combine(Application.dataPath, "SampleAssets/Characters");
 
         /// <summary>Catalog label of the KHR_character sample characters (<c>SampleAssets/Characters</c>).</summary>
         public const string CharactersSourceLabel = "Characters";
@@ -93,10 +96,11 @@ namespace Samples.Shared
         //                       is empty, its enumeration is empty and no dropdown entries appear.
         //                       Once you run "Generate Sample Characters" the entries populate.
         //   * ``FromBlender`` — the khr_character_blender addon's fixture matrix.
-        //   * ``Characters``  — the KHR_character sample characters, one folder per character
-        //                       (``<name>/<name>.glb``). Registers only when the directory exists, and
-        //                       lists only real GLBs: CI checks out that tree without its LFS content
-        //                       and deletes the pointer GLBs.
+        //   * ``Characters``  — the KHR_character sample characters, one folder per character with a
+        //                       ``character.json`` naming its GLB (``KHR_CHARACTERS_DIR`` overrides the
+        //                       root, ``KHR_CHARACTERS`` filters by name, as in the Characters tests).
+        //                       Registers only when the directory exists, and lists only real GLBs: CI
+        //                       checks out that tree without its LFS content and deletes the pointer GLBs.
         //
         // The hero character is a single FILE, not a directory, so it stays out of the catalog and
         // remains a first-class named path via ``HeroAbsolutePath``. Everything else that's directory-
@@ -114,8 +118,8 @@ namespace Samples.Shared
             /// FromBlender). Auto-detected entries cannot be removed via the runtime UI — they'll just
             /// re-register on next session — but they can be hidden by clearing PlayerPrefs.</summary>
             public bool AutoDetected;
-            /// <summary>True when the source holds one folder per asset, ``<name>/<name>.glb`` (see
-            /// <see cref="EnumerateCharacterFolders"/>), instead of files directly under the directory.</summary>
+            /// <summary>True when the source holds one folder per asset described by a ``character.json`` (see
+            /// <see cref="CharacterGlbPaths"/>), instead of files directly under the directory.</summary>
             public bool OneFolderPerAsset;
 
             /// <summary>Enumerate every ``.glb`` / ``.gltf`` file directly under this source
@@ -127,7 +131,7 @@ namespace Samples.Shared
                     yield break;
                 if (OneFolderPerAsset)
                 {
-                    foreach (var f in EnumerateCharacterFolders(Directory))
+                    foreach (var f in CharacterGlbPaths(Directory))
                         yield return f;
                     yield break;
                 }
@@ -149,15 +153,22 @@ namespace Samples.Shared
             };
         }
 
+        private const string CharacterManifestSchema = "khr-character-unity-test/1";
+
         /// <summary>
-        /// Absolute paths of <c>&lt;root&gt;/&lt;name&gt;/&lt;name&gt;.glb</c>, sorted by folder name. Folders Unity
-        /// hides (a trailing <c>~</c>, such as <c>clips~</c>, or a leading <c>.</c>) and files that are not real GLBs
-        /// (see <see cref="IsRealGlb"/>; un-smudged Git-LFS pointers included) are skipped. Never throws: a missing or
-        /// unreadable root yields what was found so far.
+        /// Absolute GLB paths of the characters under <paramref name="root"/>, sorted by folder name: one per folder
+        /// whose <c>character.json</c> (schema <c>khr-character-unity-test/1</c>) names a GLB in that folder.
+        /// The environment variable <c>KHR_CHARACTERS</c> (comma-separated manifest names) restricts the set. Folders
+        /// Unity hides (a trailing <c>~</c>, such as <c>clips~</c>, or a leading <c>.</c>), unreadable manifests and
+        /// GLBs that are not real (see <see cref="IsRealGlb"/>; un-smudged Git-LFS pointers included) are skipped.
+        /// Never throws: a missing or unreadable root yields what was found so far.
         /// </summary>
-        public static List<string> EnumerateCharacterFolders(string root)
+        public static List<string> CharacterGlbPaths(string root)
         {
             var result = new List<string>();
+            var only = new HashSet<string>(System.StringComparer.Ordinal);
+            foreach (var name in (System.Environment.GetEnvironmentVariable("KHR_CHARACTERS") ?? string.Empty).Split(','))
+                if (name.Trim().Length > 0) only.Add(name.Trim());
             try
             {
                 if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) return result;
@@ -165,15 +176,36 @@ namespace Samples.Shared
                 folders.Sort(System.StringComparer.Ordinal);
                 foreach (var folder in folders)
                 {
-                    string name = Path.GetFileName(folder);
-                    if (string.IsNullOrEmpty(name) || name.EndsWith("~") || name.StartsWith(".")) continue;
-                    string glb = Path.Combine(folder, name + ".glb");
-                    if (IsRealGlb(glb)) result.Add(glb);
+                    string folderName = Path.GetFileName(folder);
+                    if (string.IsNullOrEmpty(folderName)
+                        || folderName.EndsWith("~", System.StringComparison.Ordinal)
+                        || folderName.StartsWith(".", System.StringComparison.Ordinal)) continue;
+                    string glb = ManifestGlbPath(folder, only);
+                    if (glb != null && IsRealGlb(glb)) result.Add(glb);
                 }
             }
             catch (IOException) { }
             catch (System.UnauthorizedAccessException) { }
             return result;
+        }
+
+        // The GLB a folder's character.json names, or null when the manifest is absent, unreadable, of another
+        // schema, filtered out by name, or names a file outside the folder.
+        private static string ManifestGlbPath(string folder, HashSet<string> only)
+        {
+            string manifestPath = Path.Combine(folder, "character.json");
+            if (!File.Exists(manifestPath)) return null;
+            JObject manifest;
+            try { manifest = JObject.Parse(File.ReadAllText(manifestPath)); }
+            catch (Newtonsoft.Json.JsonException) { return null; }
+            catch (IOException) { return null; }
+            catch (System.UnauthorizedAccessException) { return null; }
+            if (manifest["schema"]?.Type != JTokenType.String || (string)manifest["schema"] != CharacterManifestSchema) return null;
+            string name = manifest["name"]?.Type == JTokenType.String ? (string)manifest["name"] : null;
+            if (only.Count > 0 && (name == null || !only.Contains(name))) return null;
+            string glb = manifest["glb"]?.Type == JTokenType.String ? (string)manifest["glb"] : null;
+            if (string.IsNullOrEmpty(glb) || Path.GetFileName(glb) != glb) return null;
+            return Path.Combine(folder, glb);
         }
 
         /// <summary>Registry of asset-source directories consumers (GlbViewer, tests) enumerate to find

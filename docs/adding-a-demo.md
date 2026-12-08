@@ -82,6 +82,8 @@ public IEnumerator MyDemo_DoesTheThing()
 }
 ```
 
+If your demo loads a character, offer the shared picker instead of a fixed file: resolve the path with `CharacterPicker.ResolvePath(explicitPath, out notice)` before loading, and add `CharacterPicker.AddReloadingPicker(ui, path, notice)` to the panel (a demo that swaps characters in place can use `CharacterPicker.AddPicker` or append `CharacterPicker.Entries()` to its own dropdown). Then add the scene to the `Demos` table in `Assets/Tests/SandboxCharacterPickerTests.cs`, with a non-default Synthetic fixture to pick and the number of characters the controller loads. `Demos_CoverEveryCatalogDemoThatLoadsACharacter` fails for any hub demo missing from that table.
+
 ## 5. Conventions
 
 - **Public-clean:** neutral names/comments only — no internal/vendor references; this is a public Khronos-community example.

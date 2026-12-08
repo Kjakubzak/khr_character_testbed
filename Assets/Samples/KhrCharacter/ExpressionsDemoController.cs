@@ -21,10 +21,11 @@ namespace Samples.Characters
         public string GlbPath;
 
         private Transform _contentRoot;
+        private string _pickNotice;
 
         private async void Start()
         {
-            GlbPath = CharacterPicker.ResolvePath(GlbPath, out string pickNotice);
+            GlbPath = CharacterPicker.ResolvePath(GlbPath, out _pickNotice);
             bool usingHero = string.IsNullOrEmpty(GlbPath) && CharacterLoader.WouldLoadHeroFor(expressionFeatures: true);
             string sceneName = SceneManager.GetActiveScene().name;
             string fallbackFile = DemoCatalog.FallbackFor(sceneName, "SC-FacePlus.glb");
@@ -70,7 +71,7 @@ namespace Samples.Characters
             panel.Bind(hub);
             if (panel.Ui != null)
             {
-                CharacterPicker.AddReloadingPicker(panel.Ui, GlbPath, pickNotice);
+                CharacterPicker.AddReloadingPicker(panel.Ui, GlbPath, _pickNotice);
                 panel.Ui.AddLabel(CharacterPicker.Blurb(GlbPath, usingHero, fallbackDisplay));
             }
             Caveats.Render(panel.Ui, Caveats.WithHeroStatus(Caveat.Draft, Caveat.HostDefinedWriterMix));
@@ -110,7 +111,7 @@ namespace Samples.Characters
         {
             var ui = DemoUiBuilder.Create("Expressions");
             ui.AddLabel(message);
-            CharacterPicker.AddReloadingPicker(ui, GlbPath, null);
+            CharacterPicker.AddReloadingPicker(ui, GlbPath, _pickNotice);
             ui.AddButton("Back to Hub", back.GoToHub);
         }
 

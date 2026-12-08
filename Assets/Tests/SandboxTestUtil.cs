@@ -74,24 +74,18 @@ namespace KhrCharacterTestbed.Tests
         ///
         /// The result is a stable, sorted array so NUnit's per-run test discovery names each
         /// case deterministically.</summary>
-        public static string[] AllCatalogFixturePaths()
-        {
-            var list = new List<string>();
-            foreach (var pair in CharacterLoader.AssetSourceCatalog.EnumerateAll())
-                if (!IsCharactersSource(pair.Source))
-                    list.Add(pair.Path);
-            list.Sort(System.StringComparer.Ordinal);
-            return list.ToArray();
-        }
+        public static string[] AllCatalogFixturePaths() => CatalogPaths(source => !IsCharactersSource(source));
 
         /// <summary>Sorted absolute paths the <see cref="CharacterLoader.CharactersSourceLabel"/> catalog source
         /// lists. Kept out of <see cref="AllCatalogFixturePaths"/> because those GLBs are Git-LFS data that CI does
         /// not check out; tests over them belong to the <c>Characters</c> category.</summary>
-        public static string[] CharactersSourceAssetPaths()
+        public static string[] CharactersSourceAssetPaths() => CatalogPaths(IsCharactersSource);
+
+        private static string[] CatalogPaths(System.Func<CharacterLoader.AssetSource, bool> include)
         {
             var list = new List<string>();
             foreach (var pair in CharacterLoader.AssetSourceCatalog.EnumerateAll())
-                if (IsCharactersSource(pair.Source))
+                if (include(pair.Source))
                     list.Add(pair.Path);
             list.Sort(System.StringComparer.Ordinal);
             return list.ToArray();

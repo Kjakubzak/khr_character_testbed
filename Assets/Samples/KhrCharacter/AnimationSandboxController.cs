@@ -63,8 +63,13 @@ namespace Samples.Characters
             _contentRoot = content.transform;
 
             var characterOptions = BuildCharacterOptions();
-            int pickedIndex = _characterPaths.IndexOf(CharacterPicker.ResolvePath(null, out _));
+            int pickedIndex = _characterPaths.IndexOf(CharacterPicker.ResolvePath(null, out string pickNotice));
             _characterDropdown = _ui.AddDropdown("Character", characterOptions, _ => { }, Mathf.Max(0, pickedIndex));
+            if (pickNotice != null)
+            {
+                _ui.AddLabel(pickNotice);
+                CharacterPicker.Selected = null;
+            }
             _ui.AddButton("Load character", async () => await LoadCurrentCharacter());
             _loaded = _ui.AddLabel("(no character loaded)");
 
