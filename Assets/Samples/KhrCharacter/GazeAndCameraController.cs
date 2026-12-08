@@ -35,6 +35,7 @@ namespace Samples.Characters
         private async void Start()
         {
             if (string.IsNullOrEmpty(BodyGlbPath)) BodyGlbPath = CharacterLoader.SyntheticPath("SC-Body.glb");
+            FaceGlbPath = CharacterPicker.ResolvePath(FaceGlbPath, out string pickNotice);
             bool usingHero = string.IsNullOrEmpty(FaceGlbPath) && CharacterLoader.WouldLoadHeroFor(expressionFeatures: true);
             string sceneName = SceneManager.GetActiveScene().name;
             string faceFallbackFile = DemoCatalog.FallbackFor(sceneName, "SC-Face.glb");
@@ -47,7 +48,8 @@ namespace Samples.Characters
             _gazeTarget = targetGo.transform;
             _ui = CreatePanel("Gaze & Camera");
             _ui.AddLabel("Gaze: move the target and the face follows. Camera: pick a camera hint.");
-            _ui.AddLabel(CharacterLoader.DemoCharacterBlurb(usingHero, faceFallbackDisplay));
+            CharacterPicker.AddReloadingPicker(_ui, FaceGlbPath, pickNotice);
+            _ui.AddLabel(CharacterPicker.Blurb(FaceGlbPath, usingHero, faceFallbackDisplay));
             BuildGazeControls();
             // The demo character drives gaze (the hero when it's a real GLB, else the catalog's face fallback) —
             // routed through LoadDemoCharacterAsync so it makes the SAME hero-vs-synthetic decision as everything

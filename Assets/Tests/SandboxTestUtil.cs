@@ -68,19 +68,31 @@ namespace KhrCharacterTestbed.Tests
                 expressionPolicy);
 
         /// <summary>Enumerate absolute paths of every fixture across every registered
-        /// <see cref="CharacterLoader.AssetSourceCatalog"/> source. Used with NUnit's
-        /// <c>[ValueSource]</c> for tests that iterate the full universe of discovered fixtures.
+        /// <see cref="CharacterLoader.AssetSourceCatalog"/> source except
+        /// <see cref="CharacterLoader.CharactersSourceLabel"/> (see <see cref="CharactersSourceAssetPaths"/>). Used with
+        /// NUnit's <c>[ValueSource]</c> for tests that iterate the full universe of discovered fixtures.
         ///
         /// The result is a stable, sorted array so NUnit's per-run test discovery names each
         /// case deterministically.</summary>
-        public static string[] AllCatalogFixturePaths()
+        public static string[] AllCatalogFixturePaths() => CatalogPaths(source => !IsCharactersSource(source));
+
+        /// <summary>Sorted absolute paths the <see cref="CharacterLoader.CharactersSourceLabel"/> catalog source
+        /// lists. Kept out of <see cref="AllCatalogFixturePaths"/> because those GLBs are Git-LFS data that CI does
+        /// not check out; tests over them belong to the <c>Characters</c> category.</summary>
+        public static string[] CharactersSourceAssetPaths() => CatalogPaths(IsCharactersSource);
+
+        private static string[] CatalogPaths(System.Func<CharacterLoader.AssetSource, bool> include)
         {
             var list = new List<string>();
             foreach (var pair in CharacterLoader.AssetSourceCatalog.EnumerateAll())
-                list.Add(pair.Path);
+                if (include(pair.Source))
+                    list.Add(pair.Path);
             list.Sort(System.StringComparer.Ordinal);
             return list.ToArray();
         }
+
+        private static bool IsCharactersSource(CharacterLoader.AssetSource source)
+            => source.AutoDetected && source.Label == CharacterLoader.CharactersSourceLabel;
 
         public sealed class SceneLoad : CustomYieldInstruction
         {
