@@ -68,8 +68,9 @@ namespace KhrCharacterTestbed.Tests
                 expressionPolicy);
 
         /// <summary>Enumerate absolute paths of every fixture across every registered
-        /// <see cref="CharacterLoader.AssetSourceCatalog"/> source. Used with NUnit's
-        /// <c>[ValueSource]</c> for tests that iterate the full universe of discovered fixtures.
+        /// <see cref="CharacterLoader.AssetSourceCatalog"/> source except
+        /// <see cref="CharacterLoader.CharactersSourceLabel"/> (see <see cref="CharactersSourceAssetPaths"/>). Used with
+        /// NUnit's <c>[ValueSource]</c> for tests that iterate the full universe of discovered fixtures.
         ///
         /// The result is a stable, sorted array so NUnit's per-run test discovery names each
         /// case deterministically.</summary>
@@ -77,10 +78,27 @@ namespace KhrCharacterTestbed.Tests
         {
             var list = new List<string>();
             foreach (var pair in CharacterLoader.AssetSourceCatalog.EnumerateAll())
-                list.Add(pair.Path);
+                if (!IsCharactersSource(pair.Source))
+                    list.Add(pair.Path);
             list.Sort(System.StringComparer.Ordinal);
             return list.ToArray();
         }
+
+        /// <summary>Sorted absolute paths the <see cref="CharacterLoader.CharactersSourceLabel"/> catalog source
+        /// lists. Kept out of <see cref="AllCatalogFixturePaths"/> because those GLBs are Git-LFS data that CI does
+        /// not check out; tests over them belong to the <c>Characters</c> category.</summary>
+        public static string[] CharactersSourceAssetPaths()
+        {
+            var list = new List<string>();
+            foreach (var pair in CharacterLoader.AssetSourceCatalog.EnumerateAll())
+                if (IsCharactersSource(pair.Source))
+                    list.Add(pair.Path);
+            list.Sort(System.StringComparer.Ordinal);
+            return list.ToArray();
+        }
+
+        private static bool IsCharactersSource(CharacterLoader.AssetSource source)
+            => source.AutoDetected && source.Label == CharacterLoader.CharactersSourceLabel;
 
         public sealed class SceneLoad : CustomYieldInstruction
         {
