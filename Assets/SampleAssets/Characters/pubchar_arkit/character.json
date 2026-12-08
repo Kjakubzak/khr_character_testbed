@@ -3,12 +3,11 @@
  "name": "pubchar_arkit",
  "glb": "pubchar_arkit.glb",
  "private": false,
- "source_sha256": "ed7fd8c1647e0fa5f8ec8242e6cf1f02ca528faab0f5912752b544738ad42a71",
+ "source_sha256": "a3ac50b55c97396c67efbce5a8f6aae4786372bdd24383a2c1fcb96e1d0ac382",
  "khr_character": true,
  "extensions_used": [
   "KHR_node_camera_hint",
   "KHR_node_lookat_target",
-  "KHR_materials_transmission",
   "KHR_materials_specular",
   "KHR_character_reference_pose",
   "KHR_character_expression_joint",
@@ -20,7 +19,7 @@
   "KHR_character_expression_mapping"
  ],
  "expect": {
-  "mesh_count": 16,
+  "mesh_count": 14,
   "skinned": true,
   "humanoid": true,
   "mapping_set": "vrm1_humanoid",
@@ -266,11 +265,6 @@
       "property": "/nodes/99/weights",
       "element": 0,
       "value": 1.0
-     },
-     {
-      "property": "/nodes/100/weights",
-      "element": 0,
-      "value": 1.0
      }
     ]
    },
@@ -284,12 +278,7 @@
       "value": 1.0
      },
      {
-      "property": "/nodes/102/weights",
-      "element": 0,
-      "value": 1.0
-     },
-     {
-      "property": "/nodes/103/weights",
+      "property": "/nodes/101/weights",
       "element": 0,
       "value": 1.0
      }
@@ -308,11 +297,6 @@
       "property": "/nodes/99/weights",
       "element": 1,
       "value": 1.0
-     },
-     {
-      "property": "/nodes/100/weights",
-      "element": 1,
-      "value": 1.0
      }
     ]
    },
@@ -326,12 +310,7 @@
       "value": 1.0
      },
      {
-      "property": "/nodes/102/weights",
-      "element": 1,
-      "value": 1.0
-     },
-     {
-      "property": "/nodes/103/weights",
+      "property": "/nodes/101/weights",
       "element": 1,
       "value": 1.0
      }
@@ -350,11 +329,6 @@
       "property": "/nodes/99/weights",
       "element": 2,
       "value": 1.0
-     },
-     {
-      "property": "/nodes/100/weights",
-      "element": 2,
-      "value": 1.0
      }
     ]
    },
@@ -368,12 +342,7 @@
       "value": 1.0
      },
      {
-      "property": "/nodes/102/weights",
-      "element": 2,
-      "value": 1.0
-     },
-     {
-      "property": "/nodes/103/weights",
+      "property": "/nodes/101/weights",
       "element": 2,
       "value": 1.0
      }
@@ -392,11 +361,6 @@
       "property": "/nodes/99/weights",
       "element": 3,
       "value": 1.0
-     },
-     {
-      "property": "/nodes/100/weights",
-      "element": 3,
-      "value": 1.0
      }
     ]
    },
@@ -410,12 +374,7 @@
       "value": 1.0
      },
      {
-      "property": "/nodes/102/weights",
-      "element": 3,
-      "value": 1.0
-     },
-     {
-      "property": "/nodes/103/weights",
+      "property": "/nodes/101/weights",
       "element": 3,
       "value": 1.0
      }
@@ -480,12 +439,12 @@
       "value": 1.0
      },
      {
-      "property": "/nodes/106/weights",
+      "property": "/nodes/104/weights",
       "element": 0,
       "value": 1.0
      },
      {
-      "property": "/nodes/108/weights",
+      "property": "/nodes/106/weights",
       "element": 0,
       "value": 1.0
      }
@@ -506,12 +465,12 @@
       "value": 1.0
      },
      {
-      "property": "/nodes/106/weights",
+      "property": "/nodes/104/weights",
       "element": 1,
       "value": 1.0
      },
      {
-      "property": "/nodes/108/weights",
+      "property": "/nodes/106/weights",
       "element": 1,
       "value": 1.0
      }
@@ -532,12 +491,12 @@
       "value": 1.0
      },
      {
-      "property": "/nodes/106/weights",
+      "property": "/nodes/104/weights",
       "element": 2,
       "value": 1.0
      },
      {
-      "property": "/nodes/108/weights",
+      "property": "/nodes/106/weights",
       "element": 2,
       "value": 1.0
      }
@@ -558,12 +517,12 @@
       "value": 1.0
      },
      {
-      "property": "/nodes/106/weights",
+      "property": "/nodes/104/weights",
       "element": 3,
       "value": 1.0
      },
      {
-      "property": "/nodes/108/weights",
+      "property": "/nodes/106/weights",
       "element": 3,
       "value": 1.0
      }
@@ -584,12 +543,12 @@
       "value": 1.0
      },
      {
-      "property": "/nodes/106/weights",
+      "property": "/nodes/104/weights",
       "element": 4,
       "value": 1.0
      },
      {
-      "property": "/nodes/108/weights",
+      "property": "/nodes/106/weights",
       "element": 4,
       "value": 1.0
      }
@@ -869,7 +828,7 @@
       "value": 1.0
      },
      {
-      "property": "/nodes/108/weights",
+      "property": "/nodes/106/weights",
       "element": 5,
       "value": 1.0
      }
