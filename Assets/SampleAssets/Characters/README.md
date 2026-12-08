@@ -4,7 +4,7 @@ Real characters carrying the KHR_character extension family (KhronosGroup/glTF P
 
 | Folder | Character | Extensions | Licence |
 |---|---|---|---|
-| `pubchar/` | Android, LOD2 (main sample). 90 joints, 52 mapped roles, `t_pose` + `a_pose`, 190 expressions, 17 `vrm1_expressions` presets, suppressions, 3 camera hints, look-at target. Clips: `face_expression`, `dance`, plus retargeted motion | KHR_character, _skeleton_mapping, _reference_pose, _expression (+ morphtarget, joint, mapping, suppression), KHR_node_camera_hint, KHR_node_lookat_target | CC BY-SA 4.0, Squarebit Studios |
+| `pubchar/` | Android, LOD2 (main sample). 90 joints, 52 mapped roles, `t_pose` + `a_pose`, 188 expressions, 17 `vrm1_expressions` presets, suppressions, 3 camera hints, look-at target. Clips: `face_expression`, `dance`, plus retargeted motion | KHR_character, _skeleton_mapping, _reference_pose, _expression (+ morphtarget, joint, mapping, suppression), KHR_node_camera_hint, KHR_node_lookat_target | CC BY-SA 4.0, Squarebit Studios |
 | `pubchar_arkit/` | Android, ARKit-52 variant: 52 ARKit-named morph expressions plus 4 eye-joint looks | as above | CC BY-SA 4.0, Squarebit Studios |
 | `goblin/` | Goblin. 49 roles, `t_pose`, 38 expressions, 10 presets, 8 camera hints from the authored cameras, look-at target, primitive visibility hints | as above + KHR_mesh_primitive_visibility_hint | CC BY-SA 4.0, Meta |
 | `proxy/`, `synthetic_face/` | Procedural test characters | subsets | CC0 1.0 |
