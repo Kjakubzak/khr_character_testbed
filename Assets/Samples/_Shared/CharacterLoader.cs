@@ -52,6 +52,11 @@ namespace Samples.Shared
             Path.Combine(Application.dataPath, "SampleAssets/Synthetic");
         private static string DefaultFromBlenderDirectory =>
             Path.Combine(Application.dataPath, "SampleAssets/FromBlender");
+        private static string DefaultCharactersDirectory =>
+            Path.Combine(Application.dataPath, "SampleAssets/Characters");
+
+        /// <summary>Catalog label of the KHR_character sample characters (<c>SampleAssets/Characters</c>).</summary>
+        public const string CharactersSourceLabel = "Characters";
 
         /// <summary>Absolute directory of the committed synthetic samples. Consults the catalog's
         /// "Synthetic" source if registered; falls back to the hardcoded project path otherwise —
@@ -82,12 +87,16 @@ namespace Samples.Shared
         // added via the runtime UI (which persists to PlayerPrefs so an added folder survives session
         // restart) or programmatically via ``AssetSourceCatalog.TryRegister``.
         //
-        // Two default sources auto-register on first access if their directories exist:
+        // Default sources auto-register on first access:
         //   * ``Synthetic``   — SampleCharacterFactory output (SC-*, VH-*). Registers whether or not
         //                       the SC-* / VH-* fixtures have been generated yet; if the directory
         //                       is empty, its enumeration is empty and no dropdown entries appear.
         //                       Once you run "Generate Sample Characters" the entries populate.
         //   * ``FromBlender`` — the khr_character_blender addon's fixture matrix.
+        //   * ``Characters``  — the KHR_character sample characters, one folder per character
+        //                       (``<name>/<name>.glb``). Registers only when the directory exists, and
+        //                       lists only real GLBs: CI checks out that tree without its LFS content
+        //                       and deletes the pointer GLBs.
         //
         // The hero character is a single FILE, not a directory, so it stays out of the catalog and
         // remains a first-class named path via ``HeroAbsolutePath``. Everything else that's directory-
@@ -105,18 +114,66 @@ namespace Samples.Shared
             /// FromBlender). Auto-detected entries cannot be removed via the runtime UI — they'll just
             /// re-register on next session — but they can be hidden by clearing PlayerPrefs.</summary>
             public bool AutoDetected;
+            /// <summary>True when the source holds one folder per asset, ``<name>/<name>.glb`` (see
+            /// <see cref="EnumerateCharacterFolders"/>), instead of files directly under the directory.</summary>
+            public bool OneFolderPerAsset;
 
             /// <summary>Enumerate every ``.glb`` / ``.gltf`` file directly under this source
-            /// (non-recursive). Returns empty if the directory is missing.</summary>
+            /// (non-recursive), or every per-folder GLB when <see cref="OneFolderPerAsset"/> is set.
+            /// Returns empty if the directory is missing.</summary>
             public IEnumerable<string> EnumerateAssets()
             {
                 if (string.IsNullOrEmpty(Directory) || !System.IO.Directory.Exists(Directory))
                     yield break;
+                if (OneFolderPerAsset)
+                {
+                    foreach (var f in EnumerateCharacterFolders(Directory))
+                        yield return f;
+                    yield break;
+                }
                 foreach (var f in System.IO.Directory.EnumerateFiles(Directory, "*.glb"))
                     yield return f;
                 foreach (var f in System.IO.Directory.EnumerateFiles(Directory, "*.gltf"))
                     yield return f;
             }
+        }
+
+        /// <summary>A <see cref="CharactersSourceLabel"/> source over <paramref name="directory"/>, or null when
+        /// the directory does not exist.</summary>
+        public static AssetSource CreateCharactersSource(string directory)
+        {
+            if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory)) return null;
+            return new AssetSource
+            {
+                Label = CharactersSourceLabel, Directory = directory, AutoDetected = true, OneFolderPerAsset = true,
+            };
+        }
+
+        /// <summary>
+        /// Absolute paths of <c>&lt;root&gt;/&lt;name&gt;/&lt;name&gt;.glb</c>, sorted by folder name. Folders Unity
+        /// hides (a trailing <c>~</c>, such as <c>clips~</c>, or a leading <c>.</c>) and files that are not real GLBs
+        /// (see <see cref="IsRealGlb"/>; un-smudged Git-LFS pointers included) are skipped. Never throws: a missing or
+        /// unreadable root yields what was found so far.
+        /// </summary>
+        public static List<string> EnumerateCharacterFolders(string root)
+        {
+            var result = new List<string>();
+            try
+            {
+                if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) return result;
+                var folders = new List<string>(Directory.GetDirectories(root));
+                folders.Sort(System.StringComparer.Ordinal);
+                foreach (var folder in folders)
+                {
+                    string name = Path.GetFileName(folder);
+                    if (string.IsNullOrEmpty(name) || name.EndsWith("~") || name.StartsWith(".")) continue;
+                    string glb = Path.Combine(folder, name + ".glb");
+                    if (IsRealGlb(glb)) result.Add(glb);
+                }
+            }
+            catch (IOException) { }
+            catch (System.UnauthorizedAccessException) { }
+            return result;
         }
 
         /// <summary>Registry of asset-source directories consumers (GlbViewer, tests) enumerate to find
@@ -246,24 +303,31 @@ namespace Samples.Shared
                 // back into ResolveDirectory, which calls EnsureInitialized, which we're inside.
                 RegisterDefaultInternal("Synthetic", DefaultSyntheticDirectory);
                 RegisterDefaultInternal("FromBlender", DefaultFromBlenderDirectory);
+                var characters = CreateCharactersSource(DefaultCharactersDirectory);
+                if (characters != null) RegisterDefaultInternal(characters);
             }
 
             private static void RegisterDefaultInternal(string label, string dir)
             {
-                foreach (var s in _sources)
-                    if (string.Equals(s.Directory, dir, System.StringComparison.OrdinalIgnoreCase))
-                        return;
-                _sources.Add(new AssetSource
+                RegisterDefaultInternal(new AssetSource
                 {
                     Label = label, Directory = dir, AutoDetected = true,
                 });
+            }
+
+            private static void RegisterDefaultInternal(AssetSource source)
+            {
+                foreach (var s in _sources)
+                    if (string.Equals(s.Directory, source.Directory, System.StringComparison.OrdinalIgnoreCase))
+                        return;
+                _sources.Add(source);
             }
 
             // ── PlayerPrefs persistence ─────────────────────────────────────
             //
             // Format: newline-separated "label|absolutePath". PlayerPrefs is fine for per-user local
             // additions; if we ever want committed shared sources, ship a JSON asset that
-            // RegisterDefaults reads on top of the two built-ins.
+            // RegisterDefaults reads on top of the built-ins.
 
             private static void LoadUserSources()
             {
