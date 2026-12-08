@@ -23,7 +23,7 @@ namespace Samples.Characters
         // (dropdown label, synthetic fixture file — null means "the default demo character / hero").
         private static readonly (string Label, string File)[] Choices =
         {
-            ("Default demo character", null),
+            (CharacterPicker.DefaultLabel, null),
             ("SC-Body (skeleton mapping: Active)", "SC-Body.glb"),
             ("SC-Partial (minimal: capabilities absent)", "SC-Partial.glb"),
             ("SC-Degraded (skeleton mapping: Degraded)", "SC-Degraded.glb"),
@@ -48,7 +48,9 @@ namespace Samples.Characters
             _choices.Clear();
             foreach (var c in Choices)
                 _choices.Add((c.Label, c.File == null ? null : CharacterLoader.SyntheticPath(c.File)));
-            _choices.AddRange(CharacterPicker.Entries());
+            foreach (var entry in CharacterPicker.Entries())
+                if (!_choices.Exists(c => string.Equals(c.Path, entry.Path, System.StringComparison.Ordinal)))
+                    _choices.Add(entry);
 
             string picked = CharacterPicker.ResolvePath(null, out string pickNotice);
             int initial = 0;

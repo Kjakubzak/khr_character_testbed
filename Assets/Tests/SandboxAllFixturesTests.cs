@@ -67,33 +67,38 @@ namespace KhrCharacterTestbed.Tests
         }
 
         [Test]
-        public void CharactersSource_MissingDirectory_RegistersAndListsNothing()
+        public void CharactersSource_MissingDirectory_CreatesNoSourceAndListsNothing()
         {
             string missing = Path.Combine(Path.GetTempPath(), "khr-characters-missing-" + System.Guid.NewGuid().ToString("N"));
             Assert.IsNull(CharacterLoader.CreateCharactersSource(missing));
-            CollectionAssert.IsEmpty(CharacterLoader.EnumerateCharacterFolders(missing));
+            CollectionAssert.IsEmpty(CharacterLoader.CharacterGlbPaths(missing));
             var orphan = new CharacterLoader.AssetSource { Label = "orphan", Directory = missing, OneFolderPerAsset = true };
             CollectionAssert.IsEmpty(new List<string>(orphan.EnumerateAssets()));
         }
 
         [Test]
-        public void CharactersSource_ListsRealGlbs_SkipsLfsPointersAndHiddenFolders()
+        public void CharactersSource_ListsManifestGlbs_SkipsLfsPointersHiddenFoldersAndBadManifests()
         {
             string root = Path.Combine(Path.GetTempPath(), "khr-characters-" + System.Guid.NewGuid().ToString("N"));
             try
             {
-                byte[] glb = { 0x67, 0x6C, 0x54, 0x46, 2, 0, 0, 0, 12, 0, 0, 0 };
-                string real = WriteFile(root, "real/real.glb", glb);
-                WriteFile(root, "pointer/pointer.glb", System.Text.Encoding.ASCII.GetBytes(
+                string real = WriteCharacter(root, "real", "real", "real.glb", Glb);
+                string renamed = WriteCharacter(root, "renamed", "renamed", "body.glb", Glb);
+                WriteCharacter(root, "pointer", "pointer", "pointer.glb", System.Text.Encoding.ASCII.GetBytes(
                     "version https://git-lfs.github.com/spec/v1\noid sha256:0000\nsize 12\n"));
-                WriteFile(root, "clips~/clips~.glb", glb);
-                WriteFile(root, "misnamed/other.glb", glb);
+                WriteCharacter(root, "clips~", "clips", "clips.glb", Glb);
+                WriteCharacter(root, ".hidden", "hidden", "hidden.glb", Glb);
+                WriteCharacter(root, "missing", "missing", "missing.glb", null);
+                WriteCharacter(root, "escape", "escape", Path.Combine("..", "real", "real.glb"), null);
+                WriteFile(root, Path.Combine("nomanifest", "nomanifest.glb"), Glb);
+                WriteFile(root, Path.Combine("badjson", "character.json"), System.Text.Encoding.UTF8.GetBytes("{ not json"));
+                WriteFile(root, Path.Combine("badjson", "badjson.glb"), Glb);
                 Directory.CreateDirectory(Path.Combine(root, "empty"));
 
                 var source = CharacterLoader.CreateCharactersSource(root);
                 Assert.IsNotNull(source);
                 Assert.AreEqual(CharacterLoader.CharactersSourceLabel, source.Label);
-                CollectionAssert.AreEqual(new[] { real }, new List<string>(source.EnumerateAssets()));
+                CollectionAssert.AreEqual(new[] { real, renamed }, new List<string>(source.EnumerateAssets()));
             }
             finally
             {
@@ -101,12 +106,40 @@ namespace KhrCharacterTestbed.Tests
             }
         }
 
-        // Holds on CI too, where the Characters tree exists but its GLBs are deleted: the source then lists nothing.
         [Test]
-        public void Catalog_CharactersSource_ListsOnlyRealGlbs()
+        public void CharactersSource_HonoursTheKhrCharactersNameFilter()
         {
-            foreach (var path in SandboxTestUtil.CharactersSourceAssetPaths())
-                Assert.IsTrue(CharacterLoader.IsRealGlb(path), $"Characters source listed a non-GLB: {path}");
+            string root = Path.Combine(Path.GetTempPath(), "khr-characters-" + System.Guid.NewGuid().ToString("N"));
+            string previous = System.Environment.GetEnvironmentVariable("KHR_CHARACTERS");
+            try
+            {
+                WriteCharacter(root, "a", "alpha", "a.glb", Glb);
+                string b = WriteCharacter(root, "b", "beta", "b.glb", Glb);
+                System.Environment.SetEnvironmentVariable("KHR_CHARACTERS", " beta ,gamma");
+                CollectionAssert.AreEqual(new[] { b }, CharacterLoader.CharacterGlbPaths(root));
+            }
+            finally
+            {
+                System.Environment.SetEnvironmentVariable("KHR_CHARACTERS", previous);
+                if (Directory.Exists(root)) Directory.Delete(root, true);
+            }
+        }
+
+        // On CI the Characters tree exists without its GLBs: the source must still register (and list nothing).
+        [Test]
+        public void Catalog_RegistersTheCharactersSource_ExactlyWhenItsDirectoryExists()
+        {
+            string dir = System.Environment.GetEnvironmentVariable("KHR_CHARACTERS_DIR");
+            if (string.IsNullOrEmpty(dir)) dir = Path.Combine(Application.dataPath, "SampleAssets", "Characters");
+            int registered = 0;
+            foreach (var source in CharacterLoader.AssetSourceCatalog.Sources)
+                if (source.AutoDetected && source.Label == CharacterLoader.CharactersSourceLabel)
+                {
+                    registered++;
+                    Assert.IsTrue(source.OneFolderPerAsset, "the Characters source lists one folder per character.");
+                    Assert.AreEqual(Path.GetFullPath(dir), Path.GetFullPath(source.Directory));
+                }
+            Assert.AreEqual(Directory.Exists(dir) ? 1 : 0, registered, $"Characters source registrations for '{dir}'.");
         }
 
         [UnityTest]
@@ -120,6 +153,20 @@ namespace KhrCharacterTestbed.Tests
             var scene = SandboxTestUtil.ResolveScene(task, _created);
             Assert.IsNotNull(scene.GetComponent<KhrCharacter>(),
                 $"{Path.GetFileName(absolutePath)}: imported without a KhrCharacter hub.");
+        }
+
+        private static readonly byte[] Glb = { 0x67, 0x6C, 0x54, 0x46, 2, 0, 0, 0, 12, 0, 0, 0 };
+
+        // Writes <root>/<folder>/character.json naming glbFile, plus the GLB itself when bytes is not null; returns
+        // the GLB path.
+        private static string WriteCharacter(string root, string folder, string name, string glbFile, byte[] bytes)
+        {
+            string json = "{\"schema\": \"khr-character-unity-test/1\", \"name\": \"" + name + "\", \"glb\": \""
+                          + glbFile.Replace("\\", "\\\\") + "\"}";
+            WriteFile(root, Path.Combine(folder, "character.json"), System.Text.Encoding.UTF8.GetBytes(json));
+            string glb = Path.Combine(root, folder, glbFile);
+            if (bytes != null) WriteFile(root, Path.Combine(folder, glbFile), bytes);
+            return glb;
         }
 
         private static string WriteFile(string root, string relativePath, byte[] bytes)

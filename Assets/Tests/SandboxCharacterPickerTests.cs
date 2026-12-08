@@ -36,7 +36,12 @@ namespace KhrCharacterTestbed.Tests
                 { "AnimationRigging", ("SC-FacePlus", 1) },
             };
 
-        public static string[] DemoNames() => new List<string>(Demos.Keys).ToArray();
+        public static string[] DemoNames()
+        {
+            var names = new List<string>(Demos.Keys);
+            names.Sort(System.StringComparer.Ordinal);
+            return names.ToArray();
+        }
 
         private readonly List<GameObject> _rootsBefore = new List<GameObject>();
         private string _tempDir;
@@ -93,6 +98,18 @@ namespace KhrCharacterTestbed.Tests
             CharacterPicker.Selected = WritePointer();
             Assert.IsNull(CharacterPicker.ResolvePath(null, out var notice));
             StringAssert.Contains("Git-LFS pointer", notice);
+        }
+
+        [Test]
+        public void Picker_ShowsAnUnloadableSelection_SoPickingTheDefaultClearsIt()
+        {
+            string pointer = WritePointer();
+            CharacterPicker.Selected = pointer;
+            var dropdown = CharacterPicker.AddPicker(DemoUiBuilder.Create("Picker test"), null, null);
+            Assert.AreEqual("(unavailable) pointer", dropdown.options[dropdown.value].text);
+
+            dropdown.value = 0;
+            Assert.IsNull(CharacterPicker.Selected, "picking the default should clear the selection.");
         }
 
         [UnityTest]

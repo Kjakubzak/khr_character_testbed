@@ -61,7 +61,11 @@ namespace Samples.VisibilityHints
                 if (i >= 0 && i < _assetPaths.Count) CharacterPicker.Selected = _assetPaths[i];
                 _ = SwapTo(i);
             }, initial);
-            if (pickNotice != null) _ui.AddLabel(pickNotice);
+            if (pickNotice != null)
+            {
+                _ui.AddLabel(pickNotice);
+                CharacterPicker.Selected = null;
+            }
             var roleOptions = new List<string>();
             foreach (var choice in RoleChoices) roleOptions.Add(choice.Label);
             _ui.AddDropdown("Role logic", roleOptions, OnRoleChoiceChosen, 0);

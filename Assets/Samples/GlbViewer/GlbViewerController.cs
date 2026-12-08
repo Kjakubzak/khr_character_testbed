@@ -16,9 +16,11 @@ namespace Samples.GlbViewer
     ///
     /// The preset dropdown enumerates the <see cref="CharacterLoader.AssetSourceCatalog"/>: every
     /// registered directory contributes its ``.glb`` / ``.gltf`` files, prefixed by the source's
-    /// label. Two default sources auto-register (Synthetic, FromBlender); users can add ad-hoc
-    /// directories at runtime via the "Add source folder" panel — persisted per-user in PlayerPrefs
-    /// so the folder survives session restart. No hardcoded preset list here.
+    /// label (see <see cref="CharacterPicker.Entries"/>). The default sources auto-register (Synthetic,
+    /// FromBlender, Characters); users can add ad-hoc directories at runtime via the "Add source folder"
+    /// panel — persisted per-user in PlayerPrefs so the folder survives session restart. No hardcoded
+    /// preset list here. The shared <see cref="CharacterPicker.Selected"/> choice, when loadable, is the
+    /// initial preset, and picking a preset updates it.
     /// </summary>
     public class GlbViewerController : DemoControllerBase
     {
@@ -52,6 +54,12 @@ namespace Samples.GlbViewer
             // Preset dropdown — populated from the AssetSourceCatalog. The initial options list
             // determines the default selection: prefer the hero if present, else the first entry.
             _presetDropdown = _ui.AddDropdown("Preset", BuildPresetOptions(), OnPresetChanged, 0);
+            string picked = CharacterPicker.ResolvePath(null, out string pickNotice);
+            if (pickNotice != null)
+            {
+                _ui.AddLabel(pickNotice);
+                CharacterPicker.Selected = null;
+            }
 
             _pathField = _ui.AddInputField("Path", string.Empty, value => GlbPath = value);
             _ui.AddButton("Load", () => { _ = LoadAndShow(GlbPath); });
@@ -71,8 +79,15 @@ namespace Samples.GlbViewer
             _ui.AddButton("Add source folder", OnAddSource);
             _sourceStatus = _ui.AddLabel(string.Empty);
 
-            // Initial load: use GlbPath if the user pre-set one; else the default preset, selected in the dropdown.
-            if (string.IsNullOrEmpty(GlbPath))
+            // Initial load: the picked character, else GlbPath if the user pre-set one, else the default preset,
+            // selected in the dropdown.
+            if (picked != null)
+            {
+                GlbPath = picked;
+                int preset = _presetPaths.IndexOf(picked);
+                if (preset >= 0 && _presetDropdown != null) _presetDropdown.SetValueWithoutNotify(preset);
+            }
+            else if (string.IsNullOrEmpty(GlbPath))
             {
                 int preset = DefaultPresetIndex();
                 GlbPath = preset >= 0 ? _presetPaths[preset] : string.Empty;
@@ -91,10 +106,6 @@ namespace Samples.GlbViewer
         private int DefaultPresetIndex()
         {
             if (_presetPaths.Count == 0) return -1;
-            string picked = CharacterPicker.ResolvePath(null, out string pickNotice);
-            if (pickNotice != null && _sourceStatus != null) _sourceStatus.text = pickNotice;
-            int pickedIndex = picked != null ? _presetPaths.IndexOf(picked) : -1;
-            if (pickedIndex >= 0) return pickedIndex;
             if (CharacterLoader.WouldLoadHeroFor(expressionFeatures: true))
             {
                 int hero = _presetPaths.IndexOf(CharacterLoader.HeroAbsolutePath);

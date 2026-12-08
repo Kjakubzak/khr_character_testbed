@@ -21,6 +21,10 @@ namespace Samples.Shared
         /// <summary>The picked character's absolute path, or null for each demo's default.</summary>
         public static string Selected { get; set; }
 
+        // Without a domain reload (Enter Play Mode Options) the static would carry a pick into the next play session.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetSession() => Selected = null;
+
         /// <summary><c>(label, absolutePath)</c> for the hero family, then every catalog source's files, labelled
         /// <c>"&lt;source&gt;: &lt;file name&gt;"</c>.</summary>
         public static List<(string Label, string Path)> Entries()
@@ -56,19 +60,28 @@ namespace Samples.Shared
 
         /// <summary>
         /// Append a "Character" dropdown: <see cref="DefaultLabel"/> followed by <see cref="Entries"/>, showing
-        /// <paramref name="currentPath"/>. Picking an entry sets <see cref="Selected"/> (null for the default) and then
-        /// calls <paramref name="onPicked"/> with it.
+        /// <see cref="Selected"/> when set (even if it could not load, so that picking <see cref="DefaultLabel"/> clears
+        /// it), else <paramref name="currentPath"/>. A selection missing from the list gets an extra "(unavailable)"
+        /// entry. Picking an entry sets <see cref="Selected"/> (null for the default) and then calls
+        /// <paramref name="onPicked"/> with it.
         /// </summary>
         public static Dropdown AddPicker(DemoUiBuilder ui, string currentPath, System.Action<string> onPicked)
         {
+            string shown = Selected ?? currentPath;
             var options = new List<string> { DefaultLabel };
             var paths = new List<string> { null };
             int value = 0;
             foreach (var (label, path) in Entries())
             {
-                if (string.Equals(path, currentPath, System.StringComparison.Ordinal)) value = options.Count;
+                if (string.Equals(path, shown, System.StringComparison.Ordinal)) value = options.Count;
                 options.Add(label);
                 paths.Add(path);
+            }
+            if (value == 0 && !string.IsNullOrEmpty(Selected))
+            {
+                value = options.Count;
+                options.Add($"(unavailable) {Path.GetFileNameWithoutExtension(Selected)}");
+                paths.Add(Selected);
             }
             return ui.AddDropdown("Character", options, i =>
             {
