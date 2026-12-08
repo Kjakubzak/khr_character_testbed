@@ -62,7 +62,9 @@ namespace Samples.Characters
             content.transform.SetParent(transform, false);
             _contentRoot = content.transform;
 
-            _characterDropdown = _ui.AddDropdown("Character", BuildCharacterOptions(), _ => { }, 0);
+            var characterOptions = BuildCharacterOptions();
+            int pickedIndex = _characterPaths.IndexOf(CharacterPicker.ResolvePath(null, out _));
+            _characterDropdown = _ui.AddDropdown("Character", characterOptions, _ => { }, Mathf.Max(0, pickedIndex));
             _ui.AddButton("Load character", async () => await LoadCurrentCharacter());
             _loaded = _ui.AddLabel("(no character loaded)");
 
@@ -88,14 +90,9 @@ namespace Samples.Characters
             var options = new List<string>();
             _characterPaths.Clear();
 
-            foreach (var (label, path) in CharacterLoader.EnumerateHeroFiles())
+            foreach (var (label, path) in CharacterPicker.Entries())
             {
                 options.Add(label);
-                _characterPaths.Add(path);
-            }
-            foreach (var (source, path) in CharacterLoader.AssetSourceCatalog.EnumerateAll())
-            {
-                options.Add($"{source.Label}: {System.IO.Path.GetFileNameWithoutExtension(path)}");
                 _characterPaths.Add(path);
             }
             if (options.Count == 0)
@@ -206,6 +203,7 @@ namespace Samples.Characters
                     _status.text = problem;
                     return;
                 }
+                CharacterPicker.Selected = path;
 
                 // Tear down previous character before loading the next.
                 if (_currentCharacter != null)
