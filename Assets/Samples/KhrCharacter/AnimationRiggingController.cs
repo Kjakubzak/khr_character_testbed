@@ -32,6 +32,7 @@ namespace Samples.Characters
 
         private async void Start()
         {
+            BodyGlbPath = CharacterPicker.ResolvePath(BodyGlbPath, out string pickNotice);
             bool usingHero = string.IsNullOrEmpty(BodyGlbPath) && CharacterLoader.WouldLoadHero;
             string sceneName = SceneManager.GetActiveScene().name;
             string fallbackFile = DemoCatalog.FallbackFor(sceneName, "SC-Body.glb");
@@ -39,7 +40,8 @@ namespace Samples.Characters
 
             _ui = CreatePanel("Animation Rigging");
             _ui.AddLabel("Layer a MultiAimConstraint (head look-at) on top of a base humanoid clip.");
-            _ui.AddLabel(CharacterLoader.DemoCharacterBlurb(usingHero, fallbackDisplay));
+            CharacterPicker.AddReloadingPicker(_ui, BodyGlbPath, pickNotice);
+            _ui.AddLabel(CharacterPicker.Blurb(BodyGlbPath, usingHero, fallbackDisplay));
             _status = _ui.AddLabel("Loading ...");
             Caveats.Render(_ui, Caveats.WithHeroStatus(Caveat.Draft));
 

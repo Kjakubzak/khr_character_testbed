@@ -53,7 +53,19 @@ namespace Samples.VisibilityHints
             content.transform.SetParent(transform, false);
             _contentRoot = content.transform;
 
-            _assetDropdown = _ui.AddDropdown("Asset", BuildAssetOptions(), i => { _ = SwapTo(i); }, 0);
+            var assetOptions = BuildAssetOptions();
+            string picked = CharacterPicker.ResolvePath(null, out string pickNotice);
+            int initial = picked != null ? System.Math.Max(0, _assetPaths.IndexOf(picked)) : 0;
+            _assetDropdown = _ui.AddDropdown("Asset", assetOptions, i =>
+            {
+                if (i >= 0 && i < _assetPaths.Count) CharacterPicker.Selected = _assetPaths[i];
+                _ = SwapTo(i);
+            }, initial);
+            if (pickNotice != null)
+            {
+                _ui.AddLabel(pickNotice);
+                CharacterPicker.Selected = null;
+            }
             var roleOptions = new List<string>();
             foreach (var choice in RoleChoices) roleOptions.Add(choice.Label);
             _ui.AddDropdown("Role logic", roleOptions, OnRoleChoiceChosen, 0);
@@ -63,7 +75,8 @@ namespace Samples.VisibilityHints
 
             // Default = the built-in procedural figure: synchronous + deterministic, and what the scene smoke test
             // asserts against. Swap the dropdown to a khr_character example glb to see the hints on a real avatar.
-            ShowProceduralFigure();
+            if (initial == 0) ShowProceduralFigure();
+            else _ = SwapTo(initial);
         }
 
         // ── Asset list + swapping ────────────────────────────────────────
@@ -82,6 +95,12 @@ namespace Samples.VisibilityHints
                 if (!CharacterLoader.IsRealGlb(abs)) continue;
                 options.Add($"Example: {RoleFromFileName(abs)}");
                 _assetPaths.Add(abs);
+            }
+            foreach (var (label, path) in CharacterPicker.Entries())
+            {
+                if (_assetPaths.Contains(path)) continue;
+                options.Add(label);
+                _assetPaths.Add(path);
             }
             return options;
         }
