@@ -91,6 +91,10 @@ namespace Samples.GlbViewer
         private int DefaultPresetIndex()
         {
             if (_presetPaths.Count == 0) return -1;
+            string picked = CharacterPicker.ResolvePath(null, out string pickNotice);
+            if (pickNotice != null && _sourceStatus != null) _sourceStatus.text = pickNotice;
+            int pickedIndex = picked != null ? _presetPaths.IndexOf(picked) : -1;
+            if (pickedIndex >= 0) return pickedIndex;
             if (CharacterLoader.WouldLoadHeroFor(expressionFeatures: true))
             {
                 int hero = _presetPaths.IndexOf(CharacterLoader.HeroAbsolutePath);
@@ -115,19 +119,10 @@ namespace Samples.GlbViewer
             var options = new List<string>();
             _presetPaths.Clear();
 
-            // Hero family as special "single file" entries (outside the directory-based catalog):
-            // the base hero + each per-role visibility-hint variant present on disk.
-            foreach (var (label, path) in CharacterLoader.EnumerateHeroFiles())
+            // The hero family as single-file entries, then one entry per file of every catalog source.
+            foreach (var (label, path) in CharacterPicker.Entries())
             {
                 options.Add(label);
-                _presetPaths.Add(path);
-            }
-
-            // Every source contributes its files, one dropdown entry per file. Files are labeled
-            // ``<source label>: <filename-without-ext>`` so the origin is obvious.
-            foreach (var (source, path) in CharacterLoader.AssetSourceCatalog.EnumerateAll())
-            {
-                options.Add($"{source.Label}: {Path.GetFileNameWithoutExtension(path)}");
                 _presetPaths.Add(path);
             }
 
@@ -142,6 +137,7 @@ namespace Samples.GlbViewer
             if (index < 0 || index >= _presetPaths.Count) return;
             if (_loading) { if (_status != null) _status.text = "Still loading - wait for the current load to finish."; return; }
             var path = _presetPaths[index];
+            CharacterPicker.Selected = path;
             GlbPath = path;
             if (_pathField != null) _pathField.text = path;
             _ = LoadAndShow(path);

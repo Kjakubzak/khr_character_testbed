@@ -39,6 +39,7 @@ namespace Samples.Characters
 
         private async void Start()
         {
+            GlbPath = CharacterPicker.ResolvePath(GlbPath, out string pickNotice);
             bool usingHero = false;
             string sceneName = SceneManager.GetActiveScene().name;
             string fallbackFile = DemoCatalog.FallbackFor(sceneName, "SC-Body.glb");
@@ -46,7 +47,8 @@ namespace Samples.Characters
 
             _ui = CreatePanel("Round Trip");
             _ui.AddLabel("Round-trip lossless character data; imported expressions fail closed until passive export exists.");
-            _ui.AddLabel(CharacterLoader.DemoCharacterBlurb(usingHero, fallbackDisplay));
+            CharacterPicker.AddReloadingPicker(_ui, GlbPath, pickNotice);
+            _ui.AddLabel(CharacterPicker.Blurb(GlbPath, usingHero, fallbackDisplay));
             _ui.AddButton("Export A (in memory)", ExportA);
             _ui.AddButton("Re-import as B", () => { _ = ReimportB(); });
             _ui.AddButton("Save GLB + open web viewer [N6]", SaveAndOpenViewer);
