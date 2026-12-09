@@ -27,6 +27,7 @@ namespace Samples.Characters
 
         private async void Start()
         {
+            BodyGlbPath = CharacterPicker.ResolvePath(BodyGlbPath, out string pickNotice);
             bool usingHero = string.IsNullOrEmpty(BodyGlbPath) && CharacterLoader.WouldLoadHero;
             string sceneName = SceneManager.GetActiveScene().name;
             string fallbackFile = DemoCatalog.FallbackFor(sceneName, "SC-Body.glb");
@@ -34,7 +35,8 @@ namespace Samples.Characters
 
             _ui = CreatePanel("Humanoid Animation");
             _ui.AddLabel("Load a character, switch to Humanoid, play a procedural clip. Proves the KHR → Avatar → Playables path.");
-            _ui.AddLabel(CharacterLoader.DemoCharacterBlurb(usingHero, fallbackDisplay));
+            CharacterPicker.AddReloadingPicker(_ui, BodyGlbPath, pickNotice);
+            _ui.AddLabel(CharacterPicker.Blurb(BodyGlbPath, usingHero, fallbackDisplay));
             _status = _ui.AddLabel("Loading ...");
             Caveats.Render(_ui, Caveats.WithHeroStatus(Caveat.Draft, Caveat.CubicSplineToLinear));
 

@@ -48,6 +48,7 @@ namespace KhrCharacterTestbed.Tests
         public IEnumerator Cleanup()
         {
             CharacterLoader.ForceSyntheticForTests = false;
+            CharacterPicker.Selected = null;
             if (_loaded.IsValid() && _loaded.isLoaded)
                 yield return SceneManager.UnloadSceneAsync(_loaded);
             _loaded = default;
@@ -64,6 +65,7 @@ namespace KhrCharacterTestbed.Tests
         public IEnumerator DemoScene_BootsCleanly([ValueSource(nameof(SceneNames))] string sceneName)
         {
             CharacterLoader.ForceSyntheticForTests = true;
+            CharacterPicker.Selected = null;
 
             yield return SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive);
             var scene = SceneManager.GetSceneByName(sceneName);

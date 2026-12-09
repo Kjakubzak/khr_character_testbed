@@ -24,6 +24,9 @@ namespace Samples.Shared
                 : "KHR Character plugins are DISABLED - run Assets > UnityGLTF > KHR Character > Enable Plugins.");
             banner.color = pluginsOn ? new Color(0.4f, 0.9f, 0.45f) : new Color(0.95f, 0.4f, 0.4f);
 
+            CharacterPicker.AddPicker(ui, CharacterPicker.Selected, null);
+            ui.AddLabel($"Demos load the picked character instead of their own; \"{CharacterPicker.DefaultLabel}\" restores theirs.");
+
             foreach (var demo in DemoCatalog.HubDemos)
             {
                 string sceneName = demo.SceneName;

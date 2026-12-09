@@ -52,6 +52,14 @@ namespace Samples.Shared
             Path.Combine(Application.dataPath, "SampleAssets/Synthetic");
         private static string DefaultFromBlenderDirectory =>
             Path.Combine(Application.dataPath, "SampleAssets/FromBlender");
+        // Same root and filter as the Characters test harness (CharacterSamples' CharacterManifest.All).
+        private static string DefaultCharactersDirectory =>
+            System.Environment.GetEnvironmentVariable("KHR_CHARACTERS_DIR") is string dir && dir.Length > 0
+                ? dir
+                : Path.Combine(Application.dataPath, "SampleAssets/Characters");
+
+        /// <summary>Catalog label of the KHR_character sample characters (<c>SampleAssets/Characters</c>).</summary>
+        public const string CharactersSourceLabel = "Characters";
 
         /// <summary>Absolute directory of the committed synthetic samples. Consults the catalog's
         /// "Synthetic" source if registered; falls back to the hardcoded project path otherwise —
@@ -82,12 +90,17 @@ namespace Samples.Shared
         // added via the runtime UI (which persists to PlayerPrefs so an added folder survives session
         // restart) or programmatically via ``AssetSourceCatalog.TryRegister``.
         //
-        // Two default sources auto-register on first access if their directories exist:
+        // Default sources auto-register on first access:
         //   * ``Synthetic``   — SampleCharacterFactory output (SC-*, VH-*). Registers whether or not
         //                       the SC-* / VH-* fixtures have been generated yet; if the directory
         //                       is empty, its enumeration is empty and no dropdown entries appear.
         //                       Once you run "Generate Sample Characters" the entries populate.
         //   * ``FromBlender`` — the khr_character_blender addon's fixture matrix.
+        //   * ``Characters``  — the KHR_character sample characters, one folder per character with a
+        //                       ``character.json`` naming its GLB (``KHR_CHARACTERS_DIR`` overrides the
+        //                       root, ``KHR_CHARACTERS`` filters by name, as in the Characters tests).
+        //                       Registers only when the directory exists, and lists only real GLBs: CI
+        //                       checks out that tree without its LFS content and deletes the pointer GLBs.
         //
         // The hero character is a single FILE, not a directory, so it stays out of the catalog and
         // remains a first-class named path via ``HeroAbsolutePath``. Everything else that's directory-
@@ -105,18 +118,94 @@ namespace Samples.Shared
             /// FromBlender). Auto-detected entries cannot be removed via the runtime UI — they'll just
             /// re-register on next session — but they can be hidden by clearing PlayerPrefs.</summary>
             public bool AutoDetected;
+            /// <summary>True when the source holds one folder per asset described by a ``character.json`` (see
+            /// <see cref="CharacterGlbPaths"/>), instead of files directly under the directory.</summary>
+            public bool OneFolderPerAsset;
 
             /// <summary>Enumerate every ``.glb`` / ``.gltf`` file directly under this source
-            /// (non-recursive). Returns empty if the directory is missing.</summary>
+            /// (non-recursive), or every per-folder GLB when <see cref="OneFolderPerAsset"/> is set.
+            /// Returns empty if the directory is missing.</summary>
             public IEnumerable<string> EnumerateAssets()
             {
                 if (string.IsNullOrEmpty(Directory) || !System.IO.Directory.Exists(Directory))
                     yield break;
+                if (OneFolderPerAsset)
+                {
+                    foreach (var f in CharacterGlbPaths(Directory))
+                        yield return f;
+                    yield break;
+                }
                 foreach (var f in System.IO.Directory.EnumerateFiles(Directory, "*.glb"))
                     yield return f;
                 foreach (var f in System.IO.Directory.EnumerateFiles(Directory, "*.gltf"))
                     yield return f;
             }
+        }
+
+        /// <summary>A <see cref="CharactersSourceLabel"/> source over <paramref name="directory"/>, or null when
+        /// the directory does not exist.</summary>
+        public static AssetSource CreateCharactersSource(string directory)
+        {
+            if (string.IsNullOrEmpty(directory) || !Directory.Exists(directory)) return null;
+            return new AssetSource
+            {
+                Label = CharactersSourceLabel, Directory = directory, AutoDetected = true, OneFolderPerAsset = true,
+            };
+        }
+
+        private const string CharacterManifestSchema = "khr-character-unity-test/1";
+
+        /// <summary>
+        /// Absolute GLB paths of the characters under <paramref name="root"/>, sorted by folder name: one per folder
+        /// whose <c>character.json</c> (schema <c>khr-character-unity-test/1</c>) names a GLB in that folder.
+        /// The environment variable <c>KHR_CHARACTERS</c> (comma-separated manifest names) restricts the set. Folders
+        /// Unity hides (a trailing <c>~</c>, such as <c>clips~</c>, or a leading <c>.</c>), unreadable manifests and
+        /// GLBs that are not real (see <see cref="IsRealGlb"/>; un-smudged Git-LFS pointers included) are skipped.
+        /// Never throws: a missing or unreadable root yields what was found so far.
+        /// </summary>
+        public static List<string> CharacterGlbPaths(string root)
+        {
+            var result = new List<string>();
+            var only = new HashSet<string>(System.StringComparer.Ordinal);
+            foreach (var name in (System.Environment.GetEnvironmentVariable("KHR_CHARACTERS") ?? string.Empty).Split(','))
+                if (name.Trim().Length > 0) only.Add(name.Trim());
+            try
+            {
+                if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) return result;
+                var folders = new List<string>(Directory.GetDirectories(root));
+                folders.Sort(System.StringComparer.Ordinal);
+                foreach (var folder in folders)
+                {
+                    string folderName = Path.GetFileName(folder);
+                    if (string.IsNullOrEmpty(folderName)
+                        || folderName.EndsWith("~", System.StringComparison.Ordinal)
+                        || folderName.StartsWith(".", System.StringComparison.Ordinal)) continue;
+                    string glb = ManifestGlbPath(folder, only);
+                    if (glb != null && IsRealGlb(glb)) result.Add(glb);
+                }
+            }
+            catch (IOException) { }
+            catch (System.UnauthorizedAccessException) { }
+            return result;
+        }
+
+        // The GLB a folder's character.json names, or null when the manifest is absent, unreadable, of another
+        // schema, filtered out by name, or names a file outside the folder.
+        private static string ManifestGlbPath(string folder, HashSet<string> only)
+        {
+            string manifestPath = Path.Combine(folder, "character.json");
+            if (!File.Exists(manifestPath)) return null;
+            JObject manifest;
+            try { manifest = JObject.Parse(File.ReadAllText(manifestPath)); }
+            catch (Newtonsoft.Json.JsonException) { return null; }
+            catch (IOException) { return null; }
+            catch (System.UnauthorizedAccessException) { return null; }
+            if (manifest["schema"]?.Type != JTokenType.String || (string)manifest["schema"] != CharacterManifestSchema) return null;
+            string name = manifest["name"]?.Type == JTokenType.String ? (string)manifest["name"] : null;
+            if (only.Count > 0 && (name == null || !only.Contains(name))) return null;
+            string glb = manifest["glb"]?.Type == JTokenType.String ? (string)manifest["glb"] : null;
+            if (string.IsNullOrEmpty(glb) || Path.GetFileName(glb) != glb) return null;
+            return Path.Combine(folder, glb);
         }
 
         /// <summary>Registry of asset-source directories consumers (GlbViewer, tests) enumerate to find
@@ -246,24 +335,31 @@ namespace Samples.Shared
                 // back into ResolveDirectory, which calls EnsureInitialized, which we're inside.
                 RegisterDefaultInternal("Synthetic", DefaultSyntheticDirectory);
                 RegisterDefaultInternal("FromBlender", DefaultFromBlenderDirectory);
+                var characters = CreateCharactersSource(DefaultCharactersDirectory);
+                if (characters != null) RegisterDefaultInternal(characters);
             }
 
             private static void RegisterDefaultInternal(string label, string dir)
             {
-                foreach (var s in _sources)
-                    if (string.Equals(s.Directory, dir, System.StringComparison.OrdinalIgnoreCase))
-                        return;
-                _sources.Add(new AssetSource
+                RegisterDefaultInternal(new AssetSource
                 {
                     Label = label, Directory = dir, AutoDetected = true,
                 });
+            }
+
+            private static void RegisterDefaultInternal(AssetSource source)
+            {
+                foreach (var s in _sources)
+                    if (string.Equals(s.Directory, source.Directory, System.StringComparison.OrdinalIgnoreCase))
+                        return;
+                _sources.Add(source);
             }
 
             // ── PlayerPrefs persistence ─────────────────────────────────────
             //
             // Format: newline-separated "label|absolutePath". PlayerPrefs is fine for per-user local
             // additions; if we ever want committed shared sources, ship a JSON asset that
-            // RegisterDefaults reads on top of the two built-ins.
+            // RegisterDefaults reads on top of the built-ins.
 
             private static void LoadUserSources()
             {
@@ -311,7 +407,7 @@ namespace Samples.Shared
         public static string HeroAbsolutePath => Path.Combine(Application.dataPath, HeroRelativePath);
 
         /// <summary>Project-relative paths of the per-role visibility-hint variants of the hero
-        /// (built by tools/make_hero_variants.py). Each isolates one <c>KHR_node_visibility_hint</c>
+        /// (built by Tools/ci/make_hero_variants.py). Each isolates one <c>KHR_node_visibility_hint</c>
         /// role; the third_person one also carries a <c>KHR_mesh_primitive_visibility_hint</c> example.</summary>
         public static readonly string[] HeroVariantRelativePaths =
         {

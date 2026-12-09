@@ -38,6 +38,7 @@ namespace Samples.Characters
 
         private async void Start()
         {
+            HeroGlbPath = CharacterPicker.ResolvePath(HeroGlbPath, out string pickNotice);
             bool usingHero = string.IsNullOrEmpty(HeroGlbPath) && CharacterLoader.WouldLoadHeroFor(expressionFeatures: true);
 
             _rig = Object.FindFirstObjectByType<OrbitCameraRig>();
@@ -51,7 +52,8 @@ namespace Samples.Characters
             string sceneName = SceneManager.GetActiveScene().name;
             string fallbackFile = DemoCatalog.FallbackFor(sceneName, "SC-FacePlus.glb");
             string fallbackDisplay = DemoCatalog.FallbackDisplayFor(sceneName, "SC-FacePlus");
-            _ui.AddLabel(CharacterLoader.DemoCharacterBlurb(usingHero, fallbackDisplay));
+            CharacterPicker.AddReloadingPicker(_ui, HeroGlbPath, pickNotice);
+            _ui.AddLabel(CharacterPicker.Blurb(HeroGlbPath, usingHero, fallbackDisplay));
             Caveats.Render(_ui, Caveats.WithHeroStatus(Caveat.Draft, Caveat.HostDefinedWriterMix,
                 Caveat.CameraProjectionOffWire, Caveat.SkeletonGracefulDegrade, Caveat.HeroNonCommercial));
 
