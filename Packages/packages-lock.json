@@ -168,7 +168,7 @@
       }
     },
     "org.khronos.unitygltf": {
-      "version": "https://github.com/Kjakubzak/UnityGLTF.git#cb3918e75c90a4453d2e26541144bf98315c7a13",
+      "version": "https://github.com/Kjakubzak/UnityGLTF.git#87c669738d3d45c27ca8b235b85416c9b6803c73",
       "depth": 0,
       "source": "git",
       "dependencies": {
@@ -180,7 +180,7 @@
         "com.unity.mathematics": "1.0.0",
         "com.unity.collections": "1.0.0"
       },
-      "hash": "cb3918e75c90a4453d2e26541144bf98315c7a13"
+      "hash": "87c669738d3d45c27ca8b235b85416c9b6803c73"
     },
     "com.unity.modules.ai": {
       "version": "1.0.0",

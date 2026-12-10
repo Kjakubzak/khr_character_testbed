@@ -13,7 +13,7 @@ Real characters carrying the KHR_character extension family (KhronosGroup/glTF P
 
 ## Running
 
-- **Tests:** PlayMode, category `Characters` (Test Runner, or `-runTests -testPlatform PlayMode -testCategory Characters`). With UnityGLTF `cb3918e7` everything passes except `CameraHintsAndLookAt` on the three real characters, because UnityGLTF does not import a camera hint's projection yet.
+- **Tests:** PlayMode, category `Characters` (Test Runner, or `-runTests -testPlatform PlayMode -testCategory Characters`). With UnityGLTF `87c66973` everything passes except `CameraHintsAndLookAt` on the three real characters, because UnityGLTF does not import a camera hint's projection yet.
 - **Stills and video:** menu **Samples → Characters → Capture Stills** or **Record Video** (Unity Recorder). Optional environment variables: `KHR_EVIDENCE_DIR`, `KHR_VIDEO_DIR`, `KHR_CHARACTERS` (comma-separated subset).
 - **Sample scenes:** the `Character` picker in the sample hub and in every demo lists these characters as `Characters: <name>`, one per folder whose `character.json` names a real GLB. Folders whose GLB is missing or still a Git-LFS pointer are left out; `KHR_CHARACTERS_DIR` and `KHR_CHARACTERS` apply as they do for the tests.
 - **UnityGLTF editor import:** the KHR_character import plugin is enabled per asset in each `.glb.meta`; keep those `.meta` files.
