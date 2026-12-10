@@ -107,7 +107,7 @@ index 0cddb79..bd96b11 100644
 @@ -1,9 +1,9 @@
  {
    "dependencies": {
-     "org.khronos.unitygltf": "https://github.com/Kjakubzak/UnityGLTF.git#cb3918e75c90a4453d2e26541144bf98315c7a13",
+     "org.khronos.unitygltf": "https://github.com/Kjakubzak/UnityGLTF.git#87c669738d3d45c27ca8b235b85416c9b6803c73",
 -    "com.unity.animation.rigging": "1.3.0",
 -    "com.unity.test-framework": "1.1.33",
 -    "com.unity.render-pipelines.universal": "14.0.7",
