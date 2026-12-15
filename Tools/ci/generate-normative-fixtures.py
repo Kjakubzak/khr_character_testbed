@@ -140,7 +140,7 @@ def shared_targets():
                                         for j, path in enumerate(["translation", "rotation", "scale", "weights"])],
                            "samplers": [{"input": times, "output": output, "interpolation": "LINEAR"} for output in outputs]})
     f.root["animations"] = animations
-    f.root["extensions"] = {"KHR_character": {}, "KHR_character_expression": {"expressions": [
+    f.root["extensions"] = {"KHR_character_expression": {"expressions": [
         {"name": "response" + str(index), "animation": index, "extensions": {
             "KHR_character_expression_joint": {"channels": [0, 1, 2]},
             "KHR_character_expression_morphtarget": {"channels": [3]}}} for index in range(2)]},

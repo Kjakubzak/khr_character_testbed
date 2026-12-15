@@ -7,14 +7,13 @@ Usage:
   python3 Tools/ci/validate-character-json.py --spec SPEC_ROOT --expect-invalid MANIFEST
 
 SPEC_ROOT is a checkout of the glTF repository at the targeted draft (KhronosGroup/glTF#2512 at
-7ab5368a; glTF-private 314c95c5 carries the same extension payload) containing
-specification/2.0/schema and extensions/2.0/Khronos. --expect-invalid reads a manifest such as
+d854c22f, from Kjakubzak/glTF) containing specification/2.0/schema and extensions/2.0/Khronos. --expect-invalid reads a manifest such as
 Tools/fixtures/conformance/invalid/expected.json and requires every listed file to fail with only
 the listed error codes.
 
 jsonschema is not a dependency: a small draft 2020-12 evaluator covers every keyword the core and
 Khronos extension schemas use (format and annotations are ignored). The semantic checks cover
-declarations and dependencies, hints in extensionsRequired, retired names, visibility-hint roles,
+declarations and dependencies, a KHR_character extension object (the extension defines none), hints in extensionsRequired, retired names, visibility-hint roles,
 index resolution, unique expression names, derived-channel classes and duplicates, channels on
 matrix nodes, duplicate targets within an animation, and reference-pose sampler shape. Accessor
 data is not decoded.
@@ -47,13 +46,12 @@ DEPENDENCIES = {
     "KHR_character_skeleton_mapping": ["KHR_character"],
 }
 ROOT_OBJECTS = {  # extensions whose top-level objects must exist when they are used
-    EXPRESSION: ["KHR_character", EXPRESSION],
-    JOINT: ["KHR_character", EXPRESSION], MORPH: ["KHR_character", EXPRESSION],
-    TEXTURE: ["KHR_character", EXPRESSION],
-    "KHR_character_expression_suppression": ["KHR_character", EXPRESSION],
-    "KHR_character_expression_mapping": ["KHR_character", EXPRESSION, "KHR_character_expression_mapping"],
-    "KHR_character_reference_pose": ["KHR_character"],
-    "KHR_character_skeleton_mapping": ["KHR_character", "KHR_character_skeleton_mapping"],
+    EXPRESSION: [EXPRESSION],
+    JOINT: [EXPRESSION], MORPH: [EXPRESSION],
+    TEXTURE: [EXPRESSION],
+    "KHR_character_expression_suppression": [EXPRESSION],
+    "KHR_character_expression_mapping": [EXPRESSION, "KHR_character_expression_mapping"],
+    "KHR_character_skeleton_mapping": ["KHR_character_skeleton_mapping"],
 }
 
 
@@ -246,6 +244,10 @@ def validate(schemas, root):
     err = lambda code, message: errors.append((code, message))
     errors += [("SCHEMA", f"core: {e}") for e in errors_of(schemas.store, root, schemas.store["glTF.schema.json"], "")]
     for prefix, path, name, value in placements(root):
+        if prefix == "glTF" and name == "KHR_character":
+            err("LEGACY_OBJECT", f"{path}: KHR_character defines no extension object; its extensionsUsed listing "
+                                 "designates the character")
+            continue
         schema = schemas.store.get(f"{prefix}.{name}.schema.json")
         if schema is not None:
             errors += [("SCHEMA", e) for e in errors_of(schemas.store, value, schema, path)]
@@ -273,12 +275,12 @@ def validate(schemas, root):
             if top not in exts:
                 err("DEPENDENCY", f"{name} requires a top-level {top} object")
     for name in present:
-        if name.startswith("KHR_character") and name not in (exts.keys() | {JOINT, MORPH, TEXTURE,
+        if name.startswith("KHR_character_") and name not in (exts.keys() | {JOINT, MORPH, TEXTURE,
                 "KHR_character_expression_suppression", "KHR_character_reference_pose"}):
             err("PLACEMENT", f"{name} must be on the top-level object")
     for i, node in enumerate(root.get("nodes", [])):
         if "KHR_character" in (node.get("extensions") or {}):
-            err("PLACEMENT", f"/nodes/{i}: KHR_character must be on the top-level object")
+            err("PLACEMENT", f"/nodes/{i}: KHR_character defines no extension object")
 
     nodes, animations = root.get("nodes", []), root.get("animations", [])
     accessors = root.get("accessors", [])

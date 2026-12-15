@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""Normalize character GLBs written by older exporters to the KHR_character wire format of the
-normative draft at glTF-private 314c95c5 (public KhronosGroup/glTF PR #2512 at 7ab5368a).
+"""Normalize character GLBs written by older exporters to the KHR_character wire format of
+KhronosGroup/glTF PR #2512 at d854c22f (the normative draft at glTF-private 314c95c5 plus the
+listing-only ``KHR_character`` designation).
 
 Only the GLB JSON chunk is rewritten (padded to 4 bytes with spaces); every other chunk is copied
 byte for byte, and a file that needs no change is not written. The rewrite is idempotent, so the
 script is safe to re-run on already normalized files:
 
-- ``KHR_character`` becomes the empty marker ``{}`` (a legacy ``rootNode`` is dropped);
+- a root ``KHR_character`` object is removed, ``KHR_character`` stays listed in ``extensionsUsed``, and a
+  root ``extensions`` that becomes empty is dropped;
 - an expression entry's legacy ``expression`` label becomes ``name``;
 - ``KHR_character_expression_mask`` / ``masks`` become ``KHR_character_expression_suppression`` /
   ``suppressions``; the legacy ``name`` echo of a migrated mask is dropped (a current suppression
@@ -210,17 +212,14 @@ def rename_declarations(declarations: object) -> bool:
     return changed
 
 
-def normalize_character_marker(extensions: dict) -> bool:
-    marker = extensions.get(CHARACTER)
-    if marker is None:
+def normalize_character_marker(root: dict, extensions: dict) -> bool:
+    """KHR_character defines no extension object; its listing in extensionsUsed is the designation."""
+    if CHARACTER not in extensions:
         return False
-    if not isinstance(marker, dict):
-        extensions[CHARACTER] = {}
-        return True
-    normalized = {key: value for key, value in marker.items() if key in ("extensions", "extras")}
-    if normalized == marker:
-        return False
-    extensions[CHARACTER] = normalized
+    del extensions[CHARACTER]
+    used = root.setdefault("extensionsUsed", [])
+    if isinstance(used, list) and CHARACTER not in used:
+        used.insert(0, CHARACTER)
     return True
 
 
@@ -550,7 +549,7 @@ def normalize_json(root: dict) -> bool:
     changed |= rename_declarations(required)
 
     extensions = root_extensions
-    changed |= normalize_character_marker(extensions)
+    changed |= normalize_character_marker(root, extensions)
     changed |= normalize_expression_entries(extensions)
     changed |= normalize_pose_labels(root)
     changed |= normalize_lookat_hints(root)
@@ -600,6 +599,9 @@ def normalize_json(root: dict) -> bool:
     changed |= normalize_mapping_identifiers(
         skeleton_mapping_sets, SKELETON_MAPPING_IDENTIFIER_REPLACEMENTS
     )
+    if "extensions" in root and root["extensions"] == {}:
+        del root["extensions"]
+        changed = True
     return changed
 
 

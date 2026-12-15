@@ -12,7 +12,7 @@ spec.loader.exec_module(normalize)
 
 class MappingMigrationTests(unittest.TestCase):
     def asset(self):
-        return {"extensions": {normalize.CHARACTER: {}, normalize.EXPRESSION: {"expressions": [
+        return {"extensionsUsed": [normalize.CHARACTER], "extensions": {normalize.EXPRESSION: {"expressions": [
             {"name": "smile", "animation": 0}, {"name": "jaw", "animation": 1}]}, normalize.MAPPING: {
             "expressionSetMappings": {"demoVocabulary": {"OldOutput": [{"source": 0, "weight": 0.1}]},
                                       "custom alias": {"X": [{"source": 1, "weight": 0.25}]}},
@@ -47,7 +47,7 @@ class MappingMigrationTests(unittest.TestCase):
         self.assertEqual(root["nodes"], [
             {"extensions": {normalize.NODE_HINT: {"roles": ["third_person"]}}, "children": [1]},
             {"extensions": {normalize.NODE_HINT: {"roles": ["always"]}}}])
-        self.assertEqual(root["extensionsUsed"], [normalize.NODE_HINT])
+        self.assertEqual(root["extensionsUsed"], [normalize.CHARACTER, normalize.NODE_HINT])
 
     def test_completed_migration_is_idempotent(self):
         root = self.asset()
@@ -71,7 +71,28 @@ class MappingMigrationTests(unittest.TestCase):
 
 
 class SpecMigrationTests(unittest.TestCase):
-    """Rules for the 314c95c5 wire (glTF PR #2512 at 7ab5368a)."""
+    """Rules for the wire of glTF PR #2512 at d854c22f."""
+
+    def test_legacy_character_object_becomes_the_listing(self):
+        root = {"extensions": {normalize.CHARACTER: {"rootNode": 0}, "VRMC_vrm": {}}}
+        self.assertTrue(normalize.normalize_json(root))
+        self.assertEqual(root, {"extensions": {"VRMC_vrm": {}}, "extensionsUsed": [normalize.CHARACTER]})
+        self.assertFalse(normalize.normalize_json(root))
+
+    def test_emptied_root_extensions_is_dropped_and_listing_kept_once(self):
+        root = {"extensionsUsed": [normalize.NODE_HINT, normalize.CHARACTER],
+                "extensions": {normalize.CHARACTER: {}},
+                "nodes": [{"extensions": {normalize.NODE_HINT: {"roles": ["always"]}}}]}
+        self.assertTrue(normalize.normalize_json(root))
+        self.assertNotIn("extensions", root)
+        self.assertEqual(root["extensionsUsed"], [normalize.NODE_HINT, normalize.CHARACTER])
+        expected = copy.deepcopy(root)
+        self.assertFalse(normalize.normalize_json(root))
+        self.assertEqual(expected, root)
+
+    def test_listing_only_asset_is_unchanged(self):
+        root = {"asset": {"version": "2.0"}, "extensionsUsed": [normalize.CHARACTER]}
+        self.assertFalse(normalize.normalize_json(root))
 
     def test_hint_role_spellings_labels_and_key_order(self):
         hint = {"role": "third_person_only", "label": "Head"}

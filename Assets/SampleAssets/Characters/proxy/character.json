@@ -3,7 +3,7 @@
  "name": "proxy",
  "glb": "proxy.glb",
  "private": false,
- "source_sha256": "3c970681d2f7c77782d1d8024021a30722b5515dbd334fefb69fb750fd975635",
+ "source_sha256": "927033f607c08ebb14e1f80db2ec8eb56c9d7cf0f8e2c6b8aeab97fb425acb6c",
  "khr_character": true,
  "extensions_used": [
   "KHR_character_reference_pose",

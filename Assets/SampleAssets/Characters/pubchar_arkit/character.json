@@ -3,7 +3,7 @@
  "name": "pubchar_arkit",
  "glb": "pubchar_arkit.glb",
  "private": false,
- "source_sha256": "a3ac50b55c97396c67efbce5a8f6aae4786372bdd24383a2c1fcb96e1d0ac382",
+ "source_sha256": "bceefa5e52c698ad216b0ac6bb87e39ad8139bd9064aa0bfa3d8474eb667cb8d",
  "khr_character": true,
  "extensions_used": [
   "KHR_node_camera_hint",

@@ -3,7 +3,7 @@
  "name": "synthetic_face",
  "glb": "synthetic_face.glb",
  "private": false,
- "source_sha256": "cd941d178fb75460775fa787937987d5ca929bdacc4e8ffe2d929f50c0ddbd42",
+ "source_sha256": "77e6368d1809332af934b7fc8463b904ce9eeb1c3eabe7ea53e1db6fa3ca12e9",
  "khr_character": true,
  "extensions_used": [
   "KHR_texture_transform",
