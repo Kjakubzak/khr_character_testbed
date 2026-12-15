@@ -3,7 +3,7 @@
  "name": "pubchar",
  "glb": "pubchar.glb",
  "private": false,
- "source_sha256": "9b6fc75c14d11856c4a770ae572bf6695208561dcb21396afc4ec36aeb293098",
+ "source_sha256": "32c1485004f16f149e7c3529ff5c58be53fecdb96aee588f7db7f8cbf6484172",
  "khr_character": true,
  "extensions_used": [
   "KHR_node_camera_hint",

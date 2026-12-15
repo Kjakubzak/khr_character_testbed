@@ -5,7 +5,7 @@ Usage: python3 Tools/ci/generate-conformance-fixtures.py [--check]
 
 Each fixture is one self-contained .gltf (buffers and images embedded as data URIs) plus an
 expected.json that states the inputs and the outputs the normative draft in KhronosGroup/glTF#2512
-at 7ab5368a requires (MUST) or recommends (SHOULD). The expected values
+at d854c22f requires (MUST) or recommends (SHOULD). The expected values
 are written out by hand below from the spec text; Tools/ci/conformance_reference.py recomputes them
 from the .gltf files independently. Fixtures in invalid/ must be rejected by a validator for the
 reason listed in invalid/expected.json. Everything here is procedurally generated and CC0-1.0.
@@ -28,8 +28,7 @@ SPEC = {
     "pull_request": "KhronosGroup/glTF#2512",
     "repository": "Kjakubzak/glTF",
     "branch": "kjakubzak/avatar_ext",
-    "commit": "7ab5368a87d1d303dff33ec5f9aad42752e84c78",
-    "same_payload": "Kjakubzak/glTF-private avatar_ext_normative 314c95c571185776f8624ceb94773ce3b976ad91",
+    "commit": "d854c22fd66fab9140190823277fe36c91b4573f",
 }
 GENERATOR = "khr_character_testbed conformance fixtures (Tools/ci/generate-conformance-fixtures.py)"
 
@@ -283,7 +282,7 @@ def expression_asset(names, extra_used=()):
         animation = a.animation(name, [(node_target(node, "translation"), [0, 1], [0, 0, 0, 0, 1, 0],
                                         "VEC3", "LINEAR", 5126)])
         entries.append({"name": name, "animation": animation, "extensions": {JOINT: {"channels": [0]}}})
-    a.root["extensions"] = {CHARACTER: {}, EXPRESSION: {"expressions": entries}}
+    a.root["extensions"] = {EXPRESSION: {"expressions": entries}}
     return a, entries
 
 
@@ -354,7 +353,7 @@ def expr_rot_small():
         animation = a.animation(name, [(node_target(1, "rotation"), [0, 1], rotation_keys(axis, 10), "VEC4",
                                         "LINEAR", 5126)])
         entries.append({"name": name, "animation": animation, "extensions": {JOINT: {"channels": [0]}}})
-    a.root["extensions"] = {CHARACTER: {}, EXPRESSION: {"expressions": entries}}
+    a.root["extensions"] = {EXPRESSION: {"expressions": entries}}
     section = "KHR_character_expression_joint: Response handling and runtime composition; Authoring guidance"
     rot = lambda vector, tolerance: {"properties": [{"target": "/nodes/1/rotation", "rotation_vector_deg": vector,
                                                      "tolerance_deg": tolerance}]}
@@ -386,7 +385,7 @@ def expr_scale():
     grow3 = a.animation("grow3", [(node_target(1, "scale"), [0, 2], [1, 1, 1, 3, 3, 3], "VEC3", "LINEAR", 5126)])
     shift = a.animation("shift", [(node_target(1, "translation"), [0, 1], [0.5, 0, 0, 1.5, 0, 0], "VEC3",
                                    "LINEAR", 5126)])
-    a.root["extensions"] = {CHARACTER: {}, EXPRESSION: {"expressions": [
+    a.root["extensions"] = {EXPRESSION: {"expressions": [
         {"name": "grow2", "animation": grow2, "extensions": {JOINT: {"channels": [0]}}},
         {"name": "grow3", "animation": grow3, "extensions": {JOINT: {"channels": [0]}}},
         {"name": "shift", "animation": shift, "extensions": {JOINT: {"channels": [0]}}}]}}
@@ -441,7 +440,7 @@ def tt_atlas():
     for name, (pointer, times, values, kind, interpolation) in channels.items():
         animation = a.animation(name, [(pointer_target(pointer), times, values, kind, interpolation, 5126)])
         entries.append({"name": name, "animation": animation, "extensions": {TEXTURE: {"channels": [0]}}})
-    a.root["extensions"] = {CHARACTER: {}, EXPRESSION: {"expressions": entries}}
+    a.root["extensions"] = {EXPRESSION: {"expressions": entries}}
     section = "KHR_character_expression_texture_transform: Expression composition"
     prop = lambda leaf, value: {"target": base + leaf, "value": value, "tolerance": 1e-5}
     cases = [
@@ -545,7 +544,6 @@ def ref_poses():
     a.animation("Custom", [(node_target(1, "translation"), [2], [0, 0.9, 0], "VEC3", "LINEAR", 5126)],
                 {POSE: {"poseType": "ACME_custom"}})
     a.animation("Wave", [(node_target(2, "rotation"), [0, 1], [0, 0, 0, 1, 0, 0, S45, S45], "VEC4", "LINEAR", 5126)])
-    a.root["extensions"] = {CHARACTER: {}}
     identity = [0, 0, 0, 1]
     trs = lambda t, r=identity, s=(1, 1, 1): {"translation": list(t), "rotation": list(r), "scale": list(s)}
     prop_matrix = {"matrix": [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0.5, 1]}
@@ -638,12 +636,19 @@ def invalid_set():
     a.node("Root", children=[1])
     a.node("Face", mesh=mesh)
     animation = a.animation("smile", [(node_target(1, "weights"), [0, 1], [0, 1], "SCALAR", "LINEAR", 5126)])
-    a.root["extensions"] = {CHARACTER: {}, EXPRESSION: {"expressions": [
+    a.root["extensions"] = {EXPRESSION: {"expressions": [
         {"name": "smile", "animation": animation, "extensions": {MORPH: {"channels": [0]}, JOINT: {"channels": [0]}}}]}}
     add("channel-in-two-derived-extensions", a.finish(), ["CHANNEL_IN_TWO_DERIVED", "CHANNEL_CLASS"],
         "Channel 0 is listed by both KHR_character_expression_morphtarget and KHR_character_expression_joint on "
         "the same entry (it is also not a node TRS channel, which the joint extension requires).",
         "KHR_character_expression: Derived expression extensions")
+
+    a = Asset([CHARACTER])
+    a.node("Root")
+    a.root["extensions"] = {CHARACTER: {}}
+    add("character-legacy-object", a.finish(), ["LEGACY_OBJECT"],
+        "The top-level glTF object carries a KHR_character extension object; the extension defines none.",
+        "KHR_character: Extension usage")
     return files, {"license": "CC0-1.0", "spec": SPEC,
                    "summary": "Each file is valid except for one rule; a validator must reject it with the listed "
                               "error code(s) and no others.", "files": manifest}

@@ -2209,7 +2209,6 @@
     {}
   ],
   "extensions": {
-    "KHR_character": {},
     "KHR_character_skeleton_mapping": {
       "skeletalRigMappings": {
         "unity_humanoid_v1": {

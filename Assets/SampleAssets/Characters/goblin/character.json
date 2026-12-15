@@ -3,7 +3,7 @@
  "name": "goblin",
  "glb": "goblin.glb",
  "private": false,
- "source_sha256": "e8c01305ecb916a75c637059ca99f6bbe9689efbc33bac8377885b544f3ad6b8",
+ "source_sha256": "6df00824b0c340a05804f3250858d0cababc231572ca0af6fb49d02d50616905",
  "khr_character": true,
  "extensions_used": [
   "KHR_node_camera_hint",

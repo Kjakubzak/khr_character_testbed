@@ -233,9 +233,6 @@
       ]
     }
   ],
-  "extensions": {
-    "KHR_character": {}
-  },
   "buffers": [
     {
       "byteLength": 76,
