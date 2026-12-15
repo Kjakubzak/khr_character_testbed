@@ -43,7 +43,7 @@ Two independent floors, both enforced every run (and all of `failed`/`inconclusi
 
 ## Preflight lints (no Unity)
 
-Three cheap, Unity-free jobs run before (and independently of) the gates above, so an onboarding/reproducibility defect
+Four cheap, Unity-free jobs run before (and independently of) the gates above, so an onboarding/reproducibility defect
 fails in seconds instead of after a slow editor spin-up:
 
 - **Doc version lint** — `Check-DocsVersion.ps1` / `check-docs-version.sh`. Fails when any Unity-editor-version string
@@ -59,6 +59,10 @@ fails in seconds instead of after a slow editor spin-up:
 - **Attribution check** — `Check-Attribution.ps1` / `check-attribution.sh`. Fails when a committed
   `Assets/SampleAssets/**/*.glb` has no matching provenance row in `ATTRIBUTION.md`, so a new sample asset can't land
   without its license/source documented.
+- **Character fixture checks** — `validate-character-json.py`, `generate-conformance-fixtures.py --check` and the
+  fixture generators' `--check` runs. Validates the committed sample assets (except `Assets/SampleAssets/Characters/`,
+  whose LFS objects CI does not pull; they are checked locally) and the conformance fixtures under
+  `Tools/fixtures/conformance/` against the pinned specification JSON schemas.
 
 ## Running locally
 
@@ -181,5 +185,6 @@ hero forced off (`CharacterLoader.ForceSyntheticForTests`, so boot is fast + det
 the scene loads with root objects + a Camera, and no static renderer falls back to the magenta error shader. They run
 in the normal suite (Gate 2), so a broken scene/material reds the required gate too.
 
-**Schema conformance** is gated by the PlayMode suite (`SandboxSchemaConformanceTests`, Gate 2); a standalone
-`Validate-Schema` CI script would duplicate it, so it is intentionally not added.
+**Schema conformance** is gated by the PlayMode suite (`SandboxSchemaConformanceTests`, Gate 2). The Unity-free
+**Character fixture checks** job adds a JSON-level check against the specification schemas, which also covers the
+conformance fixtures that the PlayMode suite does not load.
