@@ -6,8 +6,8 @@ Usage: python3 Tools/ci/make_hero_variants.py [--check]
 Run it after replacing or re-normalizing ``khr-character-example.glb`` (Git LFS; pull it first). It:
 
 1. normalizes the base hero in place with ``normalize-character-fixtures.py`` and restores its
-   suppressions when they are missing (see ``HERO_SUPPRESSIONS``), so its wire matches the normative
-   draft at glTF-private 314c95c5 (KhronosGroup/glTF PR #2512 at 7ab5368a);
+   suppressions when they are missing (see ``HERO_SUPPRESSIONS``), so its wire matches
+   KhronosGroup/glTF PR #2512 at d854c22f;
 2. writes the three variants next to it. Each starts from the normalized base with the base's
    primitive hints removed, then adds one example:
 

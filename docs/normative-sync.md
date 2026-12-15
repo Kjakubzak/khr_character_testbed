@@ -2,9 +2,17 @@
 
 This testbed follows the extension specification in
 [KhronosGroup/glTF#2512](https://github.com/KhronosGroup/glTF/pull/2512) at
-`7ab5368a87d1d303dff33ec5f9aad42752e84c78` (2 November 2026). It pins the UnityGLTF fork at `49bdcc8a`
-(Kjakubzak/UnityGLTF PR #7), which implements that revision.
+`d854c22fd66fab9140190823277fe36c91b4573f` (14 December 2026). It pins the UnityGLTF fork at `114675f8`,
+which implements that revision.
 The draft remains subject to change. Runtime composition choices are documented host policy.
+
+## Changes for #2512 @ `d854c22f`
+
+- **`KHR_character` is listing-only.** Listing `KHR_character` in `extensionsUsed` designates the asset as a
+  character. The extension defines no extension object, and a `KHR_character` property must not appear in any
+  `extensions` object; the glTF-Validator reports `KHR_CHARACTER_LEGACY_OBJECT` for a root object. The committed
+  assets, generators, normalizer, goldens and Python validator follow this. UnityGLTF still detects a legacy object
+  on import.
 
 ## Changes for #2512 @ `7ab5368a`
 
@@ -41,7 +49,8 @@ not calculate an inverse of the former output projection. Numeric indices preser
 ambiguous legacy string references fail with an error. Animation channels, hierarchy, vendor data and binary
 chunks are preserved. The committed Blender and VRM-origin examples have undergone this migration.
 
-The script also migrates assets to the wire of KhronosGroup/glTF#2512 at `7ab5368a`: a visibility hint's `role`
+The script also migrates assets to the wire of KhronosGroup/glTF#2512 at `d854c22f`: a root `KHR_character` object is
+removed (the listing stays); a visibility hint's `role`
 becomes the `roles` array; the visibility hints and `KHR_node_camera_hint` are removed from `extensionsRequired`; the
 non-standard (unratified) `KHR_mesh_annotation*` and `KHR_virtual_transforms` extensions are deleted (a first- or
 third-person-only annotation becomes a `KHR_mesh_primitive_visibility_hint`); and index properties written as strings
