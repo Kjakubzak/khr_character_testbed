@@ -2,7 +2,7 @@
 
 This testbed follows the extension specification in
 [KhronosGroup/glTF#2512](https://github.com/KhronosGroup/glTF/pull/2512) at
-`d854c22fd66fab9140190823277fe36c91b4573f` (14 December 2026). It pins the UnityGLTF fork at `3f7fc758`,
+`d854c22fd66fab9140190823277fe36c91b4573f` (14 December 2026). It pins the UnityGLTF fork at `114675f8`,
 which implements that revision.
 The draft remains subject to change. Runtime composition choices are documented host policy.
 
