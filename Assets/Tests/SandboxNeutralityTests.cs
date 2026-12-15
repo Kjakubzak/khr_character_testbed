@@ -78,7 +78,7 @@ namespace KhrCharacterTestbed.Tests
                 // Anti-hollow: a real KHR character must actually declare KHR_character, so the profile isn't passing
                 // trivially on an empty wire.
                 Assert.IsNotNull(root.ExtensionsUsed, $"{fixture} should declare extensionsUsed.");
-                CollectionAssert.Contains(root.ExtensionsUsed, KHR_character.EXTENSION_NAME,
+                CollectionAssert.Contains(root.ExtensionsUsed, KhrCharacterExtensionNames.Character,
                     $"{fixture} should declare the KHR_character marker extension.");
                 Assert.IsTrue(root.ExtensionsUsed == null || !root.ExtensionsUsed.Contains(KhrCharacterExtensionNames.XmpJsonLd),
                     $"{fixture} has no XMP data and must not declare an unconditional XMP dependency.");
@@ -158,7 +158,7 @@ namespace KhrCharacterTestbed.Tests
             Require(anyTexture, KHR_character_expression_texture_transform.EXTENSION_NAME);
             Require(anyMask, KHR_character_expression_suppression.EXTENSION_NAME);
 
-            CollectionAssert.Contains(root.ExtensionsUsed, KHR_character.EXTENSION_NAME,
+            CollectionAssert.Contains(root.ExtensionsUsed, KhrCharacterExtensionNames.Character,
                 $"{fixture}: expression extensions require KHR_character.");
             CollectionAssert.Contains(root.ExtensionsUsed, KHR_character_expression.EXTENSION_NAME,
                 $"{fixture}: nested expression extensions require KHR_character_expression.");

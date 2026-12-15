@@ -139,15 +139,12 @@ namespace KhrCharacterSamples
             }
         }
 
-        /// <summary>Adds the top-level KHR_character designation (and its extensionsUsed entry) when absent.</summary>
+        /// <summary>Lists KHR_character in extensionsUsed, which designates the asset as a character, when absent.</summary>
         public static void AddCharacterDesignation(JObject root)
         {
             var used = root["extensionsUsed"] as JArray ?? new JArray();
             if (!used.Any(t => (string)t == "KHR_character")) used.Add("KHR_character");
             root["extensionsUsed"] = used;
-            var extensions = root["extensions"] as JObject ?? new JObject();
-            if (extensions["KHR_character"] == null) extensions["KHR_character"] = new JObject();
-            root["extensions"] = extensions;
         }
 
         public static IEnumerable<AnimationClip> Clips(GameObject root)

@@ -1,6 +1,6 @@
 # KHR_character sample characters
 
-Real characters carrying the KHR_character extension family (KhronosGroup/glTF PR 2512 at `7ab5368a`), exported from Blender with a fork of the Khronos glTF-Blender-IO add-on.
+Real characters carrying the KHR_character extension family (KhronosGroup/glTF PR 2512 at `d854c22f`), exported from Blender with a fork of the Khronos glTF-Blender-IO add-on.
 
 | Folder | Character | Extensions | Licence |
 |---|---|---|---|

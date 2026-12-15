@@ -107,7 +107,7 @@ namespace KhrCharacterSamples
             bool add = entry.AddKhrCharacter;
             if (add)
             {
-                // Fallback for older _src.glb files without the top-level designation (ledger D57); the clip
+                // Fallback for older _src.glb files that do not list KHR_character (ledger D57); the clip
                 // index flags them and the results record designation_added.
                 Debug.LogWarning($"[KhrCharacterSamples] {entry.Name}: _src.glb lacks KHR_character; adding it in memory.");
                 bytes = CharacterImport.PatchGlbJson(bytes, CharacterImport.AddCharacterDesignation);

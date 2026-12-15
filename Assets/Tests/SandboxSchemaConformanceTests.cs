@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using Newtonsoft.Json.Linq;
@@ -10,7 +11,7 @@ namespace KhrCharacterTestbed.Tests
     /// <summary>
     /// Wire conformance gate. A dependency-free, license-clean checker (<see cref="KhrSchemaCheck"/> plus the
     /// cross-reference walkers below) encodes the schema constraints and the structural validation rules of the
-    /// KHR_character extension family: marker placement, required entry names, channel listings, within-animation target
+    /// KHR_character extension family: listing-only designation, required entry names, channel listings, within-animation target
     /// uniqueness, suppression and mapping references. POSITIVE: the committed SC-* and FromBlender wire passes.
     /// NEGATIVE: one malformed payload per rule must be rejected, so a regression that emits an out-of-spec wire is
     /// caught. Rules the specifications make warnings (a blend threshold) are collected
@@ -29,6 +30,15 @@ namespace KhrCharacterTestbed.Tests
         private const string MorphExtension = "KHR_character_expression_morphtarget";
         private const string TextureTransformExtension = "KHR_character_expression_texture_transform";
         private const string SuppressionExtension = "KHR_character_expression_suppression";
+        private const string CharacterExtension = "KHR_character";
+
+        // Extensions whose specifications require KHR_character in extensionsUsed.
+        private static readonly HashSet<string> CharacterDependents = new HashSet<string>
+        {
+            "KHR_character_expression", "KHR_character_expression_mapping", "KHR_character_skeleton_mapping",
+            "KHR_character_reference_pose", JointExtension, MorphExtension, TextureTransformExtension,
+            SuppressionExtension,
+        };
 
         private static readonly Regex VendorToken = new Regex("^[A-Z0-9]+_[a-z0-9]+(?:_[a-z0-9]+)*$");
         private static readonly Regex NodeTrsPointer =
@@ -40,14 +50,6 @@ namespace KhrCharacterTestbed.Tests
         // ── The checker: per-object schema constraints. Each returns the list of violations (empty == OK). ──
         private static class KhrSchemaCheck
         {
-            // The marker defines no properties; unknown members, including a legacy rootNode, are not errors.
-            public static List<string> Character(JToken ext)
-            {
-                var e = new List<string>();
-                if (!(ext is JObject)) e.Add("KHR_character must be a JSON object.");
-                return e;
-            }
-
             public static List<string> ExpressionEntry(JObject entry)
             {
                 var e = new List<string>();
@@ -158,13 +160,17 @@ namespace KhrCharacterTestbed.Tests
             public readonly List<string> Errors = new List<string>();
             public readonly List<string> Warnings = new List<string>();
             public readonly List<string> Incomplete = new List<string>();
-            public int Character, CameraHint, Lookat, Suppression, JointAssociation, Entries;
+            public int CameraHint, Lookat, Suppression, JointAssociation, Entries;
+            public bool Designated, UsesDependent;
         }
 
         private static WireReport CheckWire(JObject root)
         {
             var report = new WireReport();
+            report.Designated = root["extensionsUsed"] is JArray used && used.Any(t => (string)t == CharacterExtension);
             WalkExtensions(root, root, "$", report);
+            if (report.UsesDependent && !report.Designated)
+                report.Errors.Add("KHR_character family extensions require KHR_character in extensionsUsed.");
             report.Errors.AddRange(ExpressionEntries(root, report));
             report.Errors.AddRange(ExpressionChannelReferences(root, report.Incomplete));
             report.Errors.AddRange(WithinAnimationDuplicateTargets(root));
@@ -192,7 +198,7 @@ namespace KhrCharacterTestbed.Tests
             Assert.IsEmpty(report.Warnings, $"{fixture} should raise no validator warning: {string.Join(" | ", report.Warnings)}");
             Assert.IsEmpty(report.Incomplete, $"{fixture} should be completely checkable: {string.Join(" | ", report.Incomplete)}");
             // Anti-trivial: the relevant fixture must actually carry the payload we claim to have validated.
-            Assert.AreEqual(1, report.Character, $"{fixture} must carry exactly one top-level KHR_character marker.");
+            Assert.IsTrue(report.Designated, $"{fixture} must list KHR_character in extensionsUsed.");
             if (fixture == "SC-Body.glb") Assert.Greater(report.CameraHint, 0, "SC-Body must carry a camera hint to validate.");
             if (fixture == "SC-LookAt.glb") Assert.Greater(report.Lookat, 0, "SC-LookAt must carry a look-at target to validate.");
             if (fixture == "SC-Face.glb" || fixture == "SC-ExprEdge.glb")
@@ -252,7 +258,7 @@ namespace KhrCharacterTestbed.Tests
             {
                 Assert.IsEmpty(report.Errors, $"{relativePath}: {string.Join(" | ", report.Errors)}");
             }
-            Assert.AreEqual(1, report.Character, $"{relativePath} must carry exactly one top-level KHR_character marker.");
+            Assert.IsTrue(report.Designated, $"{relativePath} must list KHR_character in extensionsUsed.");
             if (expectedSkeletonVocabulary != null)
             {
                 var rigs = root["extensions"]?["KHR_character_skeleton_mapping"]?["skeletalRigMappings"] as JObject;
@@ -263,33 +269,41 @@ namespace KhrCharacterTestbed.Tests
 
         // ── NEGATIVE / boundary: the checker rejects each malformed vector and accepts each valid one ──
         [Test]
-        public void Character_EmptyObject_Accepted()
+        public void Character_ListingOnly_Designates()
         {
-            Assert.IsEmpty(KhrSchemaCheck.Character(new JObject()));
-            var report = CheckWire("{ 'extensions': { 'KHR_character': {} } }");
+            var report = CheckWire("{ 'extensionsUsed': [ 'KHR_character' ] }");
             Assert.IsEmpty(report.Errors);
-            Assert.AreEqual(1, report.Character);
+            Assert.IsTrue(report.Designated);
         }
 
         [Test]
-        public void Character_LegacyRootNode_NotAnError()
-            => Assert.IsEmpty(CheckWire("{ 'extensions': { 'KHR_character': { 'rootNode': 99 } } }").Errors,
-                "a legacy rootNode is an unknown member, not an error.");
+        public void Character_RootObject_Rejected()
+        {
+            var report = CheckWire("{ 'extensionsUsed': [ 'KHR_character' ], 'extensions': { 'KHR_character': {} } }");
+            StringAssert.Contains("defines no extension object", string.Join(" | ", report.Errors));
+            Assert.IsTrue(report.Designated, "the listing still designates the asset.");
+        }
 
         [Test]
-        public void Character_NonRootPlacement_Rejected()
+        public void Character_NodeObject_Rejected()
         {
             var report = CheckWire(@"{
-                'extensions': { 'KHR_character': {} },
+                'extensionsUsed': [ 'KHR_character' ],
                 'nodes': [ { 'name': 'body', 'extensions': { 'KHR_character': {} } } ]
             }");
-            StringAssert.Contains("top-level glTF object", string.Join(" | ", report.Errors));
-            Assert.AreEqual(1, report.Character, "only the top-level marker counts.");
+            StringAssert.Contains("found one at $.nodes[0]", string.Join(" | ", report.Errors));
         }
 
         [Test]
-        public void Character_NotAnObject_Rejected()
-            => Assert.IsNotEmpty(KhrSchemaCheck.Character(new JValue(true)));
+        public void Dependent_WithoutListing_Rejected()
+        {
+            var root = JObject.Parse(ExpressionAsset("[ { 'name': 'smile', 'animation': 0 } ]",
+                Animation("{ 'node': 0, 'path': 'translation' }")));
+            root["extensionsUsed"] = new JArray("KHR_character_expression");
+            var report = CheckWire(root);
+            StringAssert.Contains("require KHR_character in extensionsUsed", string.Join(" | ", report.Errors));
+            Assert.IsFalse(report.Designated);
+        }
 
         [Test]
         public void Entry_MissingName_Rejected()
@@ -502,8 +516,8 @@ namespace KhrCharacterTestbed.Tests
         public void SkeletonAssociation_NameIsIndependent_NoMismatchDiagnostic()
         {
             var report = CheckWire(@"{
+                'extensionsUsed': [ 'KHR_character', 'KHR_character_skeleton_mapping' ],
                 'extensions': {
-                    'KHR_character': {},
                     'KHR_character_skeleton_mapping': { 'skeletalRigMappings': { 'vrm': {
                         'hips': { 'node': 0, 'name': 'Hips' },
                         'spine': { 'node': 1, 'name': 'Spine' } } } }
@@ -625,19 +639,10 @@ namespace KhrCharacterTestbed.Tests
             {
                 if (o["extensions"] is JObject exts)
                 {
-                    var marker = exts["KHR_character"];
-                    if (marker != null)
-                    {
-                        if (ReferenceEquals(o, root))
-                        {
-                            report.Character++;
-                            report.Errors.AddRange(KhrSchemaCheck.Character(marker));
-                        }
-                        else
-                        {
-                            report.Errors.Add($"KHR_character must be attached to the top-level glTF object, not {path}.");
-                        }
-                    }
+                    if (exts[CharacterExtension] != null)
+                        report.Errors.Add($"KHR_character defines no extension object; found one at {path}.");
+                    foreach (var property in exts.Properties())
+                        if (CharacterDependents.Contains(property.Name)) report.UsesDependent = true;
                     if (exts["KHR_node_camera_hint"] is JObject ch)
                     {
                         report.CameraHint++;
@@ -950,7 +955,7 @@ namespace KhrCharacterTestbed.Tests
         private static string ExpressionAsset(string expressions, string animations, string extraUsed = null)
             => "{ 'extensionsUsed': [ 'KHR_character', 'KHR_character_expression'" +
                (extraUsed != null ? ", " + extraUsed : string.Empty) + " ], " +
-               "'extensions': { 'KHR_character': {}, 'KHR_character_expression': { 'expressions': " + expressions + " } }, " +
+               "'extensions': { 'KHR_character_expression': { 'expressions': " + expressions + " } }, " +
                "'nodes': [ { 'name': 'n0' } ], " +
                "'animations': [ " + animations + " ] }";
 
@@ -961,7 +966,8 @@ namespace KhrCharacterTestbed.Tests
             => "{ 'path': 'pointer', 'extensions': { 'KHR_animation_pointer': { 'pointer': '" + pointer + "' } } }";
 
         private static string MappingAsset(string sets)
-            => "{ 'extensions': { 'KHR_character': {}, " +
+            => "{ 'extensionsUsed': [ 'KHR_character', 'KHR_character_expression', 'KHR_character_expression_mapping' ], " +
+               "'extensions': { " +
                "'KHR_character_expression': { 'expressions': [ { 'name': 'smile', 'animation': 0 } ] }, " +
                "'KHR_character_expression_mapping': { 'expressionSetMappings': { " + sets + " } } }, " +
                "'animations': [ " + Animation("{ 'node': 0, 'path': 'translation' }") + " ], 'nodes': [ {} ] }";
