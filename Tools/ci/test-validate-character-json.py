@@ -72,6 +72,21 @@ class CharacterDesignationTests(unittest.TestCase):
         root["nodes"][0]["extensions"] = {"KHR_character": {}}
         self.assertEqual(self.codes(root), ["PLACEMENT"])
 
+    def test_asset_object_is_a_placement_error(self):
+        root = self.asset()
+        root["asset"]["extensions"] = {"KHR_character": {}}
+        self.assertEqual(self.codes(root), ["PLACEMENT"])
+
+    def test_material_object_is_a_placement_error(self):
+        root = self.asset()
+        root["materials"] = [{"name": "Skin", "extensions": {"KHR_character": {}}}]
+        self.assertEqual(self.codes(root), ["PLACEMENT"])
+
+    def test_object_inside_extras_is_not_glTF(self):
+        root = self.asset()
+        root["nodes"][0]["extras"] = {"extensions": {"KHR_character": {}}}
+        self.assertEqual(self.codes(root), [])
+
 
 if __name__ == "__main__":
     unittest.main()

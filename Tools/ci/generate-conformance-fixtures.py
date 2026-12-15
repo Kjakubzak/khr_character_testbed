@@ -648,7 +648,7 @@ def invalid_set():
     a.root["extensions"] = {CHARACTER: {}}
     add("character-legacy-object", a.finish(), ["LEGACY_OBJECT"],
         "The top-level glTF object carries a KHR_character extension object; the extension defines none.",
-        "KHR_character: Extension usage")
+        "KHR_character: Validation boundary")
     return files, {"license": "CC0-1.0", "spec": SPEC,
                    "summary": "Each file is valid except for one rule; a validator must reject it with the listed "
                               "error code(s) and no others.", "files": manifest}
