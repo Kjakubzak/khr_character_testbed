@@ -4,8 +4,7 @@
     "pull_request": "KhronosGroup/glTF#2512",
     "repository": "Kjakubzak/glTF",
     "branch": "kjakubzak/avatar_ext",
-    "commit": "7ab5368a87d1d303dff33ec5f9aad42752e84c78",
-    "same_payload": "Kjakubzak/glTF-private avatar_ext_normative 314c95c571185776f8624ceb94773ce3b976ad91"
+    "commit": "d854c22fd66fab9140190823277fe36c91b4573f"
   },
   "summary": "Each file is valid except for one rule; a validator must reject it with the listed error code(s) and no others.",
   "files": {
@@ -73,6 +72,13 @@
       ],
       "reason": "Channel 0 is listed by both KHR_character_expression_morphtarget and KHR_character_expression_joint on the same entry (it is also not a node TRS channel, which the joint extension requires).",
       "spec_section": "KHR_character_expression: Derived expression extensions"
+    },
+    "character-legacy-object.gltf": {
+      "error_codes": [
+        "LEGACY_OBJECT"
+      ],
+      "reason": "The top-level glTF object carries a KHR_character extension object; the extension defines none.",
+      "spec_section": "KHR_character: Validation boundary"
     }
   }
 }

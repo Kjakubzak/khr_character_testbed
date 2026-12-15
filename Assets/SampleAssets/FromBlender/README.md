@@ -36,7 +36,8 @@ Only `KHR_character_expression_texture_transform` is absent — it requires
 `KHR_animation_pointer` material channels which are outside the Blender
 addon's current authoring surface.
 
-The committed files carry the current wire vocabulary: `KHR_character: {}`,
+The committed files carry the current wire vocabulary: `KHR_character` listed in
+`extensionsUsed` with no extension object,
 expression entries labeled with `name`, `KHR_character_expression_suppression`
 with a `suppressions` array, `t_pose`, and visibility hints with a `roles` array. `Tools/ci/normalize-character-fixtures.py`
 produced it from the addon's earlier output (see below).

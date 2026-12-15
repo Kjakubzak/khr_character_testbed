@@ -121,7 +121,7 @@ exported through the plugin; focused wire fixtures are packaged from their proce
 This project is a **pure UPM consumer** — it vendors no plugin code. `Packages/manifest.json` pins UnityGLTF (a fork that adds the `KHR_character` plugin) by commit SHA via a Git URL, and `Packages/packages-lock.json` records the resolved SHA for reproducible builds:
 
 ```jsonc
-"org.khronos.unitygltf": "https://github.com/Kjakubzak/UnityGLTF.git#87c669738d3d45c27ca8b235b85416c9b6803c73",
+"org.khronos.unitygltf": "https://github.com/Kjakubzak/UnityGLTF.git#114675f8cd442c15c0bdc4eaba14252479a5b3e1",
 "testables": ["org.khronos.unitygltf"]
 ```
 

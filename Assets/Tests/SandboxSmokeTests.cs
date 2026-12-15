@@ -85,9 +85,11 @@ namespace KhrCharacterTestbed.Tests
 
             var gltf = ExportToGltfRoot(root);
 
-            // (1) The export plugin actually ran: the KHR_character marker is present.
-            Assert.IsTrue(gltf.Extensions != null && gltf.Extensions.ContainsKey(KHR_character.EXTENSION_NAME),
-                "the KHR_character marker should be present (proves the KHR_character export plugin ran)");
+            // (1) The export plugin actually ran: KHR_character is listed, and as the spec requires it has no object.
+            Assert.IsTrue(gltf.ExtensionsUsed != null && gltf.ExtensionsUsed.Contains(KhrCharacterExtensionNames.Character),
+                "KHR_character should be listed in extensionsUsed (proves the KHR_character export plugin ran)");
+            Assert.IsTrue(gltf.Extensions == null || !gltf.Extensions.ContainsKey(KhrCharacterExtensionNames.Character),
+                "KHR_character defines no extension object and must not be exported as one");
 
             Assert.IsTrue(
                 gltf.Extensions.TryGetValue(KHR_character_expression.EXTENSION_NAME, out var expressionObject));
