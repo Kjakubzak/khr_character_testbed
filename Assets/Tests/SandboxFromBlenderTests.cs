@@ -37,8 +37,8 @@ namespace KhrCharacterTestbed.Tests
 
         // ── Every fixture with KHR_character attaches the KhrCharacter hub ──
         //
-        // node_hints.glb carries KHR_character on the root even without any expressions or skeleton, so
-        // it's included. Only minimal.glb is a bare marker (no children), and node_hints.glb has only
+        // node_hints.glb lists KHR_character in extensionsUsed even without any expressions or skeleton, so
+        // it's included. Only minimal.glb is designation-only (no children), and node_hints.glb has only
         // Empties for the hint / lookat targets — but both still surface a KhrCharacter component.
 
         [UnityTest]

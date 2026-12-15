@@ -49,7 +49,8 @@ not calculate an inverse of the former output projection. Numeric indices preser
 ambiguous legacy string references fail with an error. Animation channels, hierarchy, vendor data and binary
 chunks are preserved. The committed Blender and VRM-origin examples have undergone this migration.
 
-The script also migrates assets to the wire of KhronosGroup/glTF#2512 at `7ab5368a`: a visibility hint's `role`
+The script also migrates assets to the wire of KhronosGroup/glTF#2512 at `d854c22f`: a root `KHR_character` object is
+removed (the listing stays); a visibility hint's `role`
 becomes the `roles` array; the visibility hints and `KHR_node_camera_hint` are removed from `extensionsRequired`; the
 non-standard (unratified) `KHR_mesh_annotation*` and `KHR_virtual_transforms` extensions are deleted (a first- or
 third-person-only annotation becomes a `KHR_mesh_primitive_visibility_hint`); and index properties written as strings

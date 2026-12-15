@@ -78,7 +78,7 @@
         "LEGACY_OBJECT"
       ],
       "reason": "The top-level glTF object carries a KHR_character extension object; the extension defines none.",
-      "spec_section": "KHR_character: Extension usage"
+      "spec_section": "KHR_character: Validation boundary"
     }
   }
 }

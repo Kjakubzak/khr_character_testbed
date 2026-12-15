@@ -208,6 +208,25 @@ def placements(root):
         yield from of(entry, "expression", f"/extensions/{EXPRESSION}/expressions/{i}")
 
 
+def non_root_character_objects(root):
+    """Paths of every KHR_character extension object below the top-level object (extras are not glTF)."""
+    found = []
+
+    def walk(value, path):
+        if isinstance(value, dict):
+            if path and "KHR_character" in (value.get("extensions") or {}):
+                found.append(f"{path}/extensions/KHR_character")
+            for key, child in value.items():
+                if key != "extras":
+                    walk(child, f"{path}/{key}")
+        elif isinstance(value, list):
+            for i, child in enumerate(value):
+                walk(child, f"{path}/{i}")
+
+    walk(root, "")
+    return found
+
+
 def names_in_use(value, found):
     if isinstance(value, dict):
         found.update((value.get("extensions") or {}).keys())
@@ -278,9 +297,8 @@ def validate(schemas, root):
         if name.startswith("KHR_character_") and name not in (exts.keys() | {JOINT, MORPH, TEXTURE,
                 "KHR_character_expression_suppression", "KHR_character_reference_pose"}):
             err("PLACEMENT", f"{name} must be on the top-level object")
-    for i, node in enumerate(root.get("nodes", [])):
-        if "KHR_character" in (node.get("extensions") or {}):
-            err("PLACEMENT", f"/nodes/{i}: KHR_character defines no extension object")
+    for path in non_root_character_objects(root):
+        err("PLACEMENT", f"{path}: KHR_character defines no extension object")
 
     nodes, animations = root.get("nodes", []), root.get("animations", [])
     accessors = root.get("accessors", [])
