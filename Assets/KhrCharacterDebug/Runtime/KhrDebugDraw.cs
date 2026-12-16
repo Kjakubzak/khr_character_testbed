@@ -14,6 +14,7 @@ namespace KhrCharacterDebug
     public sealed class KhrDebugDraw : IDisposable
     {
         public const int MaxLabels = 24;
+        public const string LineRootName = "KhrSemanticDebugLines";
         private const float DashLength = 0.035f;
 
         private readonly RectTransform _labelRoot;
@@ -27,7 +28,7 @@ namespace KhrCharacterDebug
         public KhrDebugDraw(RectTransform labelRoot)
         {
             _labelRoot = labelRoot;
-            _lineRoot = new GameObject("KhrSemanticDebugLines");
+            _lineRoot = new GameObject(LineRootName);
             if (labelRoot != null && labelRoot.gameObject.scene.IsValid() && _lineRoot.scene != labelRoot.gameObject.scene)
                 SceneManager.MoveGameObjectToScene(_lineRoot, labelRoot.gameObject.scene);
         }
@@ -213,8 +214,8 @@ namespace KhrCharacterDebug
 
         public void Dispose()
         {
-            if (_lineRoot != null) UnityEngine.Object.Destroy(_lineRoot);
-            if (_material != null) UnityEngine.Object.Destroy(_material);
+            KhrFind.Destroy(_lineRoot);
+            KhrFind.Destroy(_material);
         }
     }
 }

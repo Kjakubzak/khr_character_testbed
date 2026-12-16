@@ -64,7 +64,7 @@ namespace KhrCharacterDebug
 
         protected static void Clear(Transform parent)
         {
-            for (int i = parent.childCount - 1; i >= 0; i--) Object.Destroy(parent.GetChild(i).gameObject);
+            for (int i = parent.childCount - 1; i >= 0; i--) KhrFind.Destroy(parent.GetChild(i).gameObject);
         }
     }
 
