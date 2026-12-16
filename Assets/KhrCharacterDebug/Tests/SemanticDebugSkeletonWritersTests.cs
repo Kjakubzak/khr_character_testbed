@@ -1,0 +1,148 @@
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using KhrCharacterDebug;
+
+namespace KhrCharacterDebug.Tests
+{
+    /// <summary>U-D6 role rows (file role → node ↔ Unity Humanoid bone) and the U-D7 writers strip.</summary>
+    public class SemanticDebugSkeletonWritersTests
+    {
+        [TestCase("hips", "Hips")]
+        [TestCase("leftUpperArm", "LeftUpperArm")]
+        [TestCase("RIGHTTOES", "RightToes")]
+        [TestCase("leftThumbProximal", null)]
+        [TestCase("tail", null)]
+        public void UnityGltfHumanoidBonesCoverItsTwentyFiveRoles(string role, string bone)
+        {
+            Assert.AreEqual(bone, SkeletonRoles.HumanoidBone(role));
+        }
+
+        [TestCase("leftEye", true)]
+        [TestCase("RightEye", true)]
+        [TestCase("jaw", true)]
+        [TestCase("head", false)]
+        public void EyesAndJawAreLeftOutOfTheHumanoid(string role, bool excluded)
+        {
+            Assert.AreEqual(excluded, SkeletonRoles.ExcludedFromHumanoid(role));
+        }
+
+        [Test]
+        public void SCBodyRowsNameRoleNodeAndFileName()
+        {
+            var facts = SemanticDebugTestData.Facts("SC-Body");
+            var rows = SkeletonRoles.Rows(facts.SkeletonSets[0], "unity_humanoid_v1", new HashSet<string> { "hips", "spine" }, avatarBuilt: true);
+            Assert.AreEqual(19, rows.Count);
+            var hips = rows[0];
+            Assert.AreEqual("hips · n1 · \"Hips\"", hips.FileText);
+            Assert.IsTrue(hips.Selected);
+            Assert.AreEqual("selected by the Humanoid adapter · HumanBodyBones.Hips", hips.UnityText);
+            var neck = rows.Single(r => r.Role == "neck");
+            Assert.IsFalse(neck.Selected);
+            Assert.AreEqual("not resolved by UnityGLTF", neck.UnityText);
+        }
+
+        [Test]
+        public void WithoutAnAvatarNoHumanoidBoneIsClaimed()
+        {
+            var set = new SkeletonSetFact { Set = "rig", Roles = { new RoleFact { Role = "hips", Node = 3, NodeName = "Hips" } } };
+            var row = SkeletonRoles.Rows(set, "rig", new HashSet<string> { "hips" }, avatarBuilt: false).Single();
+            Assert.AreEqual("selected by the Humanoid adapter (no Avatar built)", row.UnityText);
+        }
+
+        [Test]
+        public void ExcludedRolesSayItIsUnitysChoice()
+        {
+            var set = new SkeletonSetFact { Set = "rig", Roles = { new RoleFact { Role = "jaw", Node = 7, NodeName = "Jaw" } } };
+            var row = SkeletonRoles.Rows(set, "rig", new HashSet<string> { "jaw" }, avatarBuilt: true).Single();
+            Assert.IsTrue(row.Excluded);
+            StringAssert.Contains("excluded from Unity Humanoid (UNITY choice)", row.UnityText);
+        }
+
+        [Test]
+        public void RowsOfAnUnselectedSetSaySo()
+        {
+            var set = new SkeletonSetFact { Set = "other", Roles = { new RoleFact { Role = "hips", Node = 3, NodeName = "Hips" } } };
+            Assert.AreEqual("set not selected by the adapter", SkeletonRoles.Rows(set, "rig", new HashSet<string>(), true).Single().UnityText);
+        }
+
+        [Test]
+        public void SelectionLineCitesTheRule()
+        {
+            Assert.AreEqual("adapter selected 'unity_humanoid_v1' (most associations): UnityGLTF choice",
+                SkeletonRoles.SelectionLine("unity_humanoid_v1"));
+            Assert.AreEqual("no mapping set selected", SkeletonRoles.SelectionLine(null));
+        }
+
+        // ── Writers strip ───────────────────────────────────────────────
+
+        [Test]
+        public void BannerCitesThePlaybackLines()
+        {
+            StringAssert.Contains("UnityGLTF plays clip 0 by default (UNITY)", WritersStrip.Banner);
+            StringAssert.Contains("EX:121", WritersStrip.Banner);
+            StringAssert.Contains("RP:115", WritersStrip.Banner);
+        }
+
+        [Test]
+        public void ShowcaseSuppressionStillPlaysAnOrdinaryClipZero()
+        {
+            var rows = WritersStrip.Rows(new WriterFacts
+            {
+                HasAnimation = true, DefaultClip = "face_expression", PlayingClips = { "face_expression" },
+                SuppressAutoPlay = true, NonPlaybackClips = { "brow_inner_L_locXneg" },
+            });
+            var row = rows.Single(r => r.Text.StartsWith("auto-play suppression: on"));
+            Assert.AreEqual(DebugClass.Policy, row.Class);
+            StringAssert.Contains("clip 0 'face_expression' is an ordinary animation, so it still plays", row.Text);
+            Assert.IsTrue(rows.Any(r => r.Class == DebugClass.Derived && r.Text == "Animation: default clip 0 'face_expression' set by UnityGLTF"));
+            Assert.IsTrue(rows.Any(r => r.Class == DebugClass.Policy && r.Text == "playing: face_expression (this scene keeps it)"));
+        }
+
+        [Test]
+        public void SuppressedExpressionClipDoesNotAutoPlay()
+        {
+            var rows = WritersStrip.Rows(new WriterFacts
+            {
+                HasAnimation = true, DefaultClip = "brow", SuppressAutoPlay = true, NonPlaybackClips = { "brow" },
+            });
+            StringAssert.Contains("so it does not auto-play", rows.Single(r => r.Text.StartsWith("auto-play suppression: on")).Text);
+            Assert.IsTrue(rows.Any(r => r.Text == "stopped"));
+        }
+
+        [Test]
+        public void RetargetedClipsBringTheirMotionCredit()
+        {
+            var rows = WritersStrip.Rows(new WriterFacts { HasAnimation = true, DefaultClip = "CMU_02_01", PlayingClips = { "CMU_02_01" } });
+            var credit = rows.Single(r => r.Class == DebugClass.Credit);
+            Assert.AreEqual(DebugCredits.CmuMotion, credit.Text);
+        }
+
+        [Test]
+        public void ControllerRowCountsComposedPropertiesNotExpressions()
+        {
+            var rows = WritersStrip.Rows(new WriterFacts
+            {
+                HasController = true, OwnershipMode = "Standalone", InputMode = "direct", ComposedProperties = 12,
+            });
+            Assert.IsTrue(rows.Any(r => r.Class == DebugClass.Policy && r.Text == "ExpressionController: OwnershipMode Standalone, input direct"));
+            Assert.IsTrue(rows.Any(r => r.Class == DebugClass.Derived && r.Text == "applicator writes 12 composed properties"));
+        }
+
+        [Test]
+        public void GazeAndAnimatorRowsAppearWhenPresent()
+        {
+            var rows = WritersStrip.Rows(new WriterFacts { HasGaze = true, GazeMode = "CustomTarget", HasAnimator = true, AnimatorHuman = true });
+            Assert.IsTrue(rows.Any(r => r.Text == "GazeSolver: mode CustomTarget"));
+            Assert.IsTrue(rows.Any(r => r.Text == "Animator: no controller, humanoid Avatar"));
+        }
+
+        [Test]
+        public void NoWritersMeansNothingWritesTheScene()
+        {
+            var row = WritersStrip.Rows(new WriterFacts()).Single();
+            Assert.AreEqual(DebugClass.Absent, row.Class);
+            Assert.AreEqual("No writer: nothing animates this subject", row.Text);
+        }
+    }
+}

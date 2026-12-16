@@ -18,6 +18,8 @@ namespace Samples.Shared.SemanticDebug
         private KhrCharacterSemanticDebug _core;
         private bool _sceneOn;
         private bool _openedForHubSwitch;
+        private AssetVisualizer _visualizer;
+        private bool _skeletonHiddenForRoles;
 
         /// <summary>Debug mode is on in this scene: switched on in the hub, or by the first Tab here.</summary>
         public bool Active => SemanticDebugMode.Enabled || _sceneOn;
@@ -47,6 +49,28 @@ namespace Samples.Shared.SemanticDebug
         private void LateUpdate()
         {
             if (_core != null) _core.HiddenByHost = DemoShortcuts.AllUiHidden;
+            SyncSkeletonOverlay();
+        }
+
+        // The role labels (L) replace the Inspect skeleton (K) while they show, and give it back afterwards.
+        private void SyncSkeletonOverlay()
+        {
+            bool roles = _core != null && _core.ShowRoles;
+            if (!roles && !_skeletonHiddenForRoles) return;
+            if (_visualizer == null)
+                foreach (var root in gameObject.scene.GetRootGameObjects())
+                    if ((_visualizer = root.GetComponentInChildren<AssetVisualizer>()) != null) break;
+            if (_visualizer == null) return;
+            if (roles && _visualizer.ShowSkeleton)
+            {
+                _visualizer.ShowSkeleton = false;
+                _skeletonHiddenForRoles = true;
+            }
+            else if (!roles && _skeletonHiddenForRoles)
+            {
+                _visualizer.ShowSkeleton = true;
+                _skeletonHiddenForRoles = false;
+            }
         }
 
         private void OnDestroy()

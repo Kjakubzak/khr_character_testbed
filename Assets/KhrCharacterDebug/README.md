@@ -34,6 +34,21 @@ KHR_character runtime, Newtonsoft JSON and uGUI.
 Subjects are found by component: anything with a UnityGLTF `KhrCharacter` hub, `CameraHintSet`, `LookAtTargetSet`,
 `NodeVisibilityHintSet` or `PrimitiveVisibilityHintSet`.
 
+## Views
+
+| Button | View | Shows |
+|---|---|---|
+| D1 Card | Provenance card | FILE: designation (the `extensionsUsed` listing), extension counts, spec violations with their line; UNITY: capability status with the reason for "Degraded", validation completeness; POLICY: host policy, import flags, Avatar |
+| D2 Expressions | Expression table | Each entry → its Unity binding → live u, v (bar: outline u, fill v) and t = v·T; filter and 40-row pages |
+| D3 Suppression | Suppression graph | Sources → targets with live term thickness and one `v = u·(1 - clamp(Σ))` line per target |
+| D4 Cameras | Camera hints | File lens and projection audit per hint; frusta at the hint node's initial pose, subject point, the app's camera |
+| D5 Gaze | Look-at and gaze | Passive file markers beside the GazeSolver adapter: yaw, pitch, name wiring |
+| D6 Skeleton | Skeleton roles | File role → node beside the Humanoid adapter's selection; role labels in 3D |
+| D7 Writers | Writers and auto-play | Legacy Animation, ExpressionController, GazeSolver, Animator; motion credits; a Stop action |
+
+The app chooses which views a scene offers and which open first (`SetAvailability`); by default the card opens and
+the rest are one click away.
+
 ## Keys
 
 `Tab` panel · `C` camera-hint frusta · `G` look-at marker and gaze · `L` skeleton role labels · `Z` freeze live
