@@ -37,7 +37,7 @@ namespace Samples.Characters
             CharacterPicker.AddReloadingPicker(_ui, BodyGlbPath, pickNotice);
             _ui.AddLabel(CharacterPicker.Blurb(BodyGlbPath, usingHero, fallbackDisplay));
             _status = _ui.AddLabel("Loading ...");
-            Caveats.Render(_ui, Caveats.WithHeroStatus(Caveat.Draft, Caveat.SkeletonGracefulDegrade));
+            Caveats.Render(_ui, Caveats.WithHeroStatusFor(BodyGlbPath, Caveat.Draft, Caveat.SkeletonGracefulDegrade));
 
             var bodyRoot = new GameObject("BodyRoot");
             bodyRoot.transform.SetParent(transform, false);
@@ -78,6 +78,7 @@ namespace Samples.Characters
             _ui.AddLabel(_animation == null
                 ? "Unity animation host on load: none."
                 : $"Unity animation host is playing on load: {_animation.isPlaying} (host behavior).");
+            CharacterClipPicker.Add(_ui, scene, CharacterLoader.LastLoadedSourcePath);
             // Core clip playback moves only the channels the clip targets, so every other node keeps its live value; it
             // previews the clip rather than applying the reference pose.
             if (_animation != null)

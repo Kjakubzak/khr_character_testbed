@@ -23,6 +23,7 @@ namespace Samples.Shared
 
         private static readonly Color PanelColor = new Color(0f, 0f, 0f, 0.55f);
         private static readonly Color TextColor = Color.white;
+        private static readonly Color GripColor = new Color(1f, 1f, 1f, 0.35f);
         private const int FontSize = 14;
         private const float RowHeight = 26f;
         private const float LabelWidth = 120f;
@@ -77,6 +78,16 @@ namespace Samples.Shared
             var titleLe = titleText.gameObject.AddComponent<LayoutElement>();
             titleLe.minHeight = 22f;
             titleLe.flexibleWidth = 1f;
+            // Drag the title to move the panel; drag the corner grip to resize it.
+            titleText.raycastTarget = true;
+            titleText.gameObject.AddComponent<DemoPanelDrag>().Init(panelRt, DemoPanelDrag.DragMode.Move);
+            var grip = new GameObject("ResizeGrip", typeof(RectTransform), typeof(Image));
+            var gripRt = (RectTransform)grip.transform;
+            gripRt.SetParent(panelRt, false);
+            gripRt.sizeDelta = new Vector2(16f, 16f);
+            grip.AddComponent<LayoutElement>().ignoreLayout = true;
+            grip.GetComponent<Image>().color = GripColor;
+            grip.AddComponent<DemoPanelDrag>().Init(panelRt, DemoPanelDrag.DragMode.Resize);
 
             // Scroll body fills the remaining height.
             var scrollGo = DefaultControls.CreateScrollView(_res);

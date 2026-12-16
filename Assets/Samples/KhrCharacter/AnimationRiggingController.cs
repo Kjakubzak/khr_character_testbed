@@ -43,7 +43,7 @@ namespace Samples.Characters
             CharacterPicker.AddReloadingPicker(_ui, BodyGlbPath, pickNotice);
             _ui.AddLabel(CharacterPicker.Blurb(BodyGlbPath, usingHero, fallbackDisplay));
             _status = _ui.AddLabel("Loading ...");
-            Caveats.Render(_ui, Caveats.WithHeroStatus(Caveat.Draft));
+            Caveats.Render(_ui, Caveats.WithHeroStatusFor(BodyGlbPath, Caveat.Draft));
 
             var root = new GameObject("CharacterRoot");
             root.transform.SetParent(transform, false);

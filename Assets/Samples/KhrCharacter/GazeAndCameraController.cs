@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -51,8 +52,8 @@ namespace Samples.Characters
             CharacterPicker.AddReloadingPicker(_ui, FaceGlbPath, pickNotice);
             _ui.AddLabel(CharacterPicker.Blurb(FaceGlbPath, usingHero, faceFallbackDisplay));
             BuildGazeControls();
-            // The demo character drives gaze (the hero when it's a real GLB, else the catalog's face fallback) —
-            // routed through LoadDemoCharacterAsync so it makes the SAME hero-vs-synthetic decision as everything
+            // The demo character drives gaze (pubchar, else the hero, else the catalog's face fallback) —
+            // routed through LoadDemoCharacterAsync so it makes the SAME default decision as everything
             // else (gating on the glTF magic, not File.Exists) and can't feed an un-smudged LFS pointer to the
             // importer. SC-Body still provides the camera hints below, so the fallback demoes both gaze and hints.
             var faceRoot = new GameObject("FaceRoot");
@@ -77,7 +78,7 @@ namespace Samples.Characters
             await WireLoaded(CharacterLoader.LoadAsync(BodyGlbPath, bodyRoot.transform), WireCameraHints);
             if (this == null) return; // scene changed / object destroyed mid-import
 
-            Caveats.Render(_ui, Caveats.WithHeroStatus(Caveat.Draft, Caveat.CameraProjectionOffWire, Caveat.EyeAimNonSpec));
+            Caveats.Render(_ui, Caveats.WithHeroStatusFor(FaceGlbPath, Caveat.Draft, Caveat.CameraProjectionOffWire, Caveat.EyeAimNonSpec));
             // Back-to-Hub is guaranteed by DemoControllerBase (armed in CreatePanel).
         }
 
@@ -141,6 +142,70 @@ namespace Samples.Characters
             }
         }
 
+        private const string GazeVocabulary = "vrm1_expressions";
+
+        // The GazeSolver's default look names are this adapter's own. When the character has no native expressions
+        // with those names (pubchar's eye looks are rig controls), this host takes them from the file's own
+        // vrm1_expressions mapping, provided each look command drives exactly one native expression at full weight.
+        private void WireLookNamesFromMapping(KhrCharacter hub)
+        {
+            var responses = hub.Expressions.Responses;
+            if (responses == null) return;
+            var native = new HashSet<string>();
+            foreach (var entry in responses.Entries)
+                if (entry?.Name != null) native.Add(entry.Name);
+            if (native.Contains(_gaze.LookLeft) && native.Contains(_gaze.LookRight) &&
+                native.Contains(_gaze.LookUp) && native.Contains(_gaze.LookDown))
+                return;
+
+            string left = SoleNativeTarget(responses, "lookLeft");
+            string right = SoleNativeTarget(responses, "lookRight");
+            string up = SoleNativeTarget(responses, "lookUp");
+            string down = SoleNativeTarget(responses, "lookDown");
+            if (left == null || right == null || up == null || down == null) return;
+            _gaze.LookLeft = left;
+            _gaze.LookRight = right;
+            _gaze.LookUp = up;
+            _gaze.LookDown = down;
+
+            // Bone axes in glTF are arbitrary, so measure gaze from a level frame at the head that faces the way the
+            // character does (its root's +Z after import) rather than from the head bone itself.
+            if (_gaze.ReferenceFrame == null && hub.Skeleton != null &&
+                hub.Skeleton.TryGetBone("head", out var head) && head != null)
+            {
+                var frame = new GameObject("GazeReferenceFrame").transform;
+                frame.SetParent(hub.transform, false);
+                frame.position = head.position;
+                frame.localRotation = Quaternion.identity;
+                _gaze.ReferenceFrame = frame;
+            }
+            _ui.AddLabel($"Gaze names from the file's {GazeVocabulary} mapping: {left}, {right}, {up}, {down}.");
+        }
+
+        private static string SoleNativeTarget(ExpressionResponseSet responses, string command)
+        {
+            double[] drivers;
+            try
+            {
+                drivers = responses.EvaluateInputMapping(
+                    GazeVocabulary, new Dictionary<string, double> { [command] = 1.0 });
+            }
+            catch (System.ArgumentException)
+            {
+                return null; // no such mapping set, or one the pipeline rejects
+            }
+            int found = -1;
+            for (int i = 0; i < drivers.Length; i++)
+            {
+                if (drivers[i] <= 0.0) continue;
+                if (found >= 0) return null;
+                found = i;
+            }
+            return found >= 0 && found < responses.Entries.Count && drivers[found] >= 0.999
+                ? responses.Entries[found]?.Name
+                : null;
+        }
+
         private void WireGaze(KhrCharacter hub)
         {
             if (this == null || hub == null) return;
@@ -177,6 +242,9 @@ namespace Samples.Characters
             _gaze.Mode = GazeSolver.LookAtMode.CustomTarget;
             _gaze.Target = _gazeTarget;
             _gaze.Weight = 1f;
+            WireLookNamesFromMapping(hub);
+            // Runs before SC-Body loads, so LastLoadedSourcePath is still the face's file.
+            CharacterClipPicker.Add(_ui, hub.gameObject, CharacterLoader.LastLoadedSourcePath);
 
             // N4: register the head renderer so first-person hides it. Reuse the importer-attached
             // ViewModeController ([DisallowMultipleComponent]); only add one if the import didn't.
