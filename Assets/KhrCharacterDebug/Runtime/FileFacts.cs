@@ -49,6 +49,8 @@ namespace KhrCharacterDebug
         public int Node;
         public string NodeName, Role, Label, DisplayName, Projection, Pointer;
         public int? Camera, TargetNode, NodeCamera;
+        /// <summary>The authored <c>camera</c> / <c>targetNode</c> as JSON text, or null when absent.</summary>
+        public string CameraToken, TargetNodeToken;
     }
 
     public sealed class CameraFact
@@ -133,6 +135,7 @@ namespace KhrCharacterDebug
         public IReadOnlyList<LookAtFact> LookAtMarkers { get; private set; }
         public IReadOnlyList<SkeletonSetFact> SkeletonSets { get; private set; }
         public int NodeCount { get; private set; }
+        public int CameraCount { get; private set; }
         public int MappingSetCount { get; private set; }
         public int NodeVisibilityHintCount { get; private set; }
         public int PrimitiveVisibilityHintCount { get; private set; }
@@ -706,6 +709,7 @@ namespace KhrCharacterDebug
             ExtensionsUsed = Strings(s["extensions"]["used"]);
             ExtensionsRequired = Strings(s["extensions"]["required"]);
             NodeCount = Arr(Root["nodes"]).Count;
+            CameraCount = Arr(Root["cameras"]).Count;
             MappingSetCount = ((JArray)s["expressionMappings"]["items"]).Count;
             NodeVisibilityHintCount = ((JArray)s["nodeVisibilityHints"]["items"]).Count;
             PrimitiveVisibilityHintCount = ((JArray)s["primitiveVisibilityHints"]["items"]).Count;
@@ -747,6 +751,7 @@ namespace KhrCharacterDebug
                 Node = (int)h["node"], NodeName = Str(h["nodeName"]), Role = Str(h["role"]), Label = Str(h["label"]),
                 DisplayName = Str(h["displayName"]), Projection = Str(h["projection"]), Pointer = Str(h["pointer"]),
                 Camera = Int(h["camera"]), TargetNode = Int(h["targetNode"]), NodeCamera = Int(h["nodeCamera"]),
+                CameraToken = Token(h["camera"]), TargetNodeToken = Token(h["targetNode"]),
             }).ToList();
 
             LookAtMarkers = s["lookAtMarkers"]["items"].Select(l => new LookAtFact
@@ -769,6 +774,8 @@ namespace KhrCharacterDebug
         private static bool Contains(JArray list, string value) =>
             list.Any(x => x.Type == JTokenType.String && (string)x == value);
         private static JToken Clone(JToken t) => t?.DeepClone() ?? JValue.CreateNull();
+        private static string Token(JToken t) =>
+            t == null || t.Type == JTokenType.Null ? null : t.ToString(Formatting.None);
         private static string Str(JToken t) => t != null && t.Type == JTokenType.String ? (string)t : null;
         private static bool TryLong(JToken t, out long value)
         {

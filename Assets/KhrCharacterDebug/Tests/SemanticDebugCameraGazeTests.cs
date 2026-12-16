@@ -146,5 +146,32 @@ namespace KhrCharacterDebug.Tests
             Assert.AreEqual(1, rows[0].Index);
             Assert.AreEqual("lookLeft -> [1]", rows[0].Text);
         }
+
+        private static FileFacts HintFile(string hint) => SemanticDebugTestData.Json(
+            "\"cameras\":[{\"type\":\"perspective\",\"perspective\":{\"yfov\":0.5,\"znear\":0.1}}]," +
+            "\"nodes\":[{\"name\":\"subject\"},{\"name\":\"cam\",\"extensions\":{\"KHR_node_camera_hint\":" + hint + "}}]");
+
+        [Test]
+        public void ValidHintHasNoSpecRows()
+        {
+            var file = HintFile("{\"role\":\"portrait\",\"camera\":0,\"targetNode\":0}");
+            Assert.IsEmpty(CameraHintAudit.SpecChecks(file.CameraHints.Single(), file.CameraCount, file.NodeCount));
+            Assert.IsEmpty(CameraHintAudit.SpecChecks(HintFile("{\"role\":\"portrait\"}").CameraHints.Single(), 1, 2));
+        }
+
+        [TestCase("{\"role\":\"portrait\",\"camera\":3}", "hint camera 3 is not a valid index into cameras (1) (CAM:60)")]
+        [TestCase("{\"role\":\"portrait\",\"camera\":-1}", "hint camera -1 is not a valid index into cameras (1) (CAM:60)")]
+        [TestCase("{\"role\":\"portrait\",\"camera\":99999999999}", "hint camera 99999999999 is not a valid index into cameras (1) (CAM:60)")]
+        [TestCase("{\"role\":\"portrait\",\"camera\":\"0\"}", "hint camera \"0\" is not a valid index into cameras (1) (CAM:60)")]
+        [TestCase("{\"role\":\"portrait\",\"targetNode\":7}", "targetNode 7 is not a valid index into nodes (2); no subject point (CAM:68)")]
+        [TestCase("{\"role\":\"portrait\",\"targetNode\":1}", "targetNode 1 is the hint's own node; no subject point (CAM:68)")]
+        public void InvalidHintIndicesAreSpecRows(string hint, string expected)
+        {
+            var file = HintFile(hint);
+            var rows = CameraHintAudit.SpecChecks(file.CameraHints.Single(), file.CameraCount, file.NodeCount);
+            Assert.AreEqual(1, rows.Count);
+            Assert.AreEqual(DebugClass.Violation, rows[0].Class);
+            Assert.AreEqual(expected, rows[0].Text);
+        }
     }
 }

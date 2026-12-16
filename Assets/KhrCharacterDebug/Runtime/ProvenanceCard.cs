@@ -71,7 +71,7 @@ namespace KhrCharacterDebug
                         {
                             Cause = DegradedCause.MissingNode,
                             Class = DebugClass.Violation,
-                            Text = $"role '{role.Role}' in '{set.Set}' {what} (SK:41)",
+                            Text = $"role '{role.Role}' in '{set.Set}' {what}: node is a required index into nodes (SK:63); an invalid index is a core glTF error",
                         });
                     }
             if (unity == null || !unity.HasSkeletonMap) return result;
