@@ -69,7 +69,7 @@ Launch any of these from **SampleHub**:
 
 | Scene | Shows | Try this |
 |---|---|---|
-| **CharacterShowcase** | Drive a full character through every `KHR_character` capability | The combined demo — every capability on one character (hero asset, or `SC-FacePlus` fallback) |
+| **CharacterShowcase** | Drive a full character through every `KHR_character` capability | The combined demo — every capability on one character (pubchar, else the hero asset, else the `SC-FacePlus` fallback) |
 | **GlbViewer** | Import any `.glb`/`.gltf` at runtime + capability discovery | Load a character; read the Active/Degraded/Inert capability list |
 | **Expressions** | Morph + joint + texture-transform expression control | Drag `jawOpen`, the jaw-bone slider, and the `texFx` texture-transform slider |
 | **GazeAndCamera** | Expression-driven gaze + advisory camera hints | Move the target → eyes track it; click a camera-hint role |

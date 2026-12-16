@@ -102,6 +102,22 @@ namespace Samples.Shared
             return list.ToArray();
         }
 
+        /// <summary>
+        /// <see cref="WithHeroStatus"/> for a demo that loads its default through
+        /// <see cref="CharacterLoader.LoadDemoCharacterAsync"/> and reloads its scene to change character.
+        /// <paramref name="resolvedPath"/> is the demo's path after <see cref="CharacterPicker.ResolvePath"/>; when it
+        /// is empty and that default is the featured character, the hero is not on screen, so the hero caveats are dropped.
+        /// </summary>
+        public static Caveat[] WithHeroStatusFor(string resolvedPath, params Caveat[] caveats)
+        {
+            if (!string.IsNullOrEmpty(resolvedPath) || !CharacterLoader.WouldLoadFeatured)
+                return WithHeroStatus(caveats);
+            var list = new List<Caveat>(caveats ?? System.Array.Empty<Caveat>());
+            list.Remove(Caveat.HeroNonCommercial);
+            list.Remove(Caveat.HeroPendingReexport);
+            return list.ToArray();
+        }
+
         /// <summary>Convenience for callers that already have a single uGUI label to fill (e.g. one banner
         /// text element): returns the caveats joined one per line.</summary>
         public static string Join(params Caveat[] caveats)
