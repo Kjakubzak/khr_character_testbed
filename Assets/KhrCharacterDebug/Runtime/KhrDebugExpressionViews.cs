@@ -262,7 +262,7 @@ namespace KhrCharacterDebug
             KhrDebugTheme.StyleButton(button);
             button.onClick.AddListener(() =>
             {
-                SuppressionGraphView.Focus = index;
+                if (_owner != null) _owner.SuppressionFocus = index;
                 var panel = _owner != null ? _owner.Panel : null;
                 if (panel == null) return;
                 panel.SetOpen(DebugTool.SuppressionGraph, false);
@@ -324,9 +324,6 @@ namespace KhrCharacterDebug
     /// <summary>U-D3: sources on the left, targets on the right, edge thickness is the live term; one formula per target.</summary>
     public sealed class SuppressionGraphView : KhrDebugView
     {
-        /// <summary>The target to highlight, set from a table row's marker.</summary>
-        public static int Focus = -1;
-
         public override DebugTool Tool => DebugTool.SuppressionGraph;
         public override string Title => "Suppression graph";
         public override string WhatThisIs =>
@@ -371,7 +368,7 @@ namespace KhrCharacterDebug
             foreach (var target in targets)
             {
                 var block = KhrDebugPanel.Column(body, "Target" + target, 1f);
-                if (target == Focus) KhrDebugTheme.AddOutline(block, KhrDebugTheme.Accent, 4);
+                if (owner != null && target == owner.SuppressionFocus) KhrDebugTheme.AddOutline(block, KhrDebugTheme.Accent, 4);
                 block.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(4, 4, 2, 2);
                 _formulas[target] = ClassRow(block, DebugClass.SpecCalc, string.Empty);
                 _termTexts[target] = Note(block, string.Empty);

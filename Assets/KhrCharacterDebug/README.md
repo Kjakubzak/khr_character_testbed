@@ -54,6 +54,11 @@ the rest are one click away.
 `Tab` panel · `C` camera-hint frusta · `G` look-at marker and gaze · `L` skeleton role labels · `Z` freeze live
 readouts. Keys are ignored while a text field has focus.
 
+Keys and clicks need an input backend: the Input Manager (Player setting Active Input Handling "Input Manager" or
+"Both"), or the Input System package (`com.unity.inputsystem`), which the assembly picks up through a version define.
+With neither, forward your own keys (`HandleKeys = false`, then `Toggle()` and the overlay methods). The panel adds
+an EventSystem with the matching input module only when the scene has none, active or not.
+
 ## API
 
 | Member | Purpose |

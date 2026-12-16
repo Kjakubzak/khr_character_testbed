@@ -495,10 +495,16 @@ namespace KhrCharacterDebug
             scroll.scrollSensitivity = 24f;
         }
 
+        /// <summary>Adds an EventSystem with the module for the active input backend, unless any exists (even inactive).</summary>
         public static void EnsureEventSystem()
         {
-            if (KhrFind.Any<EventSystem>() != null) return;
-            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
+            if (KhrFind.All<EventSystem>(true).Length > 0) return;
+            var go = new GameObject("EventSystem", typeof(EventSystem));
+#if ENABLE_LEGACY_INPUT_MANAGER
+            go.AddComponent<StandaloneInputModule>();
+#elif ENABLE_INPUT_SYSTEM && KHR_DEBUG_INPUT_SYSTEM
+            go.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+#endif
         }
     }
 }

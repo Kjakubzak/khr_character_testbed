@@ -53,6 +53,14 @@ namespace KhrCharacterDebug
         private float _nextLive;
         private float _nextSlow;
         private bool _visible;
+        private bool _overlaysVisible = true;
+        private bool _drewLines;
+        private int _statusKey = -1;
+
+        /// <summary>Section refresh passes so far; tests check a hidden panel does none.</summary>
+        internal int Refreshes { get; private set; }
+        internal int StatusBuilds { get; private set; }
+        internal int OverlayViewCount => _overlayViews.Count;
 
         private static bool _failBuildForTests;
         private static bool _buildFailureLogged;
@@ -118,13 +126,23 @@ namespace KhrCharacterDebug
         {
             if (Subject == subject) return;
             Subject = subject;
+            SubjectChanged();
             RefreshSubjectPicker();
             RebuildSections();
         }
 
+        private void SubjectChanged()
+        {
+            foreach (var view in _overlayViews.Values) view?.Dispose();
+            _overlayViews.Clear();
+            if (Owner != null) Owner.SuppressionFocus = -1;
+        }
+
         public void SetVisible(bool panelVisible, bool overlaysVisible)
         {
+            if (panelVisible && !_visible) _nextSlow = _nextLive = 0f;
             _visible = panelVisible;
+            _overlaysVisible = overlaysVisible;
             if (Group == null) return;
             Group.alpha = panelVisible ? 1f : 0f;
             Group.blocksRaycasts = panelVisible;
@@ -136,28 +154,46 @@ namespace KhrCharacterDebug
         /// <summary>Called once per frame by the owner after every other script (execution order 200).</summary>
         public void Tick()
         {
+            bool overlays = _overlaysVisible && Owner != null && (Owner.ShowFrusta || Owner.ShowGaze || Owner.ShowRoles);
+            if (!_visible && !overlays)
+            {
+                if (_drewLines && Draw != null)
+                {
+                    Draw.Begin();
+                    Draw.End();
+                }
+                _drewLines = false;
+                return;
+            }
+
             float now = Time.unscaledTime;
             if (now >= _nextSlow)
             {
                 _nextSlow = now + SlowInterval;
                 RefreshSubjects();
-                foreach (var entry in _built.Values) entry.View.SlowRefresh();
-                RefreshFooter();
+                if (_visible)
+                {
+                    foreach (var entry in _built.Values) entry.View.SlowRefresh();
+                    RefreshFooter();
+                    Refreshes++;
+                }
             }
-            if (Owner != null && !Owner.Frozen && now >= _nextLive)
+            if (_visible && Owner != null && !Owner.Frozen && now >= _nextLive)
             {
                 _nextLive = now + LiveInterval;
                 foreach (var entry in _built.Values) entry.View.LiveRefresh();
+                Refreshes++;
             }
-            if (_status != null) _status.text = StatusLine();
+            if (_visible) UpdateStatus();
 
             if (Draw == null) return;
             Draw.Begin();
-            if (Subject != null)
+            if (overlays && Subject != null)
                 foreach (var tool in Views.Keys)
-                    if (Owner == null || Owner.GetAvailability(tool) != ToolAvailability.NotOffered)
+                    if (Owner.GetAvailability(tool) != ToolAvailability.NotOffered)
                         ViewFor(tool)?.DrawWorld(Draw, Subject, Owner);
             Draw.End();
+            _drewLines = true;
         }
 
         // Overlays draw even while a tool's section is closed, so their views live outside the sections.
@@ -171,9 +207,18 @@ namespace KhrCharacterDebug
             return view;
         }
 
+        private void UpdateStatus()
+        {
+            if (_status == null || Owner == null) return;
+            int key = (Owner.ShowFrusta ? 1 : 0) | (Owner.ShowGaze ? 2 : 0) | (Owner.ShowRoles ? 4 : 0) | (Owner.Frozen ? 8 : 0);
+            if (key == _statusKey) return;
+            _statusKey = key;
+            _status.text = StatusLine();
+            StatusBuilds++;
+        }
+
         private string StatusLine()
         {
-            if (Owner == null) return string.Empty;
             string On(bool on) => on ? "on" : "off";
             return $"C frusta {On(Owner.ShowFrusta)}  ·  G gaze {On(Owner.ShowGaze)}  ·  L roles {On(Owner.ShowRoles)}  ·  Z {(Owner.Frozen ? "frozen" : "live")}";
         }
@@ -399,6 +444,7 @@ namespace KhrCharacterDebug
             if (Subject == null || !_subjects.Contains(Subject))
             {
                 Subject = _subjects.Count > 0 ? _subjects[0] : null;
+                SubjectChanged();
                 RebuildSections();
             }
             RefreshSubjectPicker();

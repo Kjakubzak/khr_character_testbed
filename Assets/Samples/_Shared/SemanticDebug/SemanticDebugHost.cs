@@ -38,12 +38,12 @@ namespace Samples.Shared.SemanticDebug
                 if (_core == null || !_core.Shown) EnsureCore().Show();
             }
             if (DemoShortcuts.IsTypingInField()) return;
-            if (Input.GetKeyDown(KeyCode.Tab)) HandleTab();
+            if (KhrDebugInput.KeyDown(KeyCode.Tab)) HandleTab();
             if (_core == null) return;
-            if (Input.GetKeyDown(KeyCode.C)) _core.ToggleFrusta();
-            if (Input.GetKeyDown(KeyCode.G)) _core.ToggleGaze();
-            if (Input.GetKeyDown(KeyCode.L)) _core.ToggleRoles();
-            if (Input.GetKeyDown(KeyCode.Z)) _core.ToggleFreeze();
+            if (KhrDebugInput.KeyDown(KeyCode.C)) _core.ToggleFrusta();
+            if (KhrDebugInput.KeyDown(KeyCode.G)) _core.ToggleGaze();
+            if (KhrDebugInput.KeyDown(KeyCode.L)) _core.ToggleRoles();
+            if (KhrDebugInput.KeyDown(KeyCode.Z)) _core.ToggleFreeze();
         }
 
         private void LateUpdate()

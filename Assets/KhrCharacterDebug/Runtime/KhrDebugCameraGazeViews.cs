@@ -24,13 +24,16 @@ namespace KhrCharacterDebug
             "Where each hint puts a camera and which lens the file gives it, next to the camera this app actually uses. Hints advise; they never move the camera.";
         public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.Derived, DebugClass.Policy };
 
-        private static bool _appliedFileProjection;
+        private KhrCharacterSemanticDebug _owner;
+        private readonly Dictionary<CameraHint, (bool Ok, Matrix4x4 Frame)> _frames = new Dictionary<CameraHint, (bool, Matrix4x4)>();
+        private float _framesTakenAt = float.NegativeInfinity;
         private Text _sampleRow;
         private Text _mainLens;
         private Text _viewMatrixRow;
 
         public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
         {
+            _owner = owner;
             var file = KhrSourceJson.FactsFor(subject);
             var set = subject.GetComponentInChildren<CameraHintSet>(true);
             var hints = file != null ? file.CameraHints : null;
@@ -73,7 +76,7 @@ namespace KhrCharacterDebug
                     if (validCamera)
                     {
                         var camera = file.Camera(fact.Camera.Value);
-                        ActionButton(block, "Apply this file projection to Main Camera (app adaptation)", () => ApplyProjection(camera));
+                        ActionButton(block, "Apply this file projection to Main Camera (app adaptation)", () => ApplyProjection(camera, owner));
                     }
                 }
             }
@@ -97,7 +100,7 @@ namespace KhrCharacterDebug
             button.onClick.AddListener(onClick);
         }
 
-        private static void ApplyProjection(CameraFact camera)
+        private static void ApplyProjection(CameraFact camera, KhrCharacterSemanticDebug owner)
         {
             var cam = Camera.main;
             if (cam == null || camera == null) return;
@@ -106,13 +109,13 @@ namespace KhrCharacterDebug
             else if (camera.Yfov.HasValue) cam.fieldOfView = (float)(camera.Yfov.Value * Mathf.Rad2Deg);
             if (camera.Znear.HasValue) cam.nearClipPlane = (float)camera.Znear.Value;
             if (camera.Zfar.HasValue) cam.farClipPlane = (float)camera.Zfar.Value;
-            _appliedFileProjection = true;
+            if (owner != null) owner.AppliedFileProjection = true;
         }
 
         public override void SlowRefresh()
         {
             if (_sampleRow == null) return;
-            _sampleRow.text = CameraHintAudit.SampleProjection(_appliedFileProjection).Text;
+            _sampleRow.text = CameraHintAudit.SampleProjection(_owner != null && _owner.AppliedFileProjection).Text;
             var cam = Camera.main;
             _mainLens.text = cam == null ? "No Main Camera in this scene"
                 : cam.orthographic ? $"Main Camera lens: orthographic, size {cam.orthographicSize.ToString("0.000", CultureInfo.InvariantCulture)}"
@@ -137,12 +140,21 @@ namespace KhrCharacterDebug
             var set = subject.GetComponentInChildren<CameraHintSet>(true);
             var file = KhrSourceJson.FactsFor(subject);
             float aspect = Camera.main != null ? Camera.main.aspect : 16f / 9f;
+            // UnityGLTF allocates per TryGetInitialCameraFrame call, so frames are re-read once a second.
+            if (Time.unscaledTime >= _framesTakenAt + 1f)
+            {
+                _frames.Clear();
+                _framesTakenAt = Time.unscaledTime;
+            }
             if (set != null)
                 foreach (var hint in set.Hints)
                 {
                     if (hint?.Node == null) continue;
                     var root = hint.Node != set.transform && hint.Node.IsChildOf(set.transform) ? set.transform : null;
-                    if (!set.TryGetInitialCameraFrame(hint, root, out var frame)) continue;
+                    if (!_frames.TryGetValue(hint, out var cached))
+                        _frames[hint] = cached = (set.TryGetInitialCameraFrame(hint, root, out var taken), taken);
+                    if (!cached.Ok) continue;
+                    var frame = cached.Frame;
                     var placed = root != null ? root.localToWorldMatrix * frame : frame;
                     Vector3 origin = placed.GetColumn(3);
                     Vector3 forward = -(Vector3)placed.GetColumn(2);
@@ -203,6 +215,7 @@ namespace KhrCharacterDebug
 
         private GameObject _subject;
         private GazeSolver _gaze;
+        private GameObject _gazeSubject;
         private ExpressionController _controller;
         private Text _angles;
         private readonly List<(GazeWire Wire, Text Row)> _wires = new List<(GazeWire, Text)>();
@@ -230,6 +243,7 @@ namespace KhrCharacterDebug
             }
 
             _gaze = subject.GetComponentInChildren<GazeSolver>(true);
+            _gazeSubject = subject;
             _controller = subject.GetComponentInChildren<ExpressionController>(true);
             if (_gaze == null)
             {
@@ -314,7 +328,11 @@ namespace KhrCharacterDebug
                     string name = file != null && i < file.LookAtMarkers.Count ? file.LookAtMarkers[i].NodeName : null;
                     draw.Label(point, "look-at marker (passive point)" + (name != null ? $" \"{name}\"" : string.Empty), DebugColors.File);
                 }
-            if (_gaze == null) _gaze = subject.GetComponentInChildren<GazeSolver>(true);
+            if (_gaze == null || _gazeSubject != subject)
+            {
+                _gaze = subject.GetComponentInChildren<GazeSolver>(true);
+                _gazeSubject = subject;
+            }
             if (!TryFrame(out var frame, out var gazeTarget)) return;
             draw.Triangle(gazeTarget, 0.04f, DebugColors.Policy);
             draw.Label(gazeTarget, "gaze target (this app)", DebugColors.Policy);

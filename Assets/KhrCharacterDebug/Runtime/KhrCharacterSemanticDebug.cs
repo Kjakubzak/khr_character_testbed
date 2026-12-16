@@ -42,6 +42,12 @@ namespace KhrCharacterDebug
         public string ToggleHint = "Tab hides";
 
         public KhrDebugPanel Panel { get; private set; }
+
+        /// <summary>The suppression target the graph highlights; per host, cleared when the subject changes.</summary>
+        internal int SuppressionFocus = -1;
+
+        /// <summary>Whether this host's camera view applied a file projection to the Main Camera.</summary>
+        internal bool AppliedFileProjection;
         public bool Shown { get; private set; }
 
         /// <summary>Raised after Show, Hide or an overlay change.</summary>
@@ -67,6 +73,7 @@ namespace KhrCharacterDebug
 
         public void Show()
         {
+            KhrDebugLog.EnsureInstalled();
             if (Panel == null) Panel = KhrDebugPanel.Create(this);
             if (Panel == null) return;
             Shown = true;
@@ -100,12 +107,12 @@ namespace KhrCharacterDebug
         private void Update()
         {
             if (!HandleKeys || IsBlocked()) return;
-            if (Input.GetKeyDown(ToggleKey)) Toggle();
+            if (KhrDebugInput.KeyDown(ToggleKey)) Toggle();
             if (Panel == null) return;
-            if (Input.GetKeyDown(FrustaKey)) ToggleFrusta();
-            if (Input.GetKeyDown(GazeKey)) ToggleGaze();
-            if (Input.GetKeyDown(RolesKey)) ToggleRoles();
-            if (Input.GetKeyDown(FreezeKey)) ToggleFreeze();
+            if (KhrDebugInput.KeyDown(FrustaKey)) ToggleFrusta();
+            if (KhrDebugInput.KeyDown(GazeKey)) ToggleGaze();
+            if (KhrDebugInput.KeyDown(RolesKey)) ToggleRoles();
+            if (KhrDebugInput.KeyDown(FreezeKey)) ToggleFreeze();
         }
 
         private void LateUpdate()
