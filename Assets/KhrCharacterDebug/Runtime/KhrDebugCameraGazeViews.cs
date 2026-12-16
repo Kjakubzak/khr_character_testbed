@@ -32,7 +32,7 @@ namespace KhrCharacterDebug
         public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
         {
             var file = KhrSourceJson.FactsFor(subject);
-            var set = subject.GetComponent<CameraHintSet>() ?? subject.GetComponentInChildren<CameraHintSet>(true);
+            var set = subject.GetComponentInChildren<CameraHintSet>(true);
             var hints = file != null ? file.CameraHints : null;
             if ((hints == null || hints.Count == 0) && (set == null || set.Hints.Count == 0))
             {
@@ -128,7 +128,7 @@ namespace KhrCharacterDebug
         public override void DrawWorld(KhrDebugDraw draw, GameObject subject, KhrCharacterSemanticDebug owner)
         {
             if (owner == null || !owner.ShowFrusta) return;
-            var set = subject.GetComponent<CameraHintSet>() ?? subject.GetComponentInChildren<CameraHintSet>(true);
+            var set = subject.GetComponentInChildren<CameraHintSet>(true);
             var file = KhrSourceJson.FactsFor(subject);
             float aspect = Camera.main != null ? Camera.main.aspect : 16f / 9f;
             if (set != null)
@@ -206,7 +206,7 @@ namespace KhrCharacterDebug
             _subject = subject;
             var file = KhrSourceJson.FactsFor(subject);
             var markers = file != null ? file.LookAtMarkers : null;
-            var set = subject.GetComponent<LookAtTargetSet>() ?? subject.GetComponentInChildren<LookAtTargetSet>(true);
+            var set = subject.GetComponentInChildren<LookAtTargetSet>(true);
             if (markers != null && markers.Count > 0)
             {
                 foreach (var marker in markers)
@@ -295,7 +295,7 @@ namespace KhrCharacterDebug
         {
             if (owner == null || !owner.ShowGaze) return;
             _subject = subject;
-            var set = subject.GetComponent<LookAtTargetSet>() ?? subject.GetComponentInChildren<LookAtTargetSet>(true);
+            var set = subject.GetComponentInChildren<LookAtTargetSet>(true);
             var file = KhrSourceJson.FactsFor(subject);
             Vector3? marker = null;
             if (set != null)

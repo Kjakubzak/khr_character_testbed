@@ -25,6 +25,8 @@ namespace KhrCharacterDebug
             { DebugTool.SuppressionGraph, () => new SuppressionGraphView() },
             { DebugTool.CameraHints, () => new CameraHintsView() },
             { DebugTool.Gaze, () => new GazeView() },
+            { DebugTool.SkeletonRoles, () => new SkeletonRolesView() },
+            { DebugTool.Writers, () => new WritersView() },
         };
 
         private static readonly string[] ToolLabels = { "", "Card", "Expressions", "Suppression", "Cameras", "Gaze", "Skeleton", "Writers" };
@@ -165,6 +167,12 @@ namespace KhrCharacterDebug
             WorldLabels.anchorMin = Vector2.zero;
             WorldLabels.anchorMax = Vector2.zero;
             WorldLabels.pivot = Vector2.zero;
+            // Overlay labels follow their own keys and H, not Tab, so they ignore the panel's CanvasGroup.
+            WorldLabels.gameObject.AddComponent<Canvas>();
+            var labelGroup = WorldLabels.gameObject.AddComponent<CanvasGroup>();
+            labelGroup.ignoreParentGroups = true;
+            labelGroup.blocksRaycasts = false;
+            labelGroup.interactable = false;
             Draw = new KhrDebugDraw(WorldLabels);
 
             var panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
@@ -382,7 +390,7 @@ namespace KhrCharacterDebug
         private void RefreshFooter()
         {
             if (_footer == null) return;
-            var credits = _subjects.Select(s => s != null ? s.GetComponent<KhrSourceJson>()?.EffectiveCredit : null);
+            var credits = _subjects.Select(CreditOf);
             var lines = DebugCredits.Footer(credits, PlayingClipNames());
             string key = string.Join("\n", lines);
             if (key == _footerKey) return;
@@ -396,6 +404,12 @@ namespace KhrCharacterDebug
                 KhrDebugTheme.Chip(row, DebugClass.Credit);
                 KhrDebugTheme.WrappingLabel(row, line, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextSecondary);
             }
+        }
+
+        private static string CreditOf(GameObject subject)
+        {
+            var source = subject != null ? subject.GetComponent<KhrSourceJson>() : null;
+            return source != null ? source.EffectiveCredit : null;
         }
 
         public static List<string> PlayingClipNames()

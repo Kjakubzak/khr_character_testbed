@@ -119,6 +119,29 @@ namespace KhrCharacterTestbed.Tests
         }
 
         [UnityTest]
+        public IEnumerator RigAndPoseShowsRoleLabelsInPlaceOfTheSkeletonOverlay()
+        {
+            CharacterLoader.ForceSyntheticForTests = true;
+            SemanticDebugMode.Enabled = true;
+            yield return SceneManager.LoadSceneAsync("RigAndPose", LoadSceneMode.Additive);
+            _loaded = SceneManager.GetSceneByName("RigAndPose");
+            yield return null;
+            yield return null;
+            var host = SemanticDebugInstaller.EnsureHost(_loaded);
+            Assert.IsNotNull(host.Panel);
+            Assert.IsTrue(host.Panel.IsOpen(DebugTool.SkeletonRoles), "D6 is the Rig & Pose scene's primary tool");
+            Assert.IsTrue(host.Core.ShowRoles);
+            var viz = _loaded.GetRootGameObjects().Select(r => r.GetComponentInChildren<AssetVisualizer>()).FirstOrDefault(v => v != null);
+            Assert.IsNotNull(viz, "the demo scenes carry an AssetVisualizer");
+            viz.ShowSkeleton = true;
+            yield return null;
+            Assert.IsFalse(viz.ShowSkeleton, "the role labels replace the K skeleton while they show");
+            host.Core.ToggleRoles();
+            yield return null;
+            Assert.IsTrue(viz.ShowSkeleton, "the skeleton comes back when the role labels go");
+        }
+
+        [UnityTest]
         public IEnumerator DebugOff_HideTwice_NoDebugObjectExists()
         {
             var host = Host();
