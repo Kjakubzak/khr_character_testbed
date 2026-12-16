@@ -54,16 +54,43 @@ namespace KhrCharacterDebug
         private float _nextSlow;
         private bool _visible;
 
+        private static bool _failBuildForTests;
+        private static bool _buildFailureLogged;
+
+        internal static bool FailBuildForTests
+        {
+            get => _failBuildForTests;
+            set { _failBuildForTests = value; _buildFailureLogged = false; }
+        }
+
+        /// <summary>Builds the canvas. On any failure the partial canvas is removed, the first failure is logged and
+        /// null is returned.</summary>
         public static KhrDebugPanel Create(KhrCharacterSemanticDebug owner)
         {
-            KhrDebugTheme.EnsureEventSystem();
-            var go = new GameObject(CanvasName);
-            if (owner != null && owner.gameObject.scene.IsValid() && go.scene != owner.gameObject.scene)
-                SceneManager.MoveGameObjectToScene(go, owner.gameObject.scene);
-            var panel = go.AddComponent<KhrDebugPanel>();
-            panel.Owner = owner;
-            panel.Build();
-            return panel;
+            GameObject go = null;
+            KhrDebugPanel panel = null;
+            try
+            {
+                go = new GameObject(CanvasName);
+                if (owner != null && owner.gameObject.scene.IsValid() && go.scene != owner.gameObject.scene)
+                    SceneManager.MoveGameObjectToScene(go, owner.gameObject.scene);
+                panel = go.AddComponent<KhrDebugPanel>();
+                panel.Owner = owner;
+                panel.Build();
+                KhrDebugTheme.EnsureEventSystem();
+                return panel;
+            }
+            catch (Exception e)
+            {
+                if (panel != null) panel.DisposeViews();
+                KhrFind.Destroy(go);
+                if (!_buildFailureLogged)
+                {
+                    _buildFailureLogged = true;
+                    Debug.LogException(new InvalidOperationException("The semantic Debug panel could not be built; nothing was left behind.", e));
+                }
+                return null;
+            }
         }
 
         public bool IsOpen(DebugTool tool) => _open.TryGetValue(tool, out bool open) && open;
@@ -197,14 +224,17 @@ namespace KhrCharacterDebug
 
             BuildLegend();
             BuildSubjectRow();
-            _toolbar = Row(PanelRect, "Tools", 4f);
-            var grid = _toolbar.gameObject.AddComponent<GridLayoutGroup>();
-            DestroyImmediate(_toolbar.GetComponent<HorizontalLayoutGroup>());
+            if (FailBuildForTests) throw new InvalidOperationException("FailBuildForTests");
+            _toolbar = new GameObject("Tools", typeof(RectTransform), typeof(GridLayoutGroup), typeof(LayoutElement)).GetComponent<RectTransform>();
+            _toolbar.SetParent(PanelRect, false);
+            var grid = _toolbar.GetComponent<GridLayoutGroup>();
             grid.cellSize = new Vector2(112f, 22f);
             grid.spacing = new Vector2(4f, 4f);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 4;
-            _toolbar.GetComponent<LayoutElement>().minHeight = 48f;
+            var toolbarLayout = _toolbar.GetComponent<LayoutElement>();
+            toolbarLayout.minHeight = 48f;
+            toolbarLayout.flexibleWidth = 1f;
 
             BuildScroll();
 
@@ -300,7 +330,7 @@ namespace KhrCharacterDebug
         public void RebuildToolbar()
         {
             if (_toolbar == null) return;
-            for (int i = _toolbar.childCount - 1; i >= 0; i--) Destroy(_toolbar.GetChild(i).gameObject);
+            for (int i = _toolbar.childCount - 1; i >= 0; i--) KhrFind.Destroy(_toolbar.GetChild(i).gameObject);
             _toolButtons.Clear();
             foreach (var tool in Views.Keys.OrderBy(t => (int)t))
             {
@@ -326,7 +356,7 @@ namespace KhrCharacterDebug
             foreach (var entry in _built.Values)
             {
                 entry.View.Dispose();
-                if (entry.Section != null) Destroy(entry.Section.gameObject);
+                if (entry.Section != null) KhrFind.Destroy(entry.Section.gameObject);
             }
             _built.Clear();
             if (Subject == null)
@@ -355,7 +385,7 @@ namespace KhrCharacterDebug
         {
             if (!_built.TryGetValue(tool, out var entry)) return;
             entry.View.Dispose();
-            if (entry.Section != null) Destroy(entry.Section.gameObject);
+            if (entry.Section != null) KhrFind.Destroy(entry.Section.gameObject);
             _built.Remove(tool);
         }
 
@@ -395,7 +425,7 @@ namespace KhrCharacterDebug
             string key = string.Join("\n", lines);
             if (key == _footerKey) return;
             _footerKey = key;
-            for (int i = _footer.childCount - 1; i >= 0; i--) Destroy(_footer.GetChild(i).gameObject);
+            for (int i = _footer.childCount - 1; i >= 0; i--) KhrFind.Destroy(_footer.GetChild(i).gameObject);
             if (lines.Count == 0) return;
             KhrDebugTheme.Divider(_footer);
             foreach (var line in lines)
@@ -477,11 +507,17 @@ namespace KhrCharacterDebug
 
         private static RectTransform Body(RectTransform section) => (RectTransform)section.Find("Body");
 
-        private void OnDestroy()
+        private void OnDestroy() => DisposeViews();
+
+        // Edit mode does not call OnDestroy on this component, so Create's failure path calls this directly.
+        private void DisposeViews()
         {
             foreach (var entry in _built.Values) entry.View.Dispose();
+            _built.Clear();
             foreach (var view in _overlayViews.Values) view?.Dispose();
+            _overlayViews.Clear();
             Draw?.Dispose();
+            Draw = null;
         }
 
         private sealed class EmptyView : KhrDebugView

@@ -68,6 +68,7 @@ namespace KhrCharacterDebug
         public void Show()
         {
             if (Panel == null) Panel = KhrDebugPanel.Create(this);
+            if (Panel == null) return;
             Shown = true;
             ApplyVisibility();
             StateChanged?.Invoke();
@@ -116,7 +117,7 @@ namespace KhrCharacterDebug
 
         private void OnDestroy()
         {
-            if (Panel != null) Destroy(Panel.gameObject);
+            if (Panel != null) KhrFind.Destroy(Panel.gameObject);
         }
 
         private void ApplyVisibility()

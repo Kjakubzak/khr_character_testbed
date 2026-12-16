@@ -16,5 +16,13 @@ namespace KhrCharacterDebug
         }
 
         public static T Any<T>() where T : Object => Object.FindAnyObjectByType<T>();
+
+        /// <summary>Destroy that also works in Edit mode, where <see cref="Object.Destroy(Object)"/> is an error.</summary>
+        public static void Destroy(Object o)
+        {
+            if (o == null) return;
+            if (Application.isPlaying) Object.Destroy(o);
+            else Object.DestroyImmediate(o);
+        }
     }
 }

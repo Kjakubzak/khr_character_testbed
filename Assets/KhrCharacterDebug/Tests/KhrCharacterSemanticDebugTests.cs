@@ -42,6 +42,7 @@ namespace KhrCharacterDebug.Tests
         [UnityTearDown]
         public IEnumerator TearDown()
         {
+            KhrDebugPanel.FailBuildForTests = false;
             foreach (var entry in _pluginState) entry.Key.Enabled = entry.Value;
             _pluginState.Clear();
             if (_previous.IsValid()) SceneManager.SetActiveScene(_previous);
@@ -137,6 +138,45 @@ namespace KhrCharacterDebug.Tests
             Object.Destroy(debug.gameObject);
             yield return null;
             Assert.IsTrue(canvas == null);
+        }
+
+        [UnityTest]
+        public IEnumerator RepeatedTogglesKeepOneCanvas()
+        {
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            for (int i = 0; i < 4; i++)
+            {
+                debug.Toggle();
+                yield return null;
+            }
+            Assert.IsNotNull(debug.Panel);
+            Assert.IsNotNull(debug.Panel.transform.Find("Panel/Tools").GetComponent<GridLayoutGroup>());
+            Assert.AreEqual(1, KhrFind.All<KhrDebugPanel>(true).Length);
+            Assert.AreEqual(1, KhrFind.All<Canvas>(true).Count(c => c.name == KhrDebugPanel.CanvasName));
+        }
+
+        [UnityTest]
+        public IEnumerator AFailedBuildLeavesNoCanvasAndLogsOnce()
+        {
+            KhrDebugPanel.FailBuildForTests = true;
+            LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("Debug panel"));
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            for (int i = 0; i < 3; i++)
+            {
+                debug.Toggle();
+                yield return null;
+            }
+            Assert.IsNull(debug.Panel);
+            Assert.IsFalse(debug.Shown);
+            Assert.AreEqual(0, KhrFind.All<KhrDebugPanel>(true).Length);
+            Assert.IsNull(GameObject.Find(KhrDebugPanel.CanvasName));
+            Assert.IsNull(GameObject.Find(KhrDebugDraw.LineRootName));
+            LogAssert.NoUnexpectedReceived();
+
+            KhrDebugPanel.FailBuildForTests = false;
+            debug.Show();
+            yield return null;
+            Assert.IsNotNull(debug.Panel, "a later Show builds once the cause is gone");
         }
 
         [UnityTest]
