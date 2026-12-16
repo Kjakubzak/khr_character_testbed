@@ -20,7 +20,7 @@ namespace Samples.Characters
     {
         public string GlbPath;
 
-        // (dropdown label, synthetic fixture file — null means "the default demo character / hero").
+        // (dropdown label, synthetic fixture file — null means "the default demo character": pubchar, else the hero).
         private static readonly (string Label, string File)[] Choices =
         {
             (CharacterPicker.DefaultLabel, null),

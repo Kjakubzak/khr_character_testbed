@@ -52,8 +52,8 @@ namespace Samples.Characters
             CharacterPicker.AddReloadingPicker(_ui, FaceGlbPath, pickNotice);
             _ui.AddLabel(CharacterPicker.Blurb(FaceGlbPath, usingHero, faceFallbackDisplay));
             BuildGazeControls();
-            // The demo character drives gaze (the hero when it's a real GLB, else the catalog's face fallback) —
-            // routed through LoadDemoCharacterAsync so it makes the SAME hero-vs-synthetic decision as everything
+            // The demo character drives gaze (pubchar, else the hero, else the catalog's face fallback) —
+            // routed through LoadDemoCharacterAsync so it makes the SAME default decision as everything
             // else (gating on the glTF magic, not File.Exists) and can't feed an un-smudged LFS pointer to the
             // importer. SC-Body still provides the camera hints below, so the fallback demoes both gaze and hints.
             var faceRoot = new GameObject("FaceRoot");
@@ -152,7 +152,8 @@ namespace Samples.Characters
             var responses = hub.Expressions.Responses;
             if (responses == null) return;
             var native = new HashSet<string>();
-            foreach (var entry in responses.Entries) native.Add(entry.Name);
+            foreach (var entry in responses.Entries)
+                if (entry?.Name != null) native.Add(entry.Name);
             if (native.Contains(_gaze.LookLeft) && native.Contains(_gaze.LookRight) &&
                 native.Contains(_gaze.LookUp) && native.Contains(_gaze.LookDown))
                 return;
@@ -200,7 +201,9 @@ namespace Samples.Characters
                 if (found >= 0) return null;
                 found = i;
             }
-            return found >= 0 && drivers[found] >= 0.999 ? responses.Entries[found].Name : null;
+            return found >= 0 && found < responses.Entries.Count && drivers[found] >= 0.999
+                ? responses.Entries[found]?.Name
+                : null;
         }
 
         private void WireGaze(KhrCharacter hub)

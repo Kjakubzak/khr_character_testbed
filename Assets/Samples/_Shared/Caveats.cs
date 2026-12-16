@@ -92,11 +92,18 @@ namespace Samples.Shared
 
         /// <summary>
         /// <paramref name="caveats"/>, plus <see cref="Caveat.HeroPendingReexport"/> while
-        /// <see cref="CharacterLoader.HeroNeedsReexport"/>, for demos that load or offer the hero.
+        /// <see cref="CharacterLoader.HeroNeedsReexport"/>, for demos that load or offer the hero. When the demo's
+        /// default load is the featured character (nothing picked), the hero caveats are dropped: the hero is not on screen.
         /// </summary>
         public static Caveat[] WithHeroStatus(params Caveat[] caveats)
         {
             var list = new List<Caveat>(caveats ?? System.Array.Empty<Caveat>());
+            if (string.IsNullOrEmpty(CharacterPicker.Selected) && CharacterLoader.WouldLoadFeatured)
+            {
+                list.Remove(Caveat.HeroNonCommercial);
+                list.Remove(Caveat.HeroPendingReexport);
+                return list.ToArray();
+            }
             if (CharacterLoader.HeroNeedsReexport && !list.Contains(Caveat.HeroPendingReexport))
                 list.Add(Caveat.HeroPendingReexport);
             return list.ToArray();
