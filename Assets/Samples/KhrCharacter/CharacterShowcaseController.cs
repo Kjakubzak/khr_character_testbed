@@ -9,9 +9,9 @@ namespace Samples.Characters
 {
     /// <summary>
     /// Character Showcase — drives a single character through every KHR_character capability in ONE combined,
-    /// capability-gated panel. Loads the hero (the LFS-committed VRoid <c>khr-character-example.glb</c>) when
-    /// present and its expression data imports, else falls back to the committed synthetic <c>SC-FacePlus.glb</c> (so a
-    /// fresh public clone works, and so does a checkout whose hero is pending re-export; see caveat C10).
+    /// capability-gated panel. Loads the demo default through <see cref="CharacterLoader.LoadDemoCharacterAsync"/>:
+    /// pubchar when present, else the hero (the LFS-committed VRoid <c>khr-character-example.glb</c>) when its
+    /// expression data imports, else the committed synthetic <c>SC-FacePlus.glb</c> (so a fresh public clone works).
     /// Each section is null-checked against the hub's sub-controllers, so a character missing a capability simply
     /// omits that section. A VRM-origin hero is consumed purely via KHR_character; its VRMC_* extensions are ignored.
     ///
@@ -21,7 +21,7 @@ namespace Samples.Characters
     /// </summary>
     public class CharacterShowcaseController : DemoControllerBase
     {
-        [Tooltip("Optional explicit character path. If empty, uses the hero VRoid when it can drive expressions, else SC-FacePlus.")]
+        [Tooltip("Optional explicit character path. If empty, uses the demo default: pubchar, else the hero VRoid, else SC-FacePlus.")]
         public string HeroGlbPath;
 
         private Vector3 _targetAnchor = new Vector3(0f, 1.4f, GazeTargetUtil.DefaultDistance);

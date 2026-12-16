@@ -52,10 +52,12 @@ namespace Samples.Shared
             return explicitPath;
         }
 
-        /// <summary><see cref="CharacterLoader.DemoCharacterBlurb"/> for a default load, else the picked file's name.</summary>
-        public static string Blurb(string path, bool usingHero, string fallbackDisplay)
+        /// <summary><see cref="CharacterLoader.DemoCharacterBlurb"/> for a default load, else the picked file's name.
+        /// Pass <paramref name="sharedDefault"/> false when the demo's default load bypasses
+        /// <see cref="CharacterLoader.LoadDemoCharacterAsync"/>.</summary>
+        public static string Blurb(string path, bool usingHero, string fallbackDisplay, bool sharedDefault = true)
             => string.IsNullOrEmpty(path)
-                ? CharacterLoader.DemoCharacterBlurb(usingHero, fallbackDisplay)
+                ? CharacterLoader.DemoCharacterBlurb(usingHero, fallbackDisplay, sharedDefault)
                 : $"Character: {Path.GetFileNameWithoutExtension(path)}.";
 
         /// <summary>

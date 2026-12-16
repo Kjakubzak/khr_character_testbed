@@ -562,17 +562,27 @@ namespace Samples.Shared
 
         /// <summary>
         /// True when <see cref="LoadDemoCharacterAsync"/> loads the featured character: tests aren't forcing synthetic
-        /// and the file is a real (LFS-smudged) GLB. It comes before the hero, whose label logic stays as it was.
+        /// and the Characters picker source lists it (a real, LFS-smudged GLB that <c>KHR_CHARACTERS</c> doesn't
+        /// filter out). It comes before the hero, whose label logic stays as it was.
         /// </summary>
-        public static bool WouldLoadFeatured => !ForceSyntheticForTests && IsRealGlb(FeaturedAbsolutePath);
+        public static bool WouldLoadFeatured => !ForceSyntheticForTests && FeaturedIsListed();
+
+        private static bool FeaturedIsListed()
+        {
+            string featured = Path.GetFullPath(FeaturedAbsolutePath);
+            foreach (var path in CharacterGlbPaths(DefaultCharactersDirectory))
+                if (string.Equals(Path.GetFullPath(path), featured, System.StringComparison.Ordinal))
+                    return true;
+            return false;
+        }
 
         /// <summary>
         /// Load the demo's character: the featured character (pubchar) when present, else the local hero (VRM-origin, consumed via
         /// KHR_character), else the scene-appropriate committed synthetic fallback (e.g. "SC-Face.glb"). Returns the
         /// scene root, or null on failure. <see cref="DemoCharacterBlurb"/> labels which one loaded; show a "Loading…"
         /// hint while awaiting (pubchar is a 34 MB GLB).
-        /// TODO: if runtime-loading the hero per scene proves slow at validation, switch this to instantiate the
-        /// editor-imported prefab in the editor; keep this runtime LoadAsync path for player builds / fresh clones.
+        /// TODO: if runtime-loading the featured character per scene stays slow, instantiate the editor-imported
+        /// prefab in the editor; keep this runtime LoadAsync path for player builds / fresh clones.
         /// </summary>
         /// <param name="expressionFeatures">
         /// True for a demo that shows expression data; it takes the fallback while <see cref="HeroNeedsReexport"/>.
@@ -593,10 +603,12 @@ namespace Samples.Shared
         /// A short header noting which demo character loaded (featured pubchar, hero or synthetic fallback) + the VRM
         /// caveat, and, while <see cref="HeroNeedsReexport"/>, that the hero's expression data is not imported (caveat
         /// C10). <paramref name="usingHero"/> only matters when the featured character is absent.
+        /// <paramref name="sharedDefault"/> is false for a demo whose default load bypasses
+        /// <see cref="LoadDemoCharacterAsync"/> (Round Trip loads SC-Body), so it is never credited with the featured one.
         /// </summary>
-        public static string DemoCharacterBlurb(bool usingHero, string fallbackName)
+        public static string DemoCharacterBlurb(bool usingHero, string fallbackName, bool sharedDefault = true)
         {
-            if (WouldLoadFeatured)
+            if (sharedDefault && WouldLoadFeatured)
                 return "Character: pubchar by Squarebit Studios, CC BY-SA 4.0, modified.";
             if (usingHero)
                 return "Character: hero khr-character-example (VRM-origin — consumed via KHR_character; VRMC_* ignored)." +

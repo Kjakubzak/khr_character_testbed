@@ -15,6 +15,7 @@ namespace Samples.Editor
     {
         private const string AppliedKey = "Samples.GameViewDefaults.Applied";
         private const BindingFlags Members = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+        private static double _nextCheck;
 
         static GameViewDefaults()
         {
@@ -24,6 +25,10 @@ namespace Samples.Editor
 
         private static void ApplyWhenGameViewExists()
         {
+            // FindObjectsOfTypeAll scans every loaded object, so look for a Game view about once a second.
+            if (EditorApplication.timeSinceStartup < _nextCheck) return;
+            _nextCheck = EditorApplication.timeSinceStartup + 1.0;
+
             // GameView is internal, so this goes through reflection. If a Unity version renames these members, the
             // script does nothing rather than fail.
             var gameViewType = typeof(EditorWindow).Assembly.GetType("UnityEditor.GameView");
