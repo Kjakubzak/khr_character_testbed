@@ -215,7 +215,8 @@ namespace KhrCharacterDebug
             t.alignment = TextAnchor.MiddleLeft;
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             t.verticalOverflow = VerticalWrapMode.Truncate;
-            t.supportRichText = true;
+            // File strings are shown as plain text, so a name such as "<color=red>" cannot restyle the panel.
+            t.supportRichText = false;
             t.raycastTarget = false;
             return t;
         }
@@ -461,6 +462,7 @@ namespace KhrCharacterDebug
                 t.font = Font;
                 t.fontSize = Panel.FontSize;
                 t.color = TextPrimary;
+                t.supportRichText = false;
             }
         }
 

@@ -125,6 +125,19 @@ namespace KhrCharacterDebug.Tests
         }
 
         [Test]
+        public void LookAtMarkerMembersNeverOverwriteTheFixedKeys()
+        {
+            var facts = SemanticDebugTestData.Json(
+                "\"nodes\":[{\"name\":\"eye_target\",\"extensions\":{\"KHR_node_lookat_target\":" +
+                "{\"node\":99,\"nodeName\":\"spoof\",\"pointer\":\"/x\",\"hint\":\"ACME\"}}}]");
+            var marker = facts.LookAtMarkers.Single();
+            Assert.AreEqual(0, marker.Node);
+            Assert.AreEqual("eye_target", marker.NodeName);
+            Assert.AreEqual("/nodes/0/extensions/KHR_node_lookat_target", marker.Pointer);
+            Assert.AreEqual("ACME", marker.Hint);
+        }
+
+        [Test]
         public void MalformedJsonGivesNoFacts()
         {
             Assert.IsNull(FileFacts.Parse("{not json", "bad.gltf"));

@@ -139,6 +139,25 @@ namespace KhrCharacterDebug.Tests
             Assert.IsTrue(canvas == null);
         }
 
+        [UnityTest]
+        public IEnumerator FileStringsRenderAsPlainText()
+        {
+            var subject = new GameObject("Subject");
+            subject.AddComponent<KhrCharacter>();
+            subject.AddComponent<KhrSourceJson>().SetSourceJson(
+                "{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_character\",\"KHR_character_expression\"]," +
+                "\"extensions\":{\"KHR_character_expression\":{\"expressions\":[{\"name\":\"<color=red>evil</color>\",\"animation\":0}]}}}",
+                "styled.gltf");
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.Show();
+            debug.Panel.SelectSubject(subject);
+            debug.Panel.SetOpen(DebugTool.ExpressionTable, true);
+            yield return null;
+            var styled = debug.Panel.GetComponentsInChildren<Text>(true).Where(t => t.text.Contains("<color=red>")).ToList();
+            Assert.IsNotEmpty(styled, "the expression name is listed");
+            Assert.IsTrue(styled.All(t => !t.supportRichText), "file strings must not be parsed as rich text");
+        }
+
         [Test]
         public void SourceJsonKeepsOnlyTheFileName()
         {

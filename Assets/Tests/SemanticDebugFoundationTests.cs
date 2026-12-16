@@ -85,6 +85,23 @@ namespace KhrCharacterTestbed.Tests
         }
 
         [UnityTest]
+        public IEnumerator ExpressionsSceneOpensTheCardAndTheTableByDefault()
+        {
+            CharacterLoader.ForceSyntheticForTests = true;
+            SemanticDebugMode.Enabled = true;
+            yield return SceneManager.LoadSceneAsync("Expressions", LoadSceneMode.Additive);
+            _loaded = SceneManager.GetSceneByName("Expressions");
+            yield return null;
+            yield return null;
+            var host = SemanticDebugInstaller.EnsureHost(_loaded);
+            Assert.IsNotNull(host.Panel, "the hub switch opens the panel in the next scene");
+            Assert.IsTrue(host.Panel.IsOpen(DebugTool.Provenance));
+            Assert.IsTrue(host.Panel.IsOpen(DebugTool.ExpressionTable), "D2 is the Expressions scene's primary tool");
+            Assert.IsFalse(host.Panel.IsOpen(DebugTool.SuppressionGraph), "D3 is one click away");
+            Assert.AreEqual(ToolAvailability.NotOffered, host.Core.GetAvailability(DebugTool.CameraHints));
+        }
+
+        [UnityTest]
         public IEnumerator DebugOff_HideTwice_NoDebugObjectExists()
         {
             var host = Host();
