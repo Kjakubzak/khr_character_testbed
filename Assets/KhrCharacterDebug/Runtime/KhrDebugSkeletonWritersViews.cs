@@ -8,26 +8,36 @@ namespace KhrCharacterDebug
 {
     /// <summary>
     /// UnityGLTF reports Humanoid build failures only to the console, prefixed <c>[KHR_character]</c>; this keeps the
-    /// recent ones so the skeleton view can show them as tool warnings.
+    /// recent ones so the skeleton view can show them as tool warnings. The hook is installed on the first Show; a
+    /// host that wants messages from imports before that calls <see cref="EnsureInstalled"/> earlier.
     /// </summary>
     public static class KhrDebugLog
     {
         private const int Capacity = 50;
+        private const string Prefix = "[KHR_character]";
         private static readonly List<string> Messages = new List<string>();
 
         public static IReadOnlyList<string> Recent => Messages;
+        public static bool Installed { get; private set; }
+
+        public static void EnsureInstalled()
+        {
+            if (Installed) return;
+            Application.logMessageReceived += OnLog;
+            Installed = true;
+        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void Install()
+        internal static void Uninstall()
         {
-            Messages.Clear();
             Application.logMessageReceived -= OnLog;
-            Application.logMessageReceived += OnLog;
+            Installed = false;
+            Messages.Clear();
         }
 
         private static void OnLog(string message, string stackTrace, LogType type)
         {
-            if (message == null || !message.StartsWith("[KHR_character]")) return;
+            if (message == null || !message.StartsWith(Prefix, System.StringComparison.Ordinal)) return;
             if (Messages.Count == Capacity) Messages.RemoveAt(0);
             Messages.Add(message);
         }

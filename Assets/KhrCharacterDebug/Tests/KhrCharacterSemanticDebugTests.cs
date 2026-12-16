@@ -200,6 +200,88 @@ namespace KhrCharacterDebug.Tests
         }
 
         [UnityTest]
+        public IEnumerator AnInactiveEventSystemIsReusedNotDuplicated()
+        {
+            var existing = new GameObject("AppEventSystem", typeof(UnityEngine.EventSystems.EventSystem));
+            existing.SetActive(false);
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.Show();
+            yield return null;
+            Assert.AreEqual(1, KhrFind.All<UnityEngine.EventSystems.EventSystem>(true).Length);
+        }
+
+        [UnityTest]
+        public IEnumerator AHiddenPanelDoesNoSectionOrStatusWork()
+        {
+            var subject = new GameObject("Subject");
+            subject.AddComponent<KhrCharacter>();
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.Show();
+            debug.Panel.SelectSubject(subject);
+            yield return null;
+            yield return new WaitForSecondsRealtime(0.25f);
+            Assert.Greater(debug.Panel.Refreshes, 0, "a shown panel refreshes its sections");
+            int builds = debug.Panel.StatusBuilds;
+            yield return null;
+            yield return null;
+            Assert.AreEqual(builds, debug.Panel.StatusBuilds, "the status line is rebuilt only on change");
+            debug.ToggleFreeze();
+            yield return null;
+            Assert.AreEqual(builds + 1, debug.Panel.StatusBuilds);
+
+            debug.ShowFrusta = debug.ShowGaze = debug.ShowRoles = false;
+            debug.Hide();
+            yield return null;
+            int refreshes = debug.Panel.Refreshes;
+            builds = debug.Panel.StatusBuilds;
+            yield return new WaitForSecondsRealtime(1.2f);
+            Assert.AreEqual(refreshes, debug.Panel.Refreshes, "hidden with no overlay: no section refresh");
+            Assert.AreEqual(builds, debug.Panel.StatusBuilds);
+            Assert.AreEqual(0, debug.Panel.Draw.LinesDrawn);
+        }
+
+        [UnityTest]
+        public IEnumerator TheLogHookWaitsForTheFirstShow()
+        {
+            KhrDebugLog.Uninstall();
+            Debug.Log("[KHR_character] before");
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            yield return null;
+            Assert.IsFalse(KhrDebugLog.Installed);
+            debug.Show();
+            Assert.IsTrue(KhrDebugLog.Installed);
+            Debug.Log("[KHR_character] after");
+            Debug.Log("[khr_character] other case");
+            Assert.IsFalse(KhrDebugLog.Recent.Contains("[KHR_character] before"));
+            Assert.IsTrue(KhrDebugLog.Recent.Contains("[KHR_character] after"));
+            Assert.IsFalse(KhrDebugLog.Recent.Contains("[khr_character] other case"), "ordinal prefix match");
+        }
+
+        [UnityTest]
+        public IEnumerator ChangingSubjectDropsPerSubjectState()
+        {
+            var a = new GameObject("A");
+            a.AddComponent<KhrCharacter>();
+            var b = new GameObject("B");
+            b.AddComponent<KhrCharacter>();
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.Show();
+            debug.Panel.SelectSubject(a);
+            debug.ShowGaze = debug.ShowFrusta = true;
+            yield return null;
+            Assert.Greater(debug.Panel.OverlayViewCount, 0, "overlays drew for A");
+            debug.SuppressionFocus = 5;
+            debug.Panel.SelectSubject(b);
+            Assert.AreEqual(0, debug.Panel.OverlayViewCount, "A's overlay views (and their cached GazeSolver) are gone");
+            Assert.AreEqual(-1, debug.SuppressionFocus);
+
+            debug.AppliedFileProjection = true;
+            var other = new GameObject("SemanticDebug2").AddComponent<KhrCharacterSemanticDebug>();
+            Assert.IsFalse(other.AppliedFileProjection, "the applied-projection note belongs to one host");
+            Assert.AreEqual(-1, other.SuppressionFocus);
+        }
+
+        [UnityTest]
         public IEnumerator FileStringsRenderAsPlainText()
         {
             var subject = new GameObject("Subject");
