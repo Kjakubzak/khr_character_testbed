@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using UnityEngine;
 
@@ -6,18 +7,19 @@ namespace KhrCharacterDebug
     /// <summary>
     /// The glTF JSON a subject was imported from, which the debug views need for their FILE and SPEC-CALC layers.
     /// UnityGLTF keeps no copy of it, so whoever imports the file supplies it here, on the imported scene root: as
-    /// JSON text, as the GLB/glTF bytes, or as a file path that is read on first use. A subject without one still
-    /// gets the UNITY and POLICY layers, and its FILE column says the JSON was not supplied. Only the file name is
-    /// ever shown; a path stays private.
+    /// JSON text, as the GLB/glTF bytes, or as a file path. Nothing is read, parsed or hashed until a view asks; a
+    /// GLB file is read only up to its JSON chunk. A subject without one still gets the UNITY and POLICY layers, and
+    /// its FILE column says the JSON was not supplied or why it did not parse. Only the file name is ever shown; a
+    /// path stays private and is never serialized.
     /// </summary>
     [DisallowMultipleComponent]
     public class KhrSourceJson : MonoBehaviour
     {
         [SerializeField] private string _fileName;
-        [SerializeField, HideInInspector] private string _path;
+        [NonSerialized] private string _path;
 
         private string _json;
-        private string _sha256;
+        private byte[] _bytes;
         private FileFacts _facts;
         private bool _parsed;
 
@@ -47,7 +49,10 @@ namespace KhrCharacterDebug
         /// <summary>Optional choices the importing host reports for the POLICY column.</summary>
         public PolicyFacts Policy { get; set; }
 
-        public bool HasSource => _json != null || !string.IsNullOrEmpty(_path);
+        public bool HasSource => _json != null || _bytes != null || !string.IsNullOrEmpty(_path);
+
+        /// <summary>Why the supplied source gave no FILE layer (read after <see cref="Facts"/>), or null.</summary>
+        public string ParseError { get; private set; }
 
         /// <summary>Supplies the glTF JSON text. <paramref name="fileName"/> is shown without its folder.</summary>
         public void SetSourceJson(string json, string fileName = null)
@@ -57,14 +62,14 @@ namespace KhrCharacterDebug
             FromMemory = true;
         }
 
-        /// <summary>Supplies the GLB or .gltf bytes; only the JSON chunk and a hash of the bytes are kept.</summary>
+        /// <summary>
+        /// Supplies the GLB or .gltf bytes. They are kept by reference (not copied); the JSON is extracted on first
+        /// use and the bytes are hashed only if <see cref="FileFacts.Sha256"/> is read.
+        /// </summary>
         public void SetSourceBytes(byte[] bytes, string fileName = null)
         {
             ClearSource(fileName);
-            _json = FileFacts.ExtractJson(bytes);
-            if (_json != null)
-                using (var hash = System.Security.Cryptography.SHA256.Create())
-                    _sha256 = string.Concat(System.Array.ConvertAll(hash.ComputeHash(bytes), b => b.ToString("x2")));
+            _bytes = bytes;
             FromMemory = true;
         }
 
@@ -76,17 +81,26 @@ namespace KhrCharacterDebug
             FromMemory = false;
         }
 
-        /// <summary>The parsed FILE layer, or null when no source was supplied or it is not glTF JSON.</summary>
+        /// <summary>The parsed FILE layer, parsed once; null when no source was supplied or it did not parse.</summary>
         public FileFacts Facts
         {
             get
             {
                 if (_parsed) return _facts;
                 _parsed = true;
-                if (_json != null)
-                    _facts = FileFacts.Parse(_json, FileName, _sha256);
-                else if (!string.IsNullOrEmpty(_path) && File.Exists(_path))
-                    _facts = FileFacts.FromGlb(File.ReadAllBytes(_path), FileName);
+                string error = null;
+                try
+                {
+                    if (_json != null) _facts = FileFacts.Parse(_json, FileName, null, out error);
+                    else if (_bytes != null) _facts = FileFacts.FromGlb(_bytes, FileName, out error);
+                    else if (!string.IsNullOrEmpty(_path)) _facts = FileFacts.FromFile(_path, out error);
+                }
+                catch (Exception e)
+                {
+                    _facts = null;
+                    error = FileFacts.Describe(e);
+                }
+                ParseError = _facts == null ? error : null;
                 return _facts;
             }
         }
@@ -103,9 +117,10 @@ namespace KhrCharacterDebug
             _fileName = string.IsNullOrEmpty(fileName) ? null : Path.GetFileName(fileName);
             _path = null;
             _json = null;
-            _sha256 = null;
+            _bytes = null;
             _facts = null;
             _parsed = false;
+            ParseError = null;
         }
     }
 }

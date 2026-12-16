@@ -111,13 +111,18 @@ namespace KhrCharacterDebug
         public const string WhatThisIs =
             "What the file declares, what Unity built from it and what this sample chose. It is not a validator.";
 
-        public static List<CardRow> Build(FileFacts file, RuntimeFacts unity, PolicyFacts policy)
+        /// <param name="sourceError">Why a supplied source gave no facts; shown instead of "not supplied".</param>
+        public static List<CardRow> Build(FileFacts file, RuntimeFacts unity, PolicyFacts policy, string sourceError = null)
         {
             var rows = new List<CardRow>();
             unity = unity ?? new RuntimeFacts();
             policy = policy ?? new PolicyFacts();
 
-            if (file == null)
+            if (file == null && !string.IsNullOrEmpty(sourceError))
+            {
+                rows.Add(new CardRow(CardColumn.File, DebugClass.Warning, "source JSON did not parse: " + sourceError));
+            }
+            else if (file == null)
             {
                 rows.Add(new CardRow(CardColumn.File, DebugClass.Absent, "No source JSON supplied: the FILE layer needs the glTF JSON (KhrSourceJson on the imported root)"));
             }

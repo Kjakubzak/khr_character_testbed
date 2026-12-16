@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Globalization;
 using System.Linq;
+using System.Security.Cryptography;
 using System.Text;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -94,7 +96,27 @@ namespace KhrCharacterDebug
 
         public JObject Root { get; }
         public string FileName { get; }
-        public string Sha256 { get; }
+        private Func<string> _sha256Source;
+        private string _sha256;
+
+        /// <summary>SHA-256 of the source bytes, computed the first time it is asked for, or null.</summary>
+        public string Sha256
+        {
+            get
+            {
+                if (_sha256 != null || _sha256Source == null) return _sha256;
+                try { _sha256 = _sha256Source(); }
+                catch (Exception) { _sha256 = null; }
+                _sha256Source = null;
+                return _sha256;
+            }
+        }
+
+        /// <summary>Opens a source file; tests swap it.</summary>
+        internal static Func<string, Stream> OpenRead = File.OpenRead;
+
+        /// <summary>How many hashes this process computed; tests check none happens during a load.</summary>
+        internal static int HashesComputed;
 
         public bool Listed { get; private set; }
         public bool Required { get; private set; }
@@ -121,40 +143,176 @@ namespace KhrCharacterDebug
         private readonly JObject _summary;
         private readonly Dictionary<string, int> _extensionCounts = new Dictionary<string, int>(StringComparer.Ordinal);
 
-        private FileFacts(JObject root, string fileName, string sha256)
+        private FileFacts(JObject root, string fileName, Func<string> sha256)
         {
             Root = root;
             FileName = string.IsNullOrEmpty(fileName) ? null : Path.GetFileName(fileName);
-            Sha256 = sha256;
+            _sha256Source = sha256;
             _summary = BuildSummary(root);
             CountExtensions(root);
             ReadTypedViews();
         }
 
         /// <summary>Facts for a JSON document, or null when it does not parse as a JSON object.</summary>
-        public static FileFacts Parse(string json, string fileName = null, string sha256 = null)
+        public static FileFacts Parse(string json, string fileName = null, string sha256 = null) =>
+            Parse(json, fileName, sha256 == null ? null : (Func<string>)(() => sha256), out _);
+
+        /// <summary>Facts for a JSON document, or null with the reason in <paramref name="error"/>. Never throws.</summary>
+        public static FileFacts Parse(string json, string fileName, Func<string> sha256, out string error)
         {
-            if (string.IsNullOrEmpty(json)) return null;
-            try
+            error = null;
+            if (string.IsNullOrEmpty(json))
             {
-                return JToken.Parse(json) is JObject root ? new FileFacts(root, fileName, sha256) : null;
-            }
-            catch (JsonException)
-            {
+                error = "the JSON is empty";
                 return null;
             }
+            try
+            {
+                if (JToken.Parse(json) is JObject root) return new FileFacts(root, fileName, sha256);
+                error = "the JSON is not an object";
+            }
+            catch (JsonException e)
+            {
+                error = "not valid JSON (" + e.Message + ")";
+            }
+            catch (Exception e)
+            {
+                error = Describe(e);
+            }
+            return null;
         }
 
         /// <summary>Facts for GLB or .gltf bytes, or null when they hold no glTF JSON (for example an LFS pointer).</summary>
-        public static FileFacts FromGlb(byte[] bytes, string fileName)
+        public static FileFacts FromGlb(byte[] bytes, string fileName) => FromGlb(bytes, fileName, out _);
+
+        /// <summary>As <see cref="FromGlb(byte[], string)"/>; the bytes are hashed only when <see cref="Sha256"/> is read.</summary>
+        public static FileFacts FromGlb(byte[] bytes, string fileName, out string error)
         {
-            string json = ExtractJson(bytes);
-            if (json == null) return null;
-            string sha;
-            using (var hash = System.Security.Cryptography.SHA256.Create())
-                sha = string.Concat(hash.ComputeHash(bytes).Select(b => b.ToString("x2")));
-            return Parse(json, fileName, sha);
+            string json;
+            try { json = ExtractJson(bytes); }
+            catch (Exception e)
+            {
+                error = Describe(e);
+                return null;
+            }
+            if (json == null)
+            {
+                error = NoJson;
+                return null;
+            }
+            return Parse(json, fileName, () => Sha256Of(bytes), out error);
         }
+
+        /// <summary>
+        /// Facts for a file on disk. For a GLB only the header and the JSON chunk are read; the whole file is streamed
+        /// through the hash only when <see cref="Sha256"/> is read. Only the file name is kept.
+        /// </summary>
+        public static FileFacts FromFile(string path, out string error)
+        {
+            string json;
+            try
+            {
+                using (var stream = OpenRead(path)) json = ReadJson(stream);
+            }
+            catch (Exception e)
+            {
+                error = Describe(e);
+                return null;
+            }
+            if (json == null)
+            {
+                error = NoJson;
+                return null;
+            }
+            return Parse(json, path, () =>
+            {
+                using (var stream = OpenRead(path)) return Sha256Of(stream);
+            }, out error);
+        }
+
+        private const string NoJson = "no glTF JSON found (not a GLB or .gltf file, or a Git LFS pointer)";
+
+        /// <summary>A reason for the card. File-system messages carry paths, so only their type is kept.</summary>
+        internal static string Describe(Exception e)
+        {
+            switch (e)
+            {
+                case FileNotFoundException _:
+                case DirectoryNotFoundException _:
+                    return "the source file is missing";
+                case IOException _:
+                case UnauthorizedAccessException _:
+                    return $"the source file could not be read ({e.GetType().Name})";
+                case JsonException _:
+                    return "not valid JSON (" + e.Message + ")";
+                default:
+                    string message = $"{e.GetType().Name}: {e.Message}";
+                    return message.Length > 160 ? message.Substring(0, 160) + "..." : message;
+            }
+        }
+
+        private static string ReadJson(Stream stream)
+        {
+            var header = new byte[20];
+            int n = ReadFully(stream, header, 0, header.Length);
+            if (n >= 20 && BitConverter.ToUInt32(header, 0) == 0x46546C67u)
+            {
+                long total = stream.CanSeek ? stream.Length : long.MaxValue;
+                long offset = 12;
+                var chunk = new byte[8];
+                Array.Copy(header, 12, chunk, 0, 8);
+                while (true)
+                {
+                    uint length = BitConverter.ToUInt32(chunk, 0);
+                    uint type = BitConverter.ToUInt32(chunk, 4);
+                    long start = offset + 8;
+                    if (start + length > total) return null;
+                    if (type == 0x4E4F534Au)
+                    {
+                        if (length > int.MaxValue) return null;
+                        var json = new byte[length];
+                        if (ReadFully(stream, json, 0, json.Length) != json.Length) return null;
+                        return Encoding.UTF8.GetString(json);
+                    }
+                    if (!stream.CanSeek) return null;
+                    offset = start + length;
+                    stream.Seek(offset, SeekOrigin.Begin);
+                    if (ReadFully(stream, chunk, 0, 8) != 8) return null;
+                }
+            }
+            using (var rest = new MemoryStream())
+            {
+                rest.Write(header, 0, n);
+                stream.CopyTo(rest);
+                return ExtractJson(rest.ToArray());
+            }
+        }
+
+        private static int ReadFully(Stream stream, byte[] buffer, int offset, int count)
+        {
+            int total = 0;
+            while (total < count)
+            {
+                int read = stream.Read(buffer, offset + total, count - total);
+                if (read <= 0) break;
+                total += read;
+            }
+            return total;
+        }
+
+        public static string Sha256Of(byte[] bytes)
+        {
+            HashesComputed++;
+            using (var hash = SHA256.Create()) return Hex(hash.ComputeHash(bytes));
+        }
+
+        public static string Sha256Of(Stream stream)
+        {
+            HashesComputed++;
+            using (var hash = SHA256.Create()) return Hex(hash.ComputeHash(stream));
+        }
+
+        private static string Hex(byte[] hash) => string.Concat(hash.Select(b => b.ToString("x2")));
 
         /// <summary>The JSON chunk of a binary glTF, the text of a JSON glTF, or null.</summary>
         public static string ExtractJson(byte[] bytes)
@@ -162,19 +320,19 @@ namespace KhrCharacterDebug
             if (bytes == null || bytes.Length < 2) return null;
             if (bytes.Length >= 20 && BitConverter.ToUInt32(bytes, 0) == 0x46546C67u)
             {
-                int offset = 12;
+                long offset = 12;
                 while (offset + 8 <= bytes.Length)
                 {
-                    uint length = BitConverter.ToUInt32(bytes, offset);
-                    uint type = BitConverter.ToUInt32(bytes, offset + 4);
-                    int start = offset + 8;
-                    if (start + (long)length > bytes.Length) return null;
-                    if (type == 0x4E4F534Au) return Encoding.UTF8.GetString(bytes, start, (int)length);
-                    offset = start + (int)length;
+                    uint length = BitConverter.ToUInt32(bytes, (int)offset);
+                    uint type = BitConverter.ToUInt32(bytes, (int)offset + 4);
+                    long start = offset + 8;
+                    if (start + length > bytes.Length) return null;
+                    if (type == 0x4E4F534Au) return Encoding.UTF8.GetString(bytes, (int)start, (int)length);
+                    offset = start + length;
                 }
                 return null;
             }
-            string text = Encoding.UTF8.GetString(bytes).TrimStart('﻿', ' ', '\t', '\r', '\n');
+            string text = Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
             return text.StartsWith("{", StringComparison.Ordinal) ? text : null;
         }
 
@@ -260,7 +418,7 @@ namespace KhrCharacterDebug
                     });
 
             var expressions = new JArray();
-            var exprAnims = new SortedSet<int>();
+            var exprAnims = new SortedSet<long>();
             var entries = Arr(Obj(ext[Expr])["expressions"]);
             for (int i = 0; i < entries.Count; i++)
             {
@@ -268,12 +426,8 @@ namespace KhrCharacterDebug
                 var es = Obj(e["extensions"]);
                 var a = e["animation"];
                 JToken t = JValue.CreateNull();
-                if (IsInt(a))
-                {
-                    int ai = (int)a;
-                    exprAnims.Add(ai);
-                    if (ai >= 0 && ai < anims.Count) t = Duration(gltf, Obj(anims[ai]));
-                }
+                if (TryLong(a, out long along)) exprAnims.Add(along);
+                if (InRange(a, anims.Count, out int ai)) t = Duration(gltf, Obj(anims[ai]));
                 var kinds = new JArray();
                 var channels = new JObject();
                 foreach (var k in Kinds)
@@ -315,11 +469,11 @@ namespace KhrCharacterDebug
                 var anim = Obj(anims[i]);
                 if (!(Obj(anim["extensions"])["KHR_character_reference_pose"] is JObject rp)) continue;
                 rpSet.Add(i);
-                var targets = new HashSet<int>();
+                var targets = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var c in Arr(anim["channels"]))
                 {
                     var node = Obj(Obj(c)["target"])["node"];
-                    if (IsInt(node)) targets.Add((int)node);
+                    if (IsInt(node)) targets.Add(node.ToString(Formatting.None));
                 }
                 refPoses.Add(new JObject
                 {
@@ -373,8 +527,8 @@ namespace KhrCharacterDebug
                     {
                         ["role"] = role.Name,
                         ["node"] = n?.DeepClone() ?? JValue.CreateNull(),
-                        ["nodeName"] = IsInt(n) && (int)n >= 0 && (int)n < nodes.Count
-                            ? Obj(nodes[(int)n])["name"]?.DeepClone() ?? JValue.CreateNull()
+                        ["nodeName"] = InRange(n, nodes.Count, out int ni)
+                            ? Obj(nodes[ni])["name"]?.DeepClone() ?? JValue.CreateNull()
                             : JValue.CreateNull(),
                     });
                 }
@@ -407,8 +561,8 @@ namespace KhrCharacterDebug
                         ["label"] = Clone(h["label"]),
                         ["displayName"] = Clone(FirstTruthy(h["label"], n["name"], h["role"])),
                         ["nodeCamera"] = Clone(n["camera"]),
-                        ["projection"] = IsInt(cam) && (int)cam >= 0 && (int)cam < cameras.Count
-                            ? Clone(Obj(cameras[(int)cam])["type"])
+                        ["projection"] = InRange(cam, cameras.Count, out int ci)
+                            ? Clone(Obj(cameras[ci])["type"])
                             : JValue.CreateNull(),
                         ["pointer"] = $"/nodes/{i}/extensions/KHR_node_camera_hint",
                     });
@@ -505,7 +659,7 @@ namespace KhrCharacterDebug
             };
         }
 
-        // T = max(last(s)) over the samplers the animation's channels reference (EX:132-152), from accessor max.
+        // T = max(last(s)) over the samplers the animation's channels reference (EX:135-153), from accessor max.
         private static JToken Duration(JObject gltf, JObject anim)
         {
             var samplers = Arr(anim["samplers"]);
@@ -514,11 +668,13 @@ namespace KhrCharacterDebug
             foreach (var ch in Arr(anim["channels"]))
             {
                 var s = Obj(ch)["sampler"];
-                if (!IsInt(s) || (int)s < 0 || (int)s >= samplers.Count) return JValue.CreateNull();
-                var acc = Obj(samplers[(int)s])["input"];
-                if (!IsInt(acc) || (int)acc < 0 || (int)acc >= accessors.Count) return JValue.CreateNull();
-                if (!(Obj(accessors[(int)acc])["max"] is JArray max) || max.Count == 0) return JValue.CreateNull();
-                if (best == null || (double)max[0] > (double)best) best = max[0];
+                if (!InRange(s, samplers.Count, out int si)) return JValue.CreateNull();
+                var acc = Obj(samplers[si])["input"];
+                if (!InRange(acc, accessors.Count, out int ai)) return JValue.CreateNull();
+                if (!(Obj(accessors[ai])["max"] is JArray max) || max.Count == 0) return JValue.CreateNull();
+                // Python compares mixed types with a TypeError; a non-number here gives no T.
+                if (Num(max[0]) == null) return JValue.CreateNull();
+                if (best == null || Num(max[0]) > Num(best)) best = max[0];
             }
             return best?.DeepClone() ?? JValue.CreateNull();
         }
@@ -564,7 +720,7 @@ namespace KhrCharacterDebug
             Animations = new AnimationFacts
             {
                 Total = (int)a["total"],
-                Expression = a["expression"].Select(x => (int)x).ToList(),
+                Expression = a["expression"].Select(Int).Where(x => x.HasValue).Select(x => x.Value).ToList(),
                 ReferencePose = a["referencePose"].Select(x => (int)x).ToList(),
                 Other = a["other"].Select(x => (int)x).ToList(),
                 OtherNames = a["otherNames"].Select(Str).ToList(),
@@ -614,9 +770,35 @@ namespace KhrCharacterDebug
             list.Any(x => x.Type == JTokenType.String && (string)x == value);
         private static JToken Clone(JToken t) => t?.DeepClone() ?? JValue.CreateNull();
         private static string Str(JToken t) => t != null && t.Type == JTokenType.String ? (string)t : null;
-        private static int? Int(JToken t) => IsInt(t) ? (int?)(int)t : null;
-        private static double? Num(JToken t) =>
-            t != null && (t.Type == JTokenType.Integer || t.Type == JTokenType.Float) ? (double?)(double)t : null;
+        private static bool TryLong(JToken t, out long value)
+        {
+            value = 0;
+            if (!IsInt(t)) return false;
+            switch (((JValue)t).Value)
+            {
+                case long l: value = l; return true;
+                case int i: value = i; return true;
+                default: return false;
+            }
+        }
+
+        private static bool InRange(JToken t, int count, out int index)
+        {
+            index = -1;
+            if (!TryLong(t, out long value) || value < 0 || value >= count) return false;
+            index = (int)value;
+            return true;
+        }
+
+        private static int? Int(JToken t) =>
+            TryLong(t, out long v) && v >= int.MinValue && v <= int.MaxValue ? (int?)(int)v : null;
+
+        private static double? Num(JToken t)
+        {
+            if (t == null || (t.Type != JTokenType.Integer && t.Type != JTokenType.Float)) return null;
+            try { return Convert.ToDouble(((JValue)t).Value, CultureInfo.InvariantCulture); }
+            catch (Exception) { return null; }
+        }
         private static List<string> Strings(JToken t) => Arr(t).Select(x => x.ToString()).ToList();
 
         private static JToken JoinRoles(JToken roles) =>
@@ -639,7 +821,7 @@ namespace KhrCharacterDebug
                 case JTokenType.String: return ((string)t).Length > 0;
                 case JTokenType.Boolean: return (bool)t;
                 case JTokenType.Integer:
-                case JTokenType.Float: return (double)t != 0d;
+                case JTokenType.Float: return Num(t) != 0d;
                 case JTokenType.Array: return ((JArray)t).Count > 0;
                 case JTokenType.Object: return ((JObject)t).Count > 0;
                 default: return true;

@@ -23,8 +23,8 @@ KHR_character runtime, Newtonsoft JSON and uGUI.
 3. Give the imported scene root its source JSON so the FILE layer can be shown:
 
    ```csharp
-   root.AddComponent<KhrSourceJson>().SetSourceBytes(glbBytes, "character.glb");
-   // or .SetSourcePath(path)  (read on first use; only the file name is shown)
+   root.AddComponent<KhrSourceJson>().SetSourceBytes(glbBytes, "character.glb");  // kept by reference, parsed on first use
+   // or .SetSourcePath(path)  (a GLB is read up to its JSON chunk on first use; only the file name is shown)
    // or .SetSourceJson(jsonText, "character.gltf")
    ```
 
@@ -64,7 +64,7 @@ readouts. Keys are ignored while a text field has focus.
 | `SetAvailability(DebugTool, ToolAvailability, note)` | Which tools are offered and which start open |
 | `ToggleFrusta()`, `ToggleGaze()`, `ToggleRoles()`, `ToggleFreeze()`, `Frozen` | Overlay and readout switches |
 | `Panel` (`KhrDebugPanel`): `Group`, `Subject`, `SelectSubject()`, `SetOpen()` | The canvas once built |
-| `KhrSourceJson`: `SetSourceJson`, `SetSourceBytes`, `SetSourcePath`, `Facts`, `Policy`, `Credit` | Source JSON, host-reported choices and a footer credit per subject (the footer falls back to the file's `asset.copyright`) |
+| `KhrSourceJson`: `SetSourceJson`, `SetSourceBytes`, `SetSourcePath`, `Facts`, `ParseError`, `Policy`, `Credit` | Source JSON, host-reported choices and a footer credit per subject (the footer falls back to the file's `asset.copyright`) |
 | `FileFacts.Parse` / `FromGlb`, `.Summary()` | FILE and SPEC-CALC facts; `Summary()` is the shared `khr-character-semantics/1` snapshot |
 | `ProvenanceCard.Build(...)`, `DegradedCauses.Explain(...)` | The card rows as data |
 | `KhrDebugTheme` | The panel look (rounded panels, chips, styled controls) for other uGUI panels |

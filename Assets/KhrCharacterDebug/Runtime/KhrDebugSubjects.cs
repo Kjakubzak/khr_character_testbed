@@ -49,7 +49,8 @@ namespace KhrCharacterDebug
             var source = subject != null ? subject.GetComponent<KhrSourceJson>() : null;
             var policy = source != null && source.Policy != null ? source.Policy : new PolicyFacts();
             policy.HasExpressionController = subject != null && subject.GetComponentInChildren<ExpressionController>(true) != null;
-            return Build(source != null ? source.Facts : null, RuntimeFactsReader.From(subject), policy);
+            var facts = source != null ? source.Facts : null;
+            return Build(facts, RuntimeFactsReader.From(subject), policy, source != null ? source.ParseError : null);
         }
     }
 
