@@ -1,4 +1,7 @@
+using System;
+using System.IO;
 using System.Linq;
+using System.Text;
 using NUnit.Framework;
 using Newtonsoft.Json.Linq;
 using KhrCharacterDebug;
@@ -142,6 +145,163 @@ namespace KhrCharacterDebug.Tests
         {
             Assert.IsNull(FileFacts.Parse("{not json", "bad.gltf"));
             Assert.IsNull(FileFacts.FromGlb(System.Text.Encoding.ASCII.GetBytes("version https://git-lfs.github.com/spec/v1\n"), "pointer.glb"));
+        }
+
+        [Test]
+        public void MalformedJsonSaysWhy()
+        {
+            Assert.IsNull(FileFacts.Parse("{not json", "bad.gltf", null, out string error));
+            StringAssert.StartsWith("not valid JSON", error);
+            Assert.IsNull(FileFacts.Parse("[1,2]", "array.gltf", null, out error));
+            Assert.AreEqual("the JSON is not an object", error);
+            Assert.IsNull(FileFacts.FromGlb(Encoding.ASCII.GetBytes("version https://git-lfs.github.com/spec/v1\n"), "pointer.glb", out error));
+            StringAssert.Contains("no glTF JSON", error);
+            Assert.IsNotNull(FileFacts.Parse("{\"asset\":{\"version\":\"2.0\"}}", "ok.gltf", null, out error));
+            Assert.IsNull(error);
+        }
+
+        [Test]
+        public void HugeExpressionAnimationIndexIsNotAnError()
+        {
+            var facts = SemanticDebugTestData.Json(
+                "\"animations\":[{\"name\":\"a\"}]," +
+                "\"extensions\":{\"KHR_character_expression\":{\"expressions\":[{\"name\":\"x\",\"animation\":99999999999}," +
+                "{\"name\":\"y\",\"animation\":-3},{\"name\":\"z\",\"animation\":123456789012345678901234567890}]}}");
+            Assert.IsNotNull(facts);
+            Assert.IsNull(facts.Expressions[0].T);
+            Assert.IsNull(facts.Expressions[0].Animation, "not an int-sized index");
+            Assert.AreEqual(-3, facts.Expressions[1].Animation);
+            CollectionAssert.AreEqual(new long[] { -3, 99999999999 },
+                facts.Summary()["animations"]["expression"].Select(t => (long)t).ToArray(), "Python keeps every integer index");
+            CollectionAssert.AreEqual(new[] { 0 }, facts.Animations.Other);
+        }
+
+        [Test]
+        public void HugeOrNegativeNodeAndCameraIndicesAreNotErrors()
+        {
+            var facts = SemanticDebugTestData.Json(
+                "\"cameras\":[{\"type\":\"perspective\",\"perspective\":{\"yfov\":0.5,\"znear\":0.1}}]," +
+                "\"nodes\":[{\"name\":\"n\",\"camera\":99999999999,\"extensions\":{\"KHR_node_camera_hint\":{\"role\":\"portrait\",\"camera\":99999999999,\"targetNode\":-1}}}]," +
+                "\"animations\":[{\"channels\":[{\"sampler\":99999999999,\"target\":{\"node\":99999999999,\"path\":\"rotation\"}}]," +
+                "\"extensions\":{\"KHR_character_reference_pose\":{\"poseType\":\"t_pose\"}}}]," +
+                "\"extensions\":{\"KHR_character_skeleton_mapping\":{\"skeletalRigMappings\":{\"rig\":{\"hips\":{\"node\":99999999999},\"spine\":{\"node\":-1}}}}}");
+            Assert.IsNotNull(facts);
+            var hint = facts.CameraHints.Single();
+            Assert.IsNull(hint.Projection);
+            Assert.IsNull(hint.Camera);
+            Assert.AreEqual(-1, hint.TargetNode);
+            Assert.AreEqual(1, (int)facts.Summary()["referencePoses"]["items"][0]["targetNodes"]);
+            Assert.IsTrue(facts.SkeletonSets.Single().Roles.All(r => r.NodeName == null));
+            Assert.IsNull(facts.Camera(int.MaxValue));
+        }
+
+        [Test]
+        public void NonNumericAccessorMaxGivesNoDuration()
+        {
+            var facts = SemanticDebugTestData.Json(
+                "\"accessors\":[{\"max\":[\"abc\"]},{\"max\":[1.5]}]," +
+                "\"animations\":[{\"samplers\":[{\"input\":1},{\"input\":0}],\"channels\":[{\"sampler\":0},{\"sampler\":1}]}]," +
+                "\"extensions\":{\"KHR_character_expression\":{\"expressions\":[{\"name\":\"x\",\"animation\":0}]}}");
+            Assert.IsNotNull(facts);
+            Assert.IsNull(facts.Expressions.Single().T);
+        }
+
+        private static byte[] Glb(string json, int binLength)
+        {
+            byte[] j = Encoding.UTF8.GetBytes(json.PadRight((json.Length + 3) / 4 * 4));
+            using (var ms = new MemoryStream())
+            using (var w = new BinaryWriter(ms))
+            {
+                w.Write(0x46546C67u);
+                w.Write(2u);
+                w.Write((uint)(12 + 8 + j.Length + 8 + binLength));
+                w.Write((uint)j.Length);
+                w.Write(0x4E4F534Au);
+                w.Write(j);
+                w.Write((uint)binLength);
+                w.Write(0x004E4942u);
+                w.Write(new byte[binLength]);
+                w.Flush();
+                return ms.ToArray();
+            }
+        }
+
+        [Test]
+        public void FromFileReadsTheJsonChunkAndHashesOnlyWhenAsked()
+        {
+            string path = Path.Combine(Path.GetTempPath(), "khrdebug-" + Guid.NewGuid().ToString("N") + ".glb");
+            byte[] bytes = Glb("{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_character\"]}", 4096);
+            File.WriteAllBytes(path, bytes);
+            var open = FileFacts.OpenRead;
+            long read = 0;
+            int opens = 0;
+            try
+            {
+                FileFacts.OpenRead = p => { opens++; return new CountingStream(File.OpenRead(p), n => read += n); };
+                var facts = FileFacts.FromFile(path, out string error);
+                Assert.IsNull(error);
+                Assert.IsTrue(facts.Designated);
+                Assert.AreEqual(Path.GetFileName(path), facts.FileName);
+                Assert.AreEqual(1, opens);
+                Assert.Less(read, 4096, "the BIN chunk is not read");
+
+                Assert.AreEqual(FileFacts.Sha256Of(bytes), facts.Sha256);
+                Assert.AreEqual(2, opens, "the hash streams the file once, when first asked");
+                Assert.AreEqual(FileFacts.Sha256Of(bytes), facts.Sha256);
+                Assert.AreEqual(2, opens, "and is cached");
+            }
+            finally
+            {
+                FileFacts.OpenRead = open;
+                File.Delete(path);
+            }
+        }
+
+        [Test]
+        public void FromFileReadFailuresAreReasonsWithoutThePath()
+        {
+            var open = FileFacts.OpenRead;
+            try
+            {
+                FileFacts.OpenRead = p => throw new IOException("Sharing violation on path " + p);
+                Assert.IsNull(FileFacts.FromFile(Path.Combine("secret", "dir", "x.glb"), out string error));
+                Assert.AreEqual("the source file could not be read (IOException)", error);
+                FileFacts.OpenRead = p => throw new FileNotFoundException("Could not find file " + p);
+                Assert.IsNull(FileFacts.FromFile(Path.Combine("secret", "dir", "x.glb"), out error));
+                Assert.AreEqual("the source file is missing", error);
+            }
+            finally
+            {
+                FileFacts.OpenRead = open;
+            }
+        }
+
+        [Test]
+        public void FromGlbDoesNotHashUntilAsked()
+        {
+            int before = FileFacts.HashesComputed;
+            var facts = FileFacts.FromGlb(Glb("{\"asset\":{\"version\":\"2.0\"}}", 16), "x.glb", out _);
+            Assert.AreEqual(before, FileFacts.HashesComputed);
+            Assert.AreEqual(64, facts.Sha256.Length);
+            Assert.AreEqual(before + 1, FileFacts.HashesComputed);
+        }
+
+        private sealed class CountingStream : Stream
+        {
+            private readonly Stream _inner;
+            private readonly Action<int> _onRead;
+            public CountingStream(Stream inner, Action<int> onRead) { _inner = inner; _onRead = onRead; }
+            public override int Read(byte[] buffer, int offset, int count) { int n = _inner.Read(buffer, offset, count); _onRead(n); return n; }
+            public override bool CanRead => true;
+            public override bool CanSeek => _inner.CanSeek;
+            public override bool CanWrite => false;
+            public override long Length => _inner.Length;
+            public override long Position { get => _inner.Position; set => _inner.Position = value; }
+            public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
+            public override void Flush() { }
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+            protected override void Dispose(bool disposing) { if (disposing) _inner.Dispose(); base.Dispose(disposing); }
         }
 
         [Test]

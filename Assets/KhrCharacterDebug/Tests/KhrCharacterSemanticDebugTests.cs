@@ -214,12 +214,70 @@ namespace KhrCharacterDebug.Tests
                 source.SetSourceBytes(System.Text.Encoding.ASCII.GetBytes("version https://git-lfs.github.com/spec/v1\n"), "pointer.glb");
                 Assert.IsNull(source.Facts, "an LFS pointer is not glTF");
 
+                StringAssert.Contains("no glTF JSON", source.ParseError);
+
                 source.SetSourcePath(Path.Combine(Path.GetTempPath(), "missing-" + System.Guid.NewGuid().ToString("N") + ".glb"));
                 Assert.IsNull(source.Facts);
+                Assert.AreEqual("the source file is missing", source.ParseError);
                 Assert.IsFalse(source.FromMemory);
             }
             finally
             {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void SourceBytesAreNotHashedDuringLoad()
+        {
+            var go = new GameObject("Subject");
+            try
+            {
+                var source = go.AddComponent<KhrSourceJson>();
+                int before = FileFacts.HashesComputed;
+                source.SetSourceBytes(System.Text.Encoding.UTF8.GetBytes("{\"asset\":{\"version\":\"2.0\"}}"), "x.gltf");
+                Assert.IsNotNull(source.Facts);
+                Assert.AreEqual(before, FileFacts.HashesComputed, "neither the load nor the card hashes the bytes");
+                Assert.AreEqual(64, source.Facts.Sha256.Length);
+                Assert.AreSame(source.Facts, source.Facts, "cached per subject");
+                Assert.AreEqual(before + 1, FileFacts.HashesComputed);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+
+        [Test]
+        public void SourcePathIsNeverSerialized()
+        {
+            var field = typeof(KhrSourceJson).GetField("_path",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            Assert.IsNotNull(field);
+            Assert.IsTrue(field.IsNotSerialized);
+        }
+
+        [Test]
+        public void ReadFailuresShowAReasonRowWithoutThePath()
+        {
+            var go = new GameObject("Subject");
+            var open = FileFacts.OpenRead;
+            try
+            {
+                go.AddComponent<KhrCharacter>();
+                var source = go.AddComponent<KhrSourceJson>();
+                FileFacts.OpenRead = p => throw new IOException("Access denied: " + p);
+                source.SetSourcePath(Path.Combine("private", "folder", "x.glb"));
+                var rows = ProvenanceCard.Build(go);
+                var file = rows.Where(r => r.Column == CardColumn.File).ToList();
+                Assert.AreEqual(1, file.Count);
+                Assert.AreEqual(DebugClass.Warning, file[0].Class);
+                Assert.AreEqual("source JSON did not parse: the source file could not be read (IOException)", file[0].Text);
+                Assert.IsFalse(rows.Any(r => r.Text.Contains("private")));
+            }
+            finally
+            {
+                FileFacts.OpenRead = open;
                 Object.DestroyImmediate(go);
             }
         }

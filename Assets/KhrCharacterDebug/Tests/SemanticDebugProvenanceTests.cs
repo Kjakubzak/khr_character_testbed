@@ -232,5 +232,15 @@ namespace KhrCharacterDebug.Tests
             Assert.AreEqual("(c) Someone, CC0", file.AssetCopyright);
             Assert.IsNull(SemanticDebugTestData.Json(null).AssetCopyright);
         }
+
+        [Test]
+        public void SourceThatDidNotParseIsAToolWarningWithTheReason()
+        {
+            var rows = ProvenanceCard.Build(null, new RuntimeFacts(), new PolicyFacts(), "not valid JSON (line 1)");
+            var row = rows.Single(r => r.Column == CardColumn.File);
+            Assert.AreEqual(DebugClass.Warning, row.Class);
+            Assert.AreEqual("source JSON did not parse: not valid JSON (line 1)", row.Text);
+            Assert.IsFalse(rows.Any(r => r.Text.StartsWith("No source JSON supplied")));
+        }
     }
 }
