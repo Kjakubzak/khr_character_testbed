@@ -651,12 +651,13 @@ namespace Samples.Shared
             }
         }
 
-        /// <summary>Import time UnityGLTF may spend per frame before yielding (see <see cref="LoadAsync"/>).</summary>
-        public const float LoadBudgetPerFrameSeconds = 0.1f;
+        /// <summary>Import time UnityGLTF may spend per frame before yielding (see <see cref="LoadAsync"/>). Larger values
+        /// finish sooner in fewer, longer frames; <c>float.MaxValue</c> imports in one go, freezing the editor until done.</summary>
+        public static float LoadBudgetPerFrameSeconds = 0.5f;
 
         // UnityGLTF yields to the next frame whenever the helper's budget runs out, and in the editor it never imports
         // on worker threads. Its 10 ms default spreads a large character over hundreds of frames, which shows it
-        // arriving mesh by mesh; a larger budget finishes in far fewer frames while the demo shows "Loading ...".
+        // arriving mesh by mesh; a larger budget finishes in a few long frames while the demo shows "Loading ...".
         private static AsyncCoroutineHelper ImportHelper(GameObject host)
         {
             var helper = host.GetComponent<AsyncCoroutineHelper>();
