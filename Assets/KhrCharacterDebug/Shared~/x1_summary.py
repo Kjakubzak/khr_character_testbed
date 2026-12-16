@@ -224,10 +224,10 @@ def summary(gltf, name=None, sha256=None, tool="reference"):
         if "KHR_node_lookat_target" in ne:
             looks.append(
                 {
+                    **(ne["KHR_node_lookat_target"] if isinstance(ne["KHR_node_lookat_target"], dict) else {}),
                     "node": i,
                     "nodeName": n.get("name"),
                     "pointer": f"/nodes/{i}/extensions/KHR_node_lookat_target",
-                    **{k: v for k, v in ne["KHR_node_lookat_target"].items()},
                 }
             )
         if "KHR_node_visibility_hint" in ne:

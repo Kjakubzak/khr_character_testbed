@@ -1,0 +1,470 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using UnityGLTF.KhrCharacter;
+
+namespace KhrCharacterDebug
+{
+    /// <summary>What a subject's expression views read: the file facts, the passive response set and the optional writer.</summary>
+    internal sealed class ExpressionSources
+    {
+        public FileFacts File;
+        public ExpressionResponseSet Responses;
+        public ExpressionController Controller;
+        public GazeSolver Gaze;
+
+        public static ExpressionSources For(GameObject subject)
+        {
+            var hub = subject != null ? subject.GetComponent<KhrCharacter>() : null;
+            return new ExpressionSources
+            {
+                File = KhrSourceJson.FactsFor(subject),
+                Responses = hub != null && hub.ExpressionResponses != null ? hub.ExpressionResponses
+                    : subject != null ? subject.GetComponentInChildren<ExpressionResponseSet>(true) : null,
+                Controller = subject != null ? subject.GetComponentInChildren<ExpressionController>(true) : null,
+                Gaze = subject != null ? subject.GetComponentInChildren<GazeSolver>(true) : null,
+            };
+        }
+
+        public int Count => File != null ? File.Expressions.Count : Responses != null ? Responses.Count : 0;
+
+        public string Name(int index)
+        {
+            if (File != null && index < File.Expressions.Count) return File.Expressions[index].Name;
+            return Responses != null && index < Responses.Entries.Count ? Responses.Entries[index].Name : null;
+        }
+
+        public double U(int index) => Controller?.Snapshot != null && index < Controller.Snapshot.U.Count ? Controller.Snapshot.U[index] : 0d;
+        public double V(int index) => Controller?.Snapshot != null && index < Controller.Snapshot.V.Count ? Controller.Snapshot.V[index] : 0d;
+        public bool Live => Controller != null && Controller.Snapshot != null;
+
+        public double[] UVector()
+        {
+            var u = new double[Count];
+            for (int i = 0; i < u.Length; i++) u[i] = U(i);
+            return u;
+        }
+
+        public List<SuppressionEdge> Edges()
+        {
+            if (File != null) return SuppressionMath.EdgesFrom(File);
+            var edges = new List<SuppressionEdge>();
+            if (Responses == null) return edges;
+            for (int i = 0; i < Responses.Entries.Count; i++)
+                foreach (var s in Responses.Entries[i].Suppressions)
+                    edges.Add(new SuppressionEdge
+                    {
+                        Source = i,
+                        Target = s.TargetIndex,
+                        Type = s.Type == SuppressionType.Block ? "block" : s.Type == SuppressionType.Blend ? "blend" : s.CustomType ?? "custom",
+                        Amount = s.Amount,
+                        Threshold = s.Threshold,
+                        HasThreshold = s.HasThreshold,
+                    });
+            return edges;
+        }
+
+        public HashSet<string> GazeOutputs()
+        {
+            var names = new HashSet<string>();
+            if (Gaze == null) return names;
+            foreach (var n in new[] { Gaze.LookLeft, Gaze.LookRight, Gaze.LookUp, Gaze.LookDown })
+                if (!string.IsNullOrEmpty(n)) names.Add(n);
+            return names;
+        }
+    }
+
+    /// <summary>A u/v bar: the orange outline is u (the host's input), the blue fill is v (after suppression).</summary>
+    internal sealed class UvBar
+    {
+        private readonly RectTransform _fill;
+        private readonly RectTransform _outline;
+
+        public UvBar(Transform parent, float width = 84f)
+        {
+            var go = new GameObject("UvBar", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            go.transform.SetParent(parent, false);
+            KhrDebugTheme.Fill(go.GetComponent<Image>(), new Color(KhrDebugTheme.Border.r, KhrDebugTheme.Border.g, KhrDebugTheme.Border.b, 0.6f), 3);
+            var le = go.GetComponent<LayoutElement>();
+            le.minWidth = le.preferredWidth = width;
+            le.minHeight = le.preferredHeight = 10f;
+            _fill = Part(go.transform, "V", SemanticDebugStyle.Fill(DebugClass.SpecCalc), false);
+            _outline = Part(go.transform, "U", SemanticDebugStyle.Fill(DebugClass.Policy), true);
+        }
+
+        private static RectTransform Part(Transform parent, string name, Color color, bool outline)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(parent, false);
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+            var image = go.GetComponent<Image>();
+            image.sprite = KhrDebugTheme.RoundedSprite(3, outline);
+            image.type = Image.Type.Sliced;
+            image.color = color;
+            image.raycastTarget = false;
+            return rt;
+        }
+
+        public void Set(double u, double v)
+        {
+            _outline.anchorMax = new Vector2(Mathf.Clamp01((float)u), 1f);
+            _fill.anchorMax = new Vector2(Mathf.Clamp01((float)v), 1f);
+        }
+    }
+
+    /// <summary>U-D2: one row per expression index, from the file entry through the Unity binding to the live u, v and t.</summary>
+    public sealed class ExpressionTableView : KhrDebugView
+    {
+        public override DebugTool Tool => DebugTool.ExpressionTable;
+        public override string Title => "Expression table";
+        public override string WhatThisIs =>
+            "Each file entry, what Unity bound it to and its live drivers. u is the host's input, v is u after suppression, t = v·T samples the animation. Not a mapping editor.";
+        public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.SpecCalc, DebugClass.Derived, DebugClass.Policy };
+
+        private ExpressionSources _src;
+        private RectTransform _rows;
+        private Text _pageText;
+        private string _query = string.Empty;
+        private int _page;
+        private List<int> _filtered = new List<int>();
+        private readonly List<(int Index, UvBar Bar, Text Numbers, Text Time)> _visible = new List<(int, UvBar, Text, Text)>();
+        private HashSet<int> _suppressionRows = new HashSet<int>();
+        private KhrCharacterSemanticDebug _owner;
+        private bool _fileOnly;
+
+        public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
+        {
+            _owner = owner;
+            _src = ExpressionSources.For(subject);
+            _fileOnly = note == "file-only";
+            if (_src.Count == 0)
+            {
+                ClassRow(body, DebugClass.Absent, "No KHR_character_expression entries in this subject");
+                return;
+            }
+            var edges = _src.Edges();
+            _suppressionRows = new HashSet<int>(edges.Select(e => e.Source).Concat(edges.Select(e => e.Target)));
+
+            if (_src.Controller != null && !_fileOnly)
+            {
+                ClassRow(body, DebugClass.Policy, $"Writer: ExpressionController, OwnershipMode = {_src.Controller.OwnershipMode}");
+                ClassRow(body, DebugClass.Policy, "Input: " + (string.IsNullOrEmpty(_src.Controller.SelectedInputMappingSet)
+                    ? "direct native weights" : "mapped set " + _src.Controller.SelectedInputMappingSet) + " (direct and mapped exclude each other)");
+                var weight = _src.Controller.Bindings?.FirstOrDefault(b => b.MorphFrameWeights != null && b.MorphFrameWeights.Length > 0);
+                if (weight != null)
+                    ClassRow(body, DebugClass.Derived, $"Blendshape #j is morph target j; frame weight {weight.MorphFrameWeights[0].ToString("0.###", CultureInfo.InvariantCulture)} (UnityGLTF import option)");
+                Note(body, SemanticDebugStyle.BarLegend);
+            }
+            else
+            {
+                ClassRow(body, DebugClass.Policy, "Passive: nothing writes the scene, so only FILE and SPEC-CALC values are shown");
+            }
+
+            var controls = KhrDebugPanel.Row(body, "Filter", 6f);
+            var input = DefaultControls.CreateInputField(new DefaultControls.Resources()).GetComponent<InputField>();
+            input.transform.SetParent(controls, false);
+            var inputLe = input.gameObject.AddComponent<LayoutElement>();
+            inputLe.flexibleWidth = 1f;
+            inputLe.minHeight = 22f;
+            KhrDebugTheme.StyleInput(input);
+            if (input.placeholder is Text placeholder) placeholder.text = "filter: name or [index]";
+            input.onValueChanged.AddListener(q => { _query = q; _page = 0; Rebuild(); });
+            Button(controls, "<", () => { _page--; Rebuild(); });
+            Button(controls, ">", () => { _page++; Rebuild(); });
+            _pageText = KhrDebugTheme.Label(controls, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted);
+            _pageText.gameObject.AddComponent<LayoutElement>().minWidth = 78f;
+
+            _rows = KhrDebugPanel.Column(body, "Rows", 2f);
+            Rebuild();
+        }
+
+        private static void Button(Transform parent, string label, UnityEngine.Events.UnityAction onClick)
+        {
+            var go = DefaultControls.CreateButton(new DefaultControls.Resources());
+            go.transform.SetParent(parent, false);
+            go.GetComponentInChildren<Text>(true).text = label;
+            var le = go.AddComponent<LayoutElement>();
+            le.minWidth = le.preferredWidth = 26f;
+            le.minHeight = 22f;
+            var button = go.GetComponent<Button>();
+            KhrDebugTheme.StyleButton(button);
+            button.onClick.AddListener(onClick);
+        }
+
+        private void Rebuild()
+        {
+            if (_rows == null) return;
+            Clear(_rows);
+            _visible.Clear();
+            _filtered = _src.File != null
+                ? ExpressionTable.Filter(_src.File.Expressions, _query)
+                : Enumerable.Range(0, _src.Count).Where(i => string.IsNullOrEmpty(_query) || (_src.Name(i) ?? "").IndexOf(_query, System.StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            int pages = Mathf.Max(1, (_filtered.Count + ExpressionTable.PageSize - 1) / ExpressionTable.PageSize);
+            _page = Mathf.Clamp(_page, 0, pages - 1);
+            var (start, end) = ExpressionTable.Page(_filtered.Count, _page);
+            _pageText.text = _filtered.Count == 0 ? "no match" : $"{start + 1}-{end} of {_filtered.Count}";
+            for (int k = start; k < end; k++) BuildRow(_filtered[k]);
+            LiveRefresh();
+        }
+
+        private void BuildRow(int index)
+        {
+            var fact = _src.File != null && index < _src.File.Expressions.Count ? _src.File.Expressions[index] : null;
+            var cell = KhrDebugPanel.Column(_rows, "Expr" + index, 1f);
+            cell.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(4, 4, 2, 3);
+            KhrDebugTheme.AddOutline(cell, new Color(0f, 114f / 255f, 178f / 255f, 0.45f), 4);
+
+            var top = KhrDebugPanel.Row(cell, "Top", 6f);
+            var name = KhrDebugTheme.Label(top, $"[{index}] {_src.Name(index)}", SemanticDebugStyle.Panel.FontSize, SemanticDebugStyle.TextColor(DebugClass.File));
+            name.horizontalOverflow = HorizontalWrapMode.Wrap;
+            name.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            if (fact != null)
+                KhrDebugTheme.Chip(top, ExpressionTable.KindLetters(fact.Kinds), SemanticDebugStyle.Fill(DebugClass.File), SemanticDebugStyle.TextOnFill(DebugClass.File));
+            if (_suppressionRows.Contains(index) && _owner != null && _owner.GetAvailability(DebugTool.SuppressionGraph) != ToolAvailability.NotOffered)
+                SuppressionMarker(top, index);
+            UvBar bar = null;
+            Text numbers = null;
+            if (_src.Controller != null && !_fileOnly)
+            {
+                bar = new UvBar(top);
+                numbers = KhrDebugTheme.Label(top, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextSecondary);
+                numbers.gameObject.AddComponent<LayoutElement>().minWidth = 92f;
+            }
+
+            var bottom = KhrDebugPanel.Row(cell, "Bottom", 8f);
+            Text time = Small(bottom, string.Empty, DebugClass.SpecCalc);
+            if (fact != null)
+            {
+                time.text = $"anim {fact.Animation?.ToString() ?? "-"} · T {(fact.T.HasValue ? fact.T.Value.ToString("0.###", CultureInfo.InvariantCulture) : "n/a")}";
+                Small(bottom, ChannelText(index, fact), DebugClass.File);
+            }
+            string target = UnityTarget(index);
+            if (target != null) Small(bottom, target, DebugClass.Derived);
+            if (_src.Controller != null && !_fileOnly)
+                Small(bottom, "driver: " + ExpressionTable.DriverSource(_src.Name(index), _src.Controller.SelectedInputMappingSet, _src.GazeOutputs()), DebugClass.Policy);
+            _visible.Add((index, bar, numbers, fact?.T != null && _src.Controller != null && !_fileOnly ? time : null));
+        }
+
+        private void SuppressionMarker(Transform parent, int index)
+        {
+            var go = DefaultControls.CreateButton(new DefaultControls.Resources());
+            go.transform.SetParent(parent, false);
+            go.GetComponentInChildren<Text>(true).text = SemanticDebugStyle.UseUnicodeGlyphs ? "▼" : "[v]";
+            var le = go.AddComponent<LayoutElement>();
+            le.minWidth = le.preferredWidth = 28f;
+            le.minHeight = 18f;
+            var button = go.GetComponent<Button>();
+            KhrDebugTheme.StyleButton(button);
+            button.onClick.AddListener(() =>
+            {
+                SuppressionGraphView.Focus = index;
+                _owner?.Panel?.SetOpen(DebugTool.SuppressionGraph, true);
+            });
+        }
+
+        private static Text Small(Transform parent, string text, DebugClass cls)
+        {
+            var t = KhrDebugTheme.Label(parent, text, SemanticDebugStyle.Panel.FontSizeSmall, SemanticDebugStyle.TextColor(cls),
+                SemanticDebugStyle.For(cls).Italic ? FontStyle.Italic : FontStyle.Normal);
+            return t;
+        }
+
+        private string ChannelText(int index, ExpressionFact fact)
+        {
+            var entry = _src.Responses != null && index < _src.Responses.Entries.Count ? _src.Responses.Entries[index] : null;
+            var channels = entry?.Animation?.Channels;
+            if (channels == null) return fact.ChannelCounts.Values.Sum() + " listed";
+            int listed = channels.Count(c => c != null && !string.IsNullOrEmpty(c.ListedBy));
+            return ExpressionTable.ChannelSummary(listed, channels.Length - listed);
+        }
+
+        private string UnityTarget(int index)
+        {
+            var entry = _src.Responses != null && index < _src.Responses.Entries.Count ? _src.Responses.Entries[index] : null;
+            var channel = entry?.Animation?.Channels?.FirstOrDefault(c => c?.Target != null && !string.IsNullOrEmpty(c.ListedBy));
+            if (channel == null) return null;
+            var identity = channel.Target.Identity;
+            string property = identity != null ? identity.CanonicalProperty : channel.Target.Property;
+            int more = entry.Animation.Channels.Count(c => c?.Target != null && !string.IsNullOrEmpty(c.ListedBy)) - 1;
+            string suffix = more > 0 ? $" +{more}" : string.Empty;
+            if (ExpressionTable.TryParseNodeProperty(property, out int node, out string path))
+            {
+                string nodeName = _src.File?.NodeName(node);
+                string label = nodeName != null ? $"node {node} \"{nodeName}\"" : $"node {node}";
+                if (path == "weights" && identity != null && identity.ArrayElement >= 0)
+                    return $"{label} · blendshape #{identity.ArrayElement}{suffix}";
+                return $"{label} · {path}{suffix}";
+            }
+            return (channel.Target.Kind.ToString().Contains("Texture") ? "material slot " : "") + property + suffix;
+        }
+
+        public override void LiveRefresh()
+        {
+            if (_src == null || !_src.Live) return;
+            foreach (var (index, bar, numbers, time) in _visible)
+            {
+                double u = _src.U(index), v = _src.V(index);
+                bar?.Set(u, v);
+                if (numbers != null) numbers.text = $"u {SuppressionMath.F2(u)}  v {SuppressionMath.F2(v)}";
+                var fact = _src.File?.Expressions[index];
+                if (time != null && fact?.T != null)
+                    time.text = $"anim {fact.Animation} · T {fact.T.Value.ToString("0.###", CultureInfo.InvariantCulture)} · t {SuppressionMath.F2(ExpressionTable.SampleTime(v, fact.T).Value)}";
+            }
+        }
+    }
+
+    /// <summary>U-D3: sources on the left, targets on the right, edge thickness is the live term; one formula per target.</summary>
+    public sealed class SuppressionGraphView : KhrDebugView
+    {
+        /// <summary>The target to highlight, set from a table row's marker.</summary>
+        public static int Focus = -1;
+
+        public override DebugTool Tool => DebugTool.SuppressionGraph;
+        public override string Title => "Suppression graph";
+        public override string WhatThisIs =>
+            "Which entries attenuate which, and by how much right now. It shows the spec's maths on the current u; it is not an editor.";
+        public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.SpecCalc };
+
+        private const float RowHeight = 24f;
+        private ExpressionSources _src;
+        private List<SuppressionEdge> _edges;
+        private RectTransform _graph;
+        private readonly Dictionary<int, RectTransform> _sourceBoxes = new Dictionary<int, RectTransform>();
+        private readonly Dictionary<int, RectTransform> _targetBoxes = new Dictionary<int, RectTransform>();
+        private readonly List<(SuppressionEdge Edge, RectTransform Line, Image Image, RectTransform Label)> _lines =
+            new List<(SuppressionEdge, RectTransform, Image, RectTransform)>();
+        private readonly Dictionary<int, Text> _formulas = new Dictionary<int, Text>();
+        private readonly Dictionary<int, Text> _termTexts = new Dictionary<int, Text>();
+        private Text _inputs;
+
+        public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
+        {
+            _src = ExpressionSources.For(subject);
+            _edges = _src.Edges();
+            if (_edges.Count == 0)
+            {
+                ClassRow(body, DebugClass.Absent, "No suppressions in this subject");
+                return;
+            }
+            _inputs = ClassRow(body, DebugClass.Policy, string.Empty);
+
+            var sources = _edges.Select(e => e.Source).Distinct().OrderBy(i => i).ToList();
+            var targets = _edges.Select(e => e.Target).Distinct().OrderBy(i => i).ToList();
+            int rows = Mathf.Max(sources.Count, targets.Count);
+            _graph = new GameObject("Graph", typeof(RectTransform), typeof(LayoutElement)).GetComponent<RectTransform>();
+            _graph.SetParent(body, false);
+            var le = _graph.GetComponent<LayoutElement>();
+            le.minHeight = le.preferredHeight = rows * RowHeight + 8f;
+            le.flexibleWidth = 1f;
+            for (int i = 0; i < sources.Count; i++) _sourceBoxes[sources[i]] = Box(sources[i], 0f, 0.38f, i);
+            for (int i = 0; i < targets.Count; i++) _targetBoxes[targets[i]] = Box(targets[i], 0.62f, 1f, i);
+            foreach (var edge in _edges) _lines.Add(Edge(edge));
+
+            foreach (var target in targets)
+            {
+                var block = KhrDebugPanel.Column(body, "Target" + target, 1f);
+                if (target == Focus) KhrDebugTheme.AddOutline(block, KhrDebugTheme.Accent, 4);
+                block.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(4, 4, 2, 2);
+                _formulas[target] = ClassRow(block, DebugClass.SpecCalc, string.Empty);
+                _termTexts[target] = Note(block, string.Empty);
+                foreach (var edge in _edges.Where(e => e.Target == target && SuppressionMath.IgnoredThreshold(e)))
+                    ClassRow(block, DebugClass.Absent, $"WARNING {SuppressionMath.IgnoredThresholdCode}: [{edge.Source}] authors a threshold on a blend, which has no effect");
+            }
+            Note(body, "Every term reads u, never v (SU:67). block counts only when u is strictly above its threshold. " +
+                       "The sum is clamped once, not each term. Custom types add 0 (SU:86-108, 116).");
+            LiveRefresh();
+        }
+
+        private RectTransform Box(int index, float xMin, float xMax, int row)
+        {
+            var go = new GameObject("Node" + index, typeof(RectTransform), typeof(Image));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(_graph, false);
+            rt.anchorMin = new Vector2(xMin, 1f);
+            rt.anchorMax = new Vector2(xMax, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.sizeDelta = new Vector2(0f, RowHeight - 4f);
+            rt.anchoredPosition = new Vector2(0f, -4f - row * RowHeight);
+            var image = go.GetComponent<Image>();
+            image.sprite = KhrDebugTheme.RoundedSprite(4, true);
+            image.type = Image.Type.Sliced;
+            image.color = SemanticDebugStyle.Fill(DebugClass.File);
+            image.raycastTarget = false;
+            var text = KhrDebugTheme.Label(rt, $"[{index}] {_src.Name(index)}", SemanticDebugStyle.Panel.FontSizeSmall, SemanticDebugStyle.TextColor(DebugClass.File));
+            var trt = text.rectTransform;
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(5f, 0f);
+            trt.offsetMax = new Vector2(-5f, 0f);
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            return rt;
+        }
+
+        private (SuppressionEdge, RectTransform, Image, RectTransform) Edge(SuppressionEdge edge)
+        {
+            var go = new GameObject("Edge", typeof(RectTransform), typeof(Image));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(_graph, false);
+            rt.SetAsFirstSibling();
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 0.5f);
+            var image = go.GetComponent<Image>();
+            image.raycastTarget = false;
+            var label = KhrDebugTheme.Label(_graph, SuppressionMath.Label(edge), SemanticDebugStyle.Panel.FontSizeSmall - 1, KhrDebugTheme.TextSecondary);
+            label.alignment = TextAnchor.MiddleCenter;
+            var lrt = label.rectTransform;
+            lrt.anchorMin = lrt.anchorMax = new Vector2(0f, 1f);
+            lrt.sizeDelta = new Vector2(90f, 14f);
+            return (edge, rt, image, lrt);
+        }
+
+        public override void LiveRefresh()
+        {
+            if (_src == null || _edges == null || _edges.Count == 0) return;
+            var u = _src.UVector();
+            var evaluated = SuppressionMath.Evaluate(u, _edges);
+            if (_inputs != null)
+                _inputs.text = _src.Live
+                    ? "u comes from the ExpressionController snapshot (this sample's input)"
+                    : "u = 0 everywhere: nothing drives this subject, so the graph is static";
+            foreach (var pair in evaluated)
+            {
+                if (_formulas.TryGetValue(pair.Key, out var formula)) formula.text = pair.Value.Formula();
+                if (_termTexts.TryGetValue(pair.Key, out var terms))
+                    terms.text = string.Join("   ", pair.Value.Terms.Select(t =>
+                        $"[{t.Edge.Source}] u {SuppressionMath.F2(t.SourceU)} -> {SuppressionMath.Label(t.Edge)} = {SuppressionMath.F2(t.Value)}"));
+            }
+            LayoutEdges(evaluated);
+        }
+
+        public override void SlowRefresh() => LayoutEdges(SuppressionMath.Evaluate(_src?.UVector() ?? new double[0], _edges ?? new List<SuppressionEdge>()));
+
+        private void LayoutEdges(Dictionary<int, SuppressionTarget> evaluated)
+        {
+            if (_graph == null) return;
+            float width = _graph.rect.width;
+            if (width <= 0f) return;
+            foreach (var (edge, line, image, label) in _lines)
+            {
+                if (!_sourceBoxes.TryGetValue(edge.Source, out var s) || !_targetBoxes.TryGetValue(edge.Target, out var t)) continue;
+                var a = new Vector2(width * 0.38f, s.anchoredPosition.y - (RowHeight - 4f) * 0.5f);
+                var b = new Vector2(width * 0.62f, t.anchoredPosition.y - (RowHeight - 4f) * 0.5f);
+                double term = 0d;
+                if (evaluated.TryGetValue(edge.Target, out var target))
+                    term = target.Terms.Where(x => x.Edge == edge).Select(x => x.Value).FirstOrDefault();
+                var delta = b - a;
+                line.anchoredPosition = a;
+                line.sizeDelta = new Vector2(delta.magnitude, 1.5f + 4f * Mathf.Clamp01((float)term));
+                line.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
+                var color = SemanticDebugStyle.Fill(DebugClass.SpecCalc);
+                image.color = term > 0d ? Color.Lerp(color, Color.white, 0.25f) : new Color(color.r, color.g, color.b, 0.45f);
+                label.anchoredPosition = (a + b) * 0.5f + new Vector2(0f, 8f);
+            }
+        }
+    }
+}

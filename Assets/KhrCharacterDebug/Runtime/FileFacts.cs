@@ -415,13 +415,12 @@ namespace KhrCharacterDebug
                 }
                 if (ne.ContainsKey("KHR_node_lookat_target"))
                 {
-                    var row = new JObject
-                    {
-                        ["node"] = i,
-                        ["nodeName"] = Clone(n["name"]),
-                        ["pointer"] = $"/nodes/{i}/extensions/KHR_node_lookat_target",
-                    };
+                    // The marker's own members first; the fixed keys always win.
+                    var row = new JObject();
                     foreach (var p in Obj(ne["KHR_node_lookat_target"]).Properties()) row[p.Name] = p.Value.DeepClone();
+                    row["node"] = i;
+                    row["nodeName"] = Clone(n["name"]);
+                    row["pointer"] = $"/nodes/{i}/extensions/KHR_node_lookat_target";
                     looks.Add(row);
                 }
                 if (ne.ContainsKey("KHR_node_visibility_hint"))

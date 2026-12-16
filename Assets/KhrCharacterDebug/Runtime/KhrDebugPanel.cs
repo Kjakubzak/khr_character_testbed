@@ -21,6 +21,8 @@ namespace KhrCharacterDebug
         public static readonly Dictionary<DebugTool, Func<KhrDebugView>> Views = new Dictionary<DebugTool, Func<KhrDebugView>>
         {
             { DebugTool.Provenance, () => new ProvenanceView() },
+            { DebugTool.ExpressionTable, () => new ExpressionTableView() },
+            { DebugTool.SuppressionGraph, () => new SuppressionGraphView() },
         };
 
         private static readonly string[] ToolLabels = { "", "Card", "Expressions", "Suppression", "Cameras", "Gaze", "Skeleton", "Writers" };
@@ -220,7 +222,7 @@ namespace KhrCharacterDebug
             foreach (var cls in new[] { DebugClass.Violation, DebugClass.Warning, DebugClass.Absent, DebugClass.Host })
                 KhrDebugTheme.Chip(second, cls);
             // Glyph check: if these draw as boxes the ASCII tags (the default) carry the same meaning.
-            var glyphs = KhrDebugTheme.Label(second, "glyph check: ✖ ⚠ ⊘ ▼", SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted);
+            var glyphs = KhrDebugTheme.Label(second, "glyph check: ✖ ⚠ ⊘ ▼ Σ ×", SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted);
             glyphs.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
         }
 

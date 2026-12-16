@@ -1,0 +1,203 @@
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using KhrCharacterDebug;
+
+namespace KhrCharacterDebug.Tests
+{
+    /// <summary>
+    /// U-D2 table helpers and the U-D3 suppression maths: v = u·(1 − clamp(Σ terms)); every term reads u, never v;
+    /// block is strictly greater than its threshold; the sum is clamped, not each term; custom types add 0.
+    /// </summary>
+    public class SemanticDebugExpressionTests
+    {
+        private static SuppressionEdge Block(int source, int target, double threshold = 0, double amount = 1) =>
+            new SuppressionEdge { Source = source, Target = target, Type = "block", Threshold = threshold, Amount = amount, HasThreshold = true };
+
+        private static SuppressionEdge Blend(int source, int target, double amount = 1) =>
+            new SuppressionEdge { Source = source, Target = target, Type = "blend", Amount = amount };
+
+        [Test]
+        public void PubcharEdgesAreFourBlocksFromTheLidsToTheLookRows()
+        {
+            var edges = SuppressionMath.EdgesFrom(SemanticDebugTestData.Facts("pubchar"));
+            Assert.AreEqual(4, edges.Count);
+            CollectionAssert.AreEquivalent(new[] { 70, 72 }, edges.Select(e => e.Source).Distinct());
+            CollectionAssert.AreEquivalent(new[] { 78, 79 }, edges.Select(e => e.Target).Distinct());
+            Assert.IsTrue(edges.All(e => e.Type == "block" && e.Threshold == 0 && e.Amount == 1));
+        }
+
+        [Test]
+        public void SCFacePlusHappyBlendsAaWithTheDefaultAmount()
+        {
+            var edge = SuppressionMath.EdgesFrom(SemanticDebugTestData.Facts("SC-FacePlus")).Single();
+            Assert.AreEqual(7, edge.Source);
+            Assert.AreEqual(6, edge.Target);
+            Assert.AreEqual("blend", edge.Type);
+            Assert.AreEqual(1.0, edge.Amount);
+            Assert.IsFalse(edge.HasThreshold);
+        }
+
+        [Test]
+        public void BlockIsStrictlyAboveTheThreshold()
+        {
+            Assert.AreEqual(0.0, SuppressionMath.Term(Block(0, 1), 0.0));
+            Assert.AreEqual(1.0, SuppressionMath.Term(Block(0, 1), 1e-9));
+            Assert.AreEqual(0.0, SuppressionMath.Term(Block(0, 1, threshold: 0.5), 0.5));
+            Assert.AreEqual(0.75, SuppressionMath.Term(Block(0, 1, threshold: 0.5, amount: 0.75), 0.51));
+        }
+
+        [Test]
+        public void BlendScalesBySourceU()
+        {
+            Assert.AreEqual(0.25, SuppressionMath.Term(Blend(0, 1, 0.5), 0.5), 1e-12);
+        }
+
+        [Test]
+        public void CustomTypesContributeNothing()
+        {
+            var custom = new SuppressionEdge { Source = 0, Target = 1, Type = "ACME_fade", Amount = 1 };
+            Assert.AreEqual(0.0, SuppressionMath.Term(custom, 1.0));
+            Assert.IsTrue(SuppressionMath.IsCustom(custom));
+        }
+
+        [Test]
+        public void TermsReadUNeverV()
+        {
+            var v = SuppressionMath.V(new[] { 1.0, 1.0 }, new[] { Block(0, 1), Block(1, 0) });
+            CollectionAssert.AreEqual(new[] { 0.0, 0.0 }, v, "each blocks the other from u, so both are suppressed");
+        }
+
+        [Test]
+        public void TheSumIsClampedNotEachTerm()
+        {
+            var u = new[] { 0.6, 0.6, 1.0 };
+            Assert.AreEqual(0.0, SuppressionMath.V(u, new[] { Blend(0, 2), Blend(1, 2) })[2], 1e-12);
+            u = new[] { 0.3, 0.3, 1.0 };
+            Assert.AreEqual(0.4, SuppressionMath.V(u, new[] { Blend(0, 2), Blend(1, 2) })[2], 1e-12);
+        }
+
+        [Test]
+        public void PubcharLidsBlockTheLookRows()
+        {
+            var edges = SuppressionMath.EdgesFrom(SemanticDebugTestData.Facts("pubchar"));
+            var u = new double[188];
+            u[78] = 0.8;
+            u[79] = 0.4;
+            var v = SuppressionMath.V(u, edges);
+            Assert.AreEqual(0.8, v[78], 1e-12, "lids closed at 0 do not block (strict >)");
+            u[70] = 0.01;
+            v = SuppressionMath.V(u, edges);
+            Assert.AreEqual(0.0, v[78]);
+            Assert.AreEqual(0.0, v[79]);
+        }
+
+        [Test]
+        public void TargetBreakdownListsEveryTermAndTheFormula()
+        {
+            var u = new[] { 0.5, 0.2, 1.0 };
+            var target = SuppressionMath.Evaluate(u, new[] { Blend(0, 2, 0.5), Block(1, 2, 0.5) })[2];
+            Assert.AreEqual(2, target.Terms.Count);
+            Assert.AreEqual(0.25, target.Terms[0].Value, 1e-12);
+            Assert.AreEqual(0.0, target.Terms[1].Value);
+            Assert.AreEqual(0.25, target.Sum, 1e-12);
+            Assert.AreEqual(0.75, target.V, 1e-12);
+            Assert.AreEqual("v[2] = u[2]·(1 - clamp(Σ)) = 1.00·(1 - 0.25) = 0.75", target.Formula());
+        }
+
+        [Test]
+        public void ThresholdOnABlendIsIgnoredAndFlagged()
+        {
+            var edge = Blend(0, 1);
+            edge.HasThreshold = true;
+            edge.Threshold = 0.9;
+            Assert.AreEqual(0.5, SuppressionMath.Term(edge, 0.5), 1e-12);
+            Assert.IsTrue(SuppressionMath.IgnoredThreshold(edge));
+            Assert.IsFalse(SuppressionMath.IgnoredThreshold(Block(0, 1, 0.9)));
+        }
+
+        [TestCase("block", 0.0, 1.0, "block >0")]
+        [TestCase("block", 0.5, 1.0, "block >0.5")]
+        [TestCase("block", 0.5, 0.25, "block >0.5 ×0.25")]
+        [TestCase("blend", 0.0, 0.5, "blend ×0.5")]
+        [TestCase("blend", 0.0, 1.0, "blend ×1")]
+        public void EdgeLabelsShowTheRule(string type, double threshold, double amount, string expected)
+        {
+            var edge = new SuppressionEdge { Type = type, Threshold = threshold, Amount = amount };
+            Assert.AreEqual(expected, SuppressionMath.Label(edge));
+        }
+
+        // ── Expression table helpers ───────────────────────────────────────
+
+        [Test]
+        public void FilterMatchesIndexFirstThenNames()
+        {
+            var facts = SemanticDebugTestData.Facts("pubchar");
+            var byIndex = ExpressionTable.Filter(facts.Expressions, "70");
+            Assert.AreEqual(70, byIndex[0]);
+            CollectionAssert.AreEqual(new[] { 70 }, ExpressionTable.Filter(facts.Expressions, "[70]"));
+            var lids = ExpressionTable.Filter(facts.Expressions, "LIDUPPER");
+            Assert.IsTrue(lids.Contains(70) && lids.Contains(72));
+            Assert.IsTrue(lids.All(i => facts.Expressions[i].Name.ToLowerInvariant().Contains("lidupper")));
+            Assert.AreEqual(188, ExpressionTable.Filter(facts.Expressions, "").Count);
+            Assert.AreEqual(188, ExpressionTable.Filter(facts.Expressions, null).Count);
+        }
+
+        [TestCase(188, 0, 0, 40)]
+        [TestCase(188, 4, 160, 188)]
+        [TestCase(188, 9, 160, 188)]
+        [TestCase(188, -1, 0, 40)]
+        [TestCase(0, 0, 0, 0)]
+        public void PagesHoldAtMostFortyRows(int count, int page, int start, int end)
+        {
+            var (s, e) = ExpressionTable.Page(count, page);
+            Assert.AreEqual(start, s);
+            Assert.AreEqual(end, e);
+            Assert.LessOrEqual(e - s, ExpressionTable.PageSize);
+        }
+
+        [Test]
+        public void SampleTimeIsVTimesT()
+        {
+            Assert.AreEqual(0.25, ExpressionTable.SampleTime(0.5, 0.5).Value, 1e-12);
+            Assert.IsNull(ExpressionTable.SampleTime(0.5, null));
+        }
+
+        [TestCase("/nodes/12/weights", 12, "weights")]
+        [TestCase("/nodes/3/translation", 3, "translation")]
+        [TestCase("/materials/0/extensions/KHR_texture_transform/offset", -1, null)]
+        [TestCase(null, -1, null)]
+        public void NodePropertiesParse(string property, int node, string path)
+        {
+            bool ok = ExpressionTable.TryParseNodeProperty(property, out int n, out string p);
+            Assert.AreEqual(node >= 0, ok);
+            if (!ok) return;
+            Assert.AreEqual(node, n);
+            Assert.AreEqual(path, p);
+        }
+
+        [Test]
+        public void KindLettersFollowTheSpecOrder()
+        {
+            Assert.AreEqual("M J", ExpressionTable.KindLetters(new List<string> { "morphtarget", "joint" }));
+            Assert.AreEqual("T", ExpressionTable.KindLetters(new List<string> { "texture_transform" }));
+            Assert.AreEqual("-", ExpressionTable.KindLetters(new List<string>()));
+        }
+
+        [Test]
+        public void DriverSourceNamesWhoChoseTheInput()
+        {
+            var gaze = new HashSet<string> { "lookLeft" };
+            Assert.AreEqual("GazeSolver", ExpressionTable.DriverSource("lookLeft", null, gaze));
+            Assert.AreEqual("mapped set vrm1_expressions", ExpressionTable.DriverSource("aa", "vrm1_expressions", gaze));
+            Assert.AreEqual("direct", ExpressionTable.DriverSource("aa", null, gaze));
+        }
+
+        [Test]
+        public void ChannelSummaryCountsListedAndUnlisted()
+        {
+            Assert.AreEqual("3 listed · 1 unlisted", ExpressionTable.ChannelSummary(3, 1));
+            Assert.AreEqual("1 listed", ExpressionTable.ChannelSummary(1, 0));
+        }
+    }
+}
