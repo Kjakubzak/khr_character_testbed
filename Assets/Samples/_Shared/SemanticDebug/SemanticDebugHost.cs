@@ -1,0 +1,81 @@
+using KhrCharacterDebug;
+using UnityEngine;
+
+namespace Samples.Shared.SemanticDebug
+{
+    /// <summary>
+    /// The sample-hub side of the semantic debug views: it applies this scene's tool table, forwards Tab and the
+    /// overlay keys under the samples' shortcut rules (never while typing in a field), follows the <c>H</c> hide-all
+    /// state, and turns ordinary panel labels light grey while Debug mode is on. The views themselves are the debug
+    /// core's <see cref="KhrCharacterSemanticDebug"/>, added only when Debug mode is first used here.
+    /// </summary>
+    [DefaultExecutionOrder(190)]
+    [DisallowMultipleComponent]
+    public class SemanticDebugHost : MonoBehaviour
+    {
+        public const string ObjectName = "SemanticDebugHost";
+
+        private KhrCharacterSemanticDebug _core;
+        private bool _sceneOn;
+        private bool _openedForHubSwitch;
+
+        /// <summary>Debug mode is on in this scene: switched on in the hub, or by the first Tab here.</summary>
+        public bool Active => SemanticDebugMode.Enabled || _sceneOn;
+
+        public KhrDebugPanel Panel => _core != null ? _core.Panel : null;
+        public KhrCharacterSemanticDebug Core => _core;
+        private string SceneName => gameObject.scene.name;
+
+        private void Update()
+        {
+            DemoUiBuilder.DebugTint = Active;
+            // The hub switch opens the panel once per scene; after that Tab decides.
+            if (SemanticDebugMode.Enabled && !_openedForHubSwitch && SceneToolTable.HasPanel(SceneName))
+            {
+                _openedForHubSwitch = true;
+                if (_core == null || !_core.Shown) EnsureCore().Show();
+            }
+            if (DemoShortcuts.IsTypingInField()) return;
+            if (Input.GetKeyDown(KeyCode.Tab)) HandleTab();
+            if (_core == null) return;
+            if (Input.GetKeyDown(KeyCode.C)) _core.ToggleFrusta();
+            if (Input.GetKeyDown(KeyCode.G)) _core.ToggleGaze();
+            if (Input.GetKeyDown(KeyCode.L)) _core.ToggleRoles();
+            if (Input.GetKeyDown(KeyCode.Z)) _core.ToggleFreeze();
+        }
+
+        private void LateUpdate()
+        {
+            if (_core != null) _core.HiddenByHost = DemoShortcuts.AllUiHidden;
+        }
+
+        private void OnDestroy()
+        {
+            if (Active) DemoUiBuilder.DebugTint = false;
+        }
+
+        /// <summary>Tab: the first press turns Debug mode on for this scene and opens the panel; later presses show or hide it.</summary>
+        public void HandleTab()
+        {
+            if (!SceneToolTable.HasPanel(SceneName)) return;
+            _sceneOn = true;
+            _openedForHubSwitch = true;
+            DemoUiBuilder.DebugTint = true;
+            var core = EnsureCore();
+            if (core.Panel == null) core.Show();
+            else core.Toggle();
+        }
+
+        private KhrCharacterSemanticDebug EnsureCore()
+        {
+            if (_core != null) return _core;
+            _core = gameObject.AddComponent<KhrCharacterSemanticDebug>();
+            _core.HandleKeys = false;
+            _core.ToggleHint = "Tab hides  ·  H hides all";
+            foreach (DebugTool tool in System.Enum.GetValues(typeof(DebugTool)))
+                _core.SetAvailability(tool, SceneToolTable.Get(SceneName, tool), SceneToolTable.Note(SceneName, tool));
+            _core.HiddenByHost = DemoShortcuts.AllUiHidden;
+            return _core;
+        }
+    }
+}

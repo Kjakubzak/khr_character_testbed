@@ -1,0 +1,450 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace KhrCharacterDebug
+{
+    /// <summary>
+    /// The Debug canvas: a legend, the subject picker, one button per offered tool, the open tool sections and a credit
+    /// footer. It is its own root object (no other panel system's child), hidden with a <see cref="CanvasGroup"/>.
+    /// </summary>
+    public class KhrDebugPanel : MonoBehaviour
+    {
+        public const string CanvasName = "KhrSemanticDebugCanvas";
+        private const float LiveInterval = 0.1f;
+        private const float SlowInterval = 1f;
+
+        /// <summary>The views this build knows, by tool. A tool without a view is not listed.</summary>
+        public static readonly Dictionary<DebugTool, Func<KhrDebugView>> Views = new Dictionary<DebugTool, Func<KhrDebugView>>
+        {
+            { DebugTool.Provenance, () => new ProvenanceView() },
+        };
+
+        private static readonly string[] ToolLabels = { "", "Card", "Expressions", "Suppression", "Cameras", "Gaze", "Skeleton", "Writers" };
+
+        public CanvasGroup Group { get; private set; }
+        public RectTransform PanelRect { get; private set; }
+        public RectTransform WorldLabels { get; private set; }
+        public KhrDebugDraw Draw { get; private set; }
+        public KhrCharacterSemanticDebug Owner { get; private set; }
+        public GameObject Subject { get; private set; }
+        public IReadOnlyList<GameObject> Subjects => _subjects;
+
+        private readonly List<GameObject> _subjects = new List<GameObject>();
+        private readonly Dictionary<DebugTool, bool> _open = new Dictionary<DebugTool, bool>();
+        private readonly Dictionary<DebugTool, (KhrDebugView View, RectTransform Section)> _built =
+            new Dictionary<DebugTool, (KhrDebugView, RectTransform)>();
+        private readonly Dictionary<DebugTool, Button> _toolButtons = new Dictionary<DebugTool, Button>();
+        private RectTransform _content;
+        private RectTransform _toolbar;
+        private RectTransform _footer;
+        private Dropdown _subjectPicker;
+        private Text _status;
+        private string _footerKey;
+        private float _nextLive;
+        private float _nextSlow;
+        private bool _visible;
+
+        public static KhrDebugPanel Create(KhrCharacterSemanticDebug owner)
+        {
+            KhrDebugTheme.EnsureEventSystem();
+            var go = new GameObject(CanvasName);
+            if (owner != null && owner.gameObject.scene.IsValid() && go.scene != owner.gameObject.scene)
+                SceneManager.MoveGameObjectToScene(go, owner.gameObject.scene);
+            var panel = go.AddComponent<KhrDebugPanel>();
+            panel.Owner = owner;
+            panel.Build();
+            return panel;
+        }
+
+        public bool IsOpen(DebugTool tool) => _open.TryGetValue(tool, out bool open) && open;
+
+        public void SetOpen(DebugTool tool, bool open)
+        {
+            _open[tool] = open;
+            RebuildSections();
+            RebuildToolbar();
+        }
+
+        public void SelectSubject(GameObject subject)
+        {
+            if (Subject == subject) return;
+            Subject = subject;
+            RefreshSubjectPicker();
+            RebuildSections();
+        }
+
+        public void SetVisible(bool panelVisible, bool overlaysVisible)
+        {
+            _visible = panelVisible;
+            if (Group == null) return;
+            Group.alpha = panelVisible ? 1f : 0f;
+            Group.blocksRaycasts = panelVisible;
+            Group.interactable = panelVisible;
+            if (Draw != null) Draw.Visible = overlaysVisible;
+            if (WorldLabels != null) WorldLabels.gameObject.SetActive(overlaysVisible);
+        }
+
+        /// <summary>Called once per frame by the owner after every other script (execution order 200).</summary>
+        public void Tick()
+        {
+            float now = Time.unscaledTime;
+            if (now >= _nextSlow)
+            {
+                _nextSlow = now + SlowInterval;
+                RefreshSubjects();
+                foreach (var entry in _built.Values) entry.View.SlowRefresh();
+                RefreshFooter();
+            }
+            if (Owner != null && !Owner.Frozen && now >= _nextLive)
+            {
+                _nextLive = now + LiveInterval;
+                foreach (var entry in _built.Values) entry.View.LiveRefresh();
+            }
+            if (_status != null) _status.text = StatusLine();
+
+            if (Draw == null) return;
+            Draw.Begin();
+            if (Subject != null)
+                foreach (var tool in Views.Keys)
+                    if (Owner == null || Owner.GetAvailability(tool) != ToolAvailability.NotOffered)
+                        ViewFor(tool)?.DrawWorld(Draw, Subject, Owner);
+            Draw.End();
+        }
+
+        // Overlays draw even while a tool's section is closed, so their views live outside the sections.
+        private readonly Dictionary<DebugTool, KhrDebugView> _overlayViews = new Dictionary<DebugTool, KhrDebugView>();
+
+        private KhrDebugView ViewFor(DebugTool tool)
+        {
+            if (_built.TryGetValue(tool, out var built)) return built.View;
+            if (!_overlayViews.TryGetValue(tool, out var view))
+                _overlayViews[tool] = view = Views.TryGetValue(tool, out var make) ? make() : null;
+            return view;
+        }
+
+        private string StatusLine()
+        {
+            if (Owner == null) return string.Empty;
+            string On(bool on) => on ? "on" : "off";
+            return $"C frusta {On(Owner.ShowFrusta)}  ·  G gaze {On(Owner.ShowGaze)}  ·  L roles {On(Owner.ShowRoles)}  ·  Z {(Owner.Frozen ? "frozen" : "live")}";
+        }
+
+        // ── Build ─────────────────────────────────────────────────────
+
+        private void Build()
+        {
+            var canvas = gameObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 400;
+            gameObject.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            gameObject.AddComponent<GraphicRaycaster>();
+            Group = gameObject.AddComponent<CanvasGroup>();
+
+            WorldLabels = new GameObject("WorldLabels", typeof(RectTransform)).GetComponent<RectTransform>();
+            WorldLabels.SetParent(transform, false);
+            WorldLabels.anchorMin = Vector2.zero;
+            WorldLabels.anchorMax = Vector2.zero;
+            WorldLabels.pivot = Vector2.zero;
+            Draw = new KhrDebugDraw(WorldLabels);
+
+            var panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
+            PanelRect = (RectTransform)panel.transform;
+            PanelRect.SetParent(transform, false);
+            PanelRect.anchorMin = PanelRect.anchorMax = PanelRect.pivot = new Vector2(1f, 1f);
+            PanelRect.anchoredPosition = new Vector2(-320f, -10f);
+            PanelRect.sizeDelta = new Vector2(480f, 640f);
+            KhrDebugTheme.StylePanel(panel.GetComponent<Image>());
+            var layout = panel.AddComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(6, 6, 6, 8);
+            layout.spacing = 6f;
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+
+            var title = KhrDebugTheme.TitleBar(PanelRect, "Semantic debug", out _);
+            title.gameObject.AddComponent<KhrPanelDrag>().Init(PanelRect, KhrPanelDrag.DragMode.Move);
+            var hint = KhrDebugTheme.Label(title, Owner != null ? Owner.ToggleHint : string.Empty,
+                SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted);
+            hint.alignment = TextAnchor.MiddleRight;
+
+            BuildLegend();
+            BuildSubjectRow();
+            _toolbar = Row(PanelRect, "Tools", 4f);
+            var grid = _toolbar.gameObject.AddComponent<GridLayoutGroup>();
+            DestroyImmediate(_toolbar.GetComponent<HorizontalLayoutGroup>());
+            grid.cellSize = new Vector2(112f, 22f);
+            grid.spacing = new Vector2(4f, 4f);
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            grid.constraintCount = 4;
+            _toolbar.GetComponent<LayoutElement>().minHeight = 48f;
+
+            BuildScroll();
+
+            _footer = new GameObject("Footer", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement)).GetComponent<RectTransform>();
+            _footer.SetParent(PanelRect, false);
+            var footerLayout = _footer.GetComponent<VerticalLayoutGroup>();
+            footerLayout.spacing = 3f;
+            footerLayout.childControlWidth = footerLayout.childControlHeight = true;
+            footerLayout.childForceExpandWidth = true;
+            footerLayout.childForceExpandHeight = false;
+            _status = KhrDebugTheme.Label(PanelRect, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted);
+            _status.gameObject.AddComponent<LayoutElement>().minHeight = 14f;
+
+            var grip = KhrDebugTheme.Grip(PanelRect);
+            grip.gameObject.AddComponent<KhrPanelDrag>().Init(PanelRect, KhrPanelDrag.DragMode.Resize);
+
+            foreach (DebugTool tool in Enum.GetValues(typeof(DebugTool)))
+                _open[tool] = Owner == null ? tool == DebugTool.Provenance : Owner.GetAvailability(tool) == ToolAvailability.OnByDefault;
+
+            RefreshSubjects();
+            if (Subject == null && _subjects.Count > 0) Subject = _subjects[0];
+            RefreshSubjectPicker();
+            RebuildToolbar();
+            RebuildSections();
+            RefreshFooter();
+            SetVisible(false, true);
+        }
+
+        private void BuildLegend()
+        {
+            var first = Row(PanelRect, "Legend", 4f);
+            foreach (var cls in new[] { DebugClass.File, DebugClass.SpecCalc, DebugClass.Derived, DebugClass.Policy })
+                KhrDebugTheme.Chip(first, cls);
+            var meaning = KhrDebugTheme.Label(first, "file · spec formula · Unity · this app", SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted);
+            meaning.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            var second = Row(PanelRect, "Legend2", 4f);
+            foreach (var cls in new[] { DebugClass.Violation, DebugClass.Warning, DebugClass.Absent, DebugClass.Host })
+                KhrDebugTheme.Chip(second, cls);
+            // Glyph check: if these draw as boxes the ASCII tags (the default) carry the same meaning.
+            var glyphs = KhrDebugTheme.Label(second, "glyph check: ✖ ⚠ ⊘ ▼", SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted);
+            glyphs.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+        }
+
+        private void BuildSubjectRow()
+        {
+            var row = Row(PanelRect, "SubjectRow", 6f);
+            var label = KhrDebugTheme.Label(row, "Subject", SemanticDebugStyle.Panel.FontSize, KhrDebugTheme.TextSecondary);
+            label.gameObject.AddComponent<LayoutElement>().preferredWidth = 60f;
+            var go = DefaultControls.CreateDropdown(new DefaultControls.Resources());
+            go.name = "SubjectPicker";
+            go.transform.SetParent(row, false);
+            var le = go.AddComponent<LayoutElement>();
+            le.flexibleWidth = 1f;
+            le.minHeight = 24f;
+            _subjectPicker = go.GetComponent<Dropdown>();
+            if (_subjectPicker.captionText == null) _subjectPicker.captionText = go.transform.Find("Label")?.GetComponent<Text>();
+            if (_subjectPicker.itemText == null)
+                _subjectPicker.itemText = go.GetComponentsInChildren<Text>(true).FirstOrDefault(t => t.name == "Item Label");
+            KhrDebugTheme.StyleDropdown(_subjectPicker);
+            _subjectPicker.onValueChanged.AddListener(i =>
+            {
+                if (i >= 0 && i < _subjects.Count) SelectSubject(_subjects[i]);
+            });
+        }
+
+        private void BuildScroll()
+        {
+            var scrollGo = DefaultControls.CreateScrollView(new DefaultControls.Resources());
+            scrollGo.name = "ScrollView";
+            scrollGo.transform.SetParent(PanelRect, false);
+            var le = scrollGo.AddComponent<LayoutElement>();
+            le.flexibleWidth = 1f;
+            le.flexibleHeight = 1f;
+            var scroll = scrollGo.GetComponent<ScrollRect>();
+            scroll.horizontal = false;
+            KhrDebugTheme.StyleScrollView(scroll);
+            _content = scroll.content;
+            _content.anchorMin = new Vector2(0f, 1f);
+            _content.anchorMax = new Vector2(1f, 1f);
+            _content.pivot = new Vector2(0.5f, 1f);
+            var layout = _content.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(4, 10, 2, 6);
+            layout.spacing = 8f;
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            _content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        }
+
+        public void RebuildToolbar()
+        {
+            if (_toolbar == null) return;
+            for (int i = _toolbar.childCount - 1; i >= 0; i--) Destroy(_toolbar.GetChild(i).gameObject);
+            _toolButtons.Clear();
+            foreach (var tool in Views.Keys.OrderBy(t => (int)t))
+            {
+                if (Owner != null && Owner.GetAvailability(tool) == ToolAvailability.NotOffered) continue;
+                if (Owner != null && Owner.GetAvailability(tool) == ToolAvailability.LegendOnly) continue;
+                var go = DefaultControls.CreateButton(new DefaultControls.Resources());
+                go.name = "Tool" + (int)tool;
+                go.transform.SetParent(_toolbar, false);
+                var caption = go.GetComponentInChildren<Text>(true);
+                caption.text = $"D{(int)tool} {ToolLabels[(int)tool]}";
+                var button = go.GetComponent<Button>();
+                KhrDebugTheme.StyleButton(button, IsOpen(tool));
+                caption.fontSize = SemanticDebugStyle.Panel.FontSizeSmall;
+                var t = tool;
+                button.onClick.AddListener(() => SetOpen(t, !IsOpen(t)));
+                _toolButtons[tool] = button;
+            }
+        }
+
+        private void RebuildSections()
+        {
+            if (_content == null) return;
+            foreach (var entry in _built.Values)
+            {
+                entry.View.Dispose();
+                if (entry.Section != null) Destroy(entry.Section.gameObject);
+            }
+            _built.Clear();
+            if (Subject == null)
+            {
+                var empty = Section("No subject", "Nothing in this scene carries a UnityGLTF KhrCharacter hub or hint set yet.", null);
+                _built[DebugTool.Provenance] = (new EmptyView(), empty);
+                return;
+            }
+            foreach (var tool in Views.Keys.OrderBy(t => (int)t))
+            {
+                if (!IsOpen(tool)) continue;
+                if (Owner != null && Owner.GetAvailability(tool) == ToolAvailability.NotOffered) continue;
+                var view = Views[tool]();
+                string note = Owner != null ? Owner.GetNote(tool) : null;
+                var section = Section(view.Title + (string.IsNullOrEmpty(note) ? "" : $"  ({note})"), view.WhatThisIs, view.Badges);
+                view.Build(Body(section), Subject, Owner, note);
+                _built[tool] = (view, section);
+            }
+        }
+
+        private void RefreshSubjects()
+        {
+            var found = KhrDebugSubjects.Find();
+            bool changed = found.Count != _subjects.Count || found.Where((s, i) => _subjects[i] != s).Any();
+            if (!changed) return;
+            _subjects.Clear();
+            _subjects.AddRange(found);
+            if (Subject == null || !_subjects.Contains(Subject))
+            {
+                Subject = _subjects.Count > 0 ? _subjects[0] : null;
+                RebuildSections();
+            }
+            RefreshSubjectPicker();
+        }
+
+        private void RefreshSubjectPicker()
+        {
+            if (_subjectPicker == null) return;
+            _subjectPicker.ClearOptions();
+            var labels = _subjects.Select(KhrDebugSubjects.Label).ToList();
+            if (labels.Count == 0) labels.Add("(no subject yet)");
+            _subjectPicker.AddOptions(labels);
+            int index = Math.Max(0, _subjects.IndexOf(Subject));
+            _subjectPicker.SetValueWithoutNotify(index);
+            if (_subjectPicker.captionText != null) _subjectPicker.captionText.text = labels[index];
+            _subjectPicker.RefreshShownValue();
+        }
+
+        private void RefreshFooter()
+        {
+            if (_footer == null) return;
+            var credits = _subjects.Select(s => s != null ? s.GetComponent<KhrSourceJson>()?.EffectiveCredit : null);
+            var lines = DebugCredits.Footer(credits, PlayingClipNames());
+            string key = string.Join("\n", lines);
+            if (key == _footerKey) return;
+            _footerKey = key;
+            for (int i = _footer.childCount - 1; i >= 0; i--) Destroy(_footer.GetChild(i).gameObject);
+            if (lines.Count == 0) return;
+            KhrDebugTheme.Divider(_footer);
+            foreach (var line in lines)
+            {
+                var row = Row(_footer, "Credit", 6f);
+                KhrDebugTheme.Chip(row, DebugClass.Credit);
+                KhrDebugTheme.WrappingLabel(row, line, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextSecondary);
+            }
+        }
+
+        public static List<string> PlayingClipNames()
+        {
+            var names = new List<string>();
+            foreach (var animation in KhrFind.All<Animation>())
+            {
+                if (animation == null || !animation.isActiveAndEnabled || !animation.isPlaying) continue;
+                foreach (AnimationState state in animation)
+                    if (state != null && state.clip != null && animation.IsPlaying(state.name)) names.Add(state.clip.name);
+            }
+            return names;
+        }
+
+        // ── Layout helpers ─────────────────────────────────────────────
+
+        public static RectTransform Row(Transform parent, string name, float spacing)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(parent, false);
+            var h = go.GetComponent<HorizontalLayoutGroup>();
+            h.spacing = spacing;
+            h.childAlignment = TextAnchor.MiddleLeft;
+            h.childControlWidth = h.childControlHeight = true;
+            h.childForceExpandWidth = h.childForceExpandHeight = false;
+            var le = go.GetComponent<LayoutElement>();
+            le.minHeight = 20f;
+            le.flexibleWidth = 1f;
+            return rt;
+        }
+
+        public static RectTransform Column(Transform parent, string name, float spacing)
+        {
+            var go = new GameObject(name, typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(parent, false);
+            var v = go.GetComponent<VerticalLayoutGroup>();
+            v.spacing = spacing;
+            v.childControlWidth = v.childControlHeight = true;
+            v.childForceExpandWidth = true;
+            v.childForceExpandHeight = false;
+            go.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            return rt;
+        }
+
+        private RectTransform Section(string title, string whatThisIs, DebugClass[] badges)
+        {
+            var section = Column(_content, "Section", 4f);
+            var image = section.gameObject.AddComponent<Image>();
+            KhrDebugTheme.Fill(image, new Color(KhrDebugTheme.Surface.r, KhrDebugTheme.Surface.g, KhrDebugTheme.Surface.b, 0.85f), 6);
+            image.raycastTarget = false;
+            section.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(8, 8, 6, 8);
+            var header = Row(section, "Header", 6f);
+            var t = KhrDebugTheme.Label(header, title, SemanticDebugStyle.Panel.FontSize + 1, KhrDebugTheme.TextPrimary, FontStyle.Bold);
+            t.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            if (badges != null)
+                foreach (var badge in badges) KhrDebugTheme.Chip(header, badge);
+            if (!string.IsNullOrEmpty(whatThisIs))
+                KhrDebugTheme.WrappingLabel(section, whatThisIs, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted, FontStyle.Italic);
+            KhrDebugTheme.Divider(section);
+            Column(section, "Body", 3f);
+            return section;
+        }
+
+        private static RectTransform Body(RectTransform section) => (RectTransform)section.Find("Body");
+
+        private void OnDestroy()
+        {
+            foreach (var entry in _built.Values) entry.View.Dispose();
+            foreach (var view in _overlayViews.Values) view?.Dispose();
+            Draw?.Dispose();
+        }
+
+        private sealed class EmptyView : KhrDebugView
+        {
+            public override DebugTool Tool => DebugTool.Provenance;
+            public override string Title => "No subject";
+            public override string WhatThisIs => string.Empty;
+            public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note) { }
+        }
+    }
+}

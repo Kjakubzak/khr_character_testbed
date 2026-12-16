@@ -1,0 +1,63 @@
+# KHR_character semantic debug (Unity)
+
+A runtime panel and 3D overlays that show, for any glTF imported through UnityGLTF with the KHR_character
+extensions, four things kept apart:
+
+| Badge | Colour | Meaning |
+|---|---|---|
+| `FILE` | blue | What the glTF JSON says, verbatim |
+| `SPEC-CALC` | blue, outlined | A value the spec defines as a formula of the file, with its inputs named |
+| `UNITY` | reddish purple | What UnityGLTF built from the file (components, bindings, the Humanoid adapter) |
+| `POLICY` | orange | What the app chose (auto-play, gaze wiring, camera framing, host policy) |
+
+Vermillion `[X] SPEC` marks only a broken spec MUST in file data, with its spec line. Tool warnings are purple
+`[!] UNITY`. Grey is absent or ignored data. Words carry the meaning; colour and shape are second cues.
+
+The folder is self-contained: copy `KhrCharacterDebug/` into any Unity project that has UnityGLTF with the
+KHR_character runtime, Newtonsoft JSON and uGUI.
+
+## Use it in a project
+
+1. Copy this folder into `Assets/`.
+2. Import a character with UnityGLTF as usual (KHR_character import plugin enabled).
+3. Give the imported scene root its source JSON so the FILE layer can be shown:
+
+   ```csharp
+   root.AddComponent<KhrSourceJson>().SetSourceBytes(glbBytes, "character.glb");
+   // or .SetSourcePath(path)  (read on first use; only the file name is shown)
+   // or .SetSourceJson(jsonText, "character.gltf")
+   ```
+
+   Without it the UNITY and POLICY layers still work and the FILE column says the JSON was not supplied.
+4. Add `KhrCharacterSemanticDebug` to any GameObject in the scene. Press `Tab` in Play mode.
+
+Subjects are found by component: anything with a UnityGLTF `KhrCharacter` hub, `CameraHintSet`, `LookAtTargetSet`,
+`NodeVisibilityHintSet` or `PrimitiveVisibilityHintSet`.
+
+## Keys
+
+`Tab` panel · `C` camera-hint frusta · `G` look-at marker and gaze · `L` skeleton role labels · `Z` freeze live
+readouts. Keys are ignored while a text field has focus.
+
+## API
+
+| Member | Purpose |
+|---|---|
+| `KhrCharacterSemanticDebug.Show()`, `Hide()`, `Toggle()`, `Shown` | Panel visibility. Nothing is built before the first `Show()`; later it is hidden with a `CanvasGroup`, never deactivated |
+| `HandleKeys`, `ToggleKey`, `FrustaKey`, `GazeKey`, `RolesKey`, `FreezeKey`, `InputBlocked` | Built-in keys; set `HandleKeys = false` to forward your own |
+| `HiddenByHost` | Hide panel and overlays for a "hide all UI" action without losing their state |
+| `SetAvailability(DebugTool, ToolAvailability, note)` | Which tools are offered and which start open |
+| `ToggleFrusta()`, `ToggleGaze()`, `ToggleRoles()`, `ToggleFreeze()`, `Frozen` | Overlay and readout switches |
+| `Panel` (`KhrDebugPanel`): `Group`, `Subject`, `SelectSubject()`, `SetOpen()` | The canvas once built |
+| `KhrSourceJson`: `SetSourceJson`, `SetSourceBytes`, `SetSourcePath`, `Facts`, `Policy`, `Credit` | Source JSON, host-reported choices and a footer credit per subject (the footer falls back to the file's `asset.copyright`) |
+| `FileFacts.Parse` / `FromGlb`, `.Summary()` | FILE and SPEC-CALC facts; `Summary()` is the shared `khr-character-semantics/1` snapshot |
+| `ProvenanceCard.Build(...)`, `DegradedCauses.Explain(...)` | The card rows as data |
+| `KhrDebugTheme` | The panel look (rounded panels, chips, styled controls) for other uGUI panels |
+
+## Shared data
+
+`Shared~/` (ignored by the Unity importer) holds the vendored cross-tool foundation: `debug-tokens.json`
+(`khr-debug-tokens/1`, mirrored by `SemanticDebugStyle`), the `khr-character-semantics-1` snapshot schema, the
+reference summariser `x1_summary.py` and its goldens. The tests in `Tests/` check the C# copies against them. A
+golden may list `_redacted` paths whose values it stores as null (the pubchar goldens drop skeleton node names, which
+belong to the source rig); the test nulls the same values before comparing.

@@ -1,0 +1,292 @@
+{
+ "schema": "khr-character-semantics/1",
+ "specRevision": "d854c22f",
+ "tool": "reference",
+ "file": {
+  "name": "SC-FacePlus.glb",
+  "sha256": "77e6368d1809332af934b7fc8463b904ce9eeb1c3eabe7ea53e1db6fa3ca12e9"
+ },
+ "designation": {
+  "layer": "file",
+  "pointer": "/extensionsUsed",
+  "listed": true,
+  "required": false,
+  "legacyObject": false
+ },
+ "extensions": {
+  "layer": "file",
+  "used": [
+   "KHR_texture_transform",
+   "KHR_character",
+   "KHR_animation_pointer",
+   "KHR_character_expression",
+   "KHR_character_expression_morphtarget",
+   "KHR_character_expression_joint",
+   "KHR_character_expression_texture_transform",
+   "KHR_character_expression_suppression",
+   "KHR_character_expression_mapping"
+  ],
+  "required": []
+ },
+ "animations": {
+  "layer": "file",
+  "total": 9,
+  "expression": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8
+  ],
+  "referencePose": [],
+  "other": [],
+  "otherNames": []
+ },
+ "expressions": {
+  "layer": "file",
+  "count": 9,
+  "items": [
+   {
+    "index": 0,
+    "name": "jawOpen",
+    "animation": 0,
+    "kinds": [
+     "morphtarget",
+     "joint"
+    ],
+    "channels": {
+     "morphtarget": [
+      0
+     ],
+     "joint": [
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/0",
+    "specCalc": {
+     "T": 1.0,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 1,
+    "name": "blink",
+    "animation": 1,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/1",
+    "specCalc": {
+     "T": 1.0,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 2,
+    "name": "lookLeft",
+    "animation": 2,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/2",
+    "specCalc": {
+     "T": 1.0,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 3,
+    "name": "lookRight",
+    "animation": 3,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/3",
+    "specCalc": {
+     "T": 1.0,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 4,
+    "name": "lookUp",
+    "animation": 4,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/4",
+    "specCalc": {
+     "T": 1.0,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 5,
+    "name": "lookDown",
+    "animation": 5,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/5",
+    "specCalc": {
+     "T": 1.0,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 6,
+    "name": "aa",
+    "animation": 6,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/6",
+    "specCalc": {
+     "T": 1.0,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 7,
+    "name": "happy",
+    "animation": 7,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0
+     ]
+    },
+    "suppressions": [
+     {
+      "target": 6,
+      "type": "blend"
+     }
+    ],
+    "pointer": "/extensions/KHR_character_expression/expressions/7",
+    "specCalc": {
+     "T": 1.0,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 8,
+    "name": "texFx",
+    "animation": 8,
+    "kinds": [
+     "texture_transform"
+    ],
+    "channels": {
+     "texture_transform": [
+      0
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/8",
+    "specCalc": {
+     "T": 1.0,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   }
+  ]
+ },
+ "expressionMappings": {
+  "layer": "file",
+  "items": [
+   {
+    "set": "demo_v1",
+    "pointer": "/extensions/KHR_character_expression_mapping/expressionSetMappings/demo_v1",
+    "inputs": [
+     {
+      "name": "Smile",
+      "sources": [
+       {
+        "expression": 7,
+        "weight": 1.0
+       },
+       {
+        "expression": 6,
+        "weight": 0.5
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "skeletonMappings": {
+  "layer": "file",
+  "items": []
+ },
+ "referencePoses": {
+  "layer": "file",
+  "items": []
+ },
+ "cameraHints": {
+  "layer": "file",
+  "items": []
+ },
+ "lookAtMarkers": {
+  "layer": "file",
+  "items": []
+ },
+ "nodeVisibilityHints": {
+  "layer": "file",
+  "items": []
+ },
+ "primitiveVisibilityHints": {
+  "layer": "file",
+  "items": []
+ },
+ "derived": [],
+ "policy": [],
+ "notes": [
+  {
+   "text": "How expression results combine with other writers is left to the host",
+   "specRef": "KHR_character_expression:264"
+  }
+ ],
+ "issues": []
+}

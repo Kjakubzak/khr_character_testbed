@@ -1,0 +1,231 @@
+{
+ "schema": "khr-character-semantics/1",
+ "specRevision": "d854c22f",
+ "tool": "reference",
+ "file": {
+  "name": "proxy.glb",
+  "sha256": "927033f607c08ebb14e1f80db2ec8eb56c9d7cf0f8e2c6b8aeab97fb425acb6c"
+ },
+ "designation": {
+  "layer": "file",
+  "pointer": "/extensionsUsed",
+  "listed": true,
+  "required": false,
+  "legacyObject": false
+ },
+ "extensions": {
+  "layer": "file",
+  "used": [
+   "KHR_character_reference_pose",
+   "KHR_character",
+   "KHR_character_skeleton_mapping"
+  ],
+  "required": []
+ },
+ "animations": {
+  "layer": "file",
+  "total": 2,
+  "expression": [],
+  "referencePose": [
+   0
+  ],
+  "other": [
+   1
+  ],
+  "otherNames": [
+   "Neutral_ID"
+  ]
+ },
+ "expressions": {
+  "layer": "file",
+  "count": 0,
+  "items": []
+ },
+ "expressionMappings": {
+  "layer": "file",
+  "items": []
+ },
+ "skeletonMappings": {
+  "layer": "file",
+  "items": [
+   {
+    "set": "vrm1_humanoid",
+    "pointer": "/extensions/KHR_character_skeleton_mapping/skeletalRigMappings/vrm1_humanoid",
+    "roles": [
+     {
+      "role": "chest",
+      "node": 2,
+      "nodeName": "chest"
+     },
+     {
+      "role": "head",
+      "node": 5,
+      "nodeName": "head"
+     },
+     {
+      "role": "hips",
+      "node": 0,
+      "nodeName": "hips"
+     },
+     {
+      "role": "leftFoot",
+      "node": 17,
+      "nodeName": "leftFoot"
+     },
+     {
+      "role": "leftHand",
+      "node": 10,
+      "nodeName": "leftHand"
+     },
+     {
+      "role": "leftLowerArm",
+      "node": 9,
+      "nodeName": "leftLowerArm"
+     },
+     {
+      "role": "leftLowerLeg",
+      "node": 16,
+      "nodeName": "leftLowerLeg"
+     },
+     {
+      "role": "leftMiddleDistal",
+      "node": 13,
+      "nodeName": "leftMiddleDistal"
+     },
+     {
+      "role": "leftMiddleIntermediate",
+      "node": 12,
+      "nodeName": "leftMiddleIntermediate"
+     },
+     {
+      "role": "leftMiddleProximal",
+      "node": 11,
+      "nodeName": "leftMiddleProximal"
+     },
+     {
+      "role": "leftShoulder",
+      "node": 7,
+      "nodeName": "leftShoulder"
+     },
+     {
+      "role": "leftToes",
+      "node": 18,
+      "nodeName": "leftToes"
+     },
+     {
+      "role": "leftUpperArm",
+      "node": 8,
+      "nodeName": "leftUpperArm"
+     },
+     {
+      "role": "leftUpperLeg",
+      "node": 15,
+      "nodeName": "leftUpperLeg"
+     },
+     {
+      "role": "neck",
+      "node": 4,
+      "nodeName": "neck"
+     },
+     {
+      "role": "rightFoot",
+      "node": 30,
+      "nodeName": "rightFoot"
+     },
+     {
+      "role": "rightHand",
+      "node": 23,
+      "nodeName": "rightHand"
+     },
+     {
+      "role": "rightLowerArm",
+      "node": 22,
+      "nodeName": "rightLowerArm"
+     },
+     {
+      "role": "rightLowerLeg",
+      "node": 29,
+      "nodeName": "rightLowerLeg"
+     },
+     {
+      "role": "rightMiddleDistal",
+      "node": 26,
+      "nodeName": "rightMiddleDistal"
+     },
+     {
+      "role": "rightMiddleIntermediate",
+      "node": 25,
+      "nodeName": "rightMiddleIntermediate"
+     },
+     {
+      "role": "rightMiddleProximal",
+      "node": 24,
+      "nodeName": "rightMiddleProximal"
+     },
+     {
+      "role": "rightShoulder",
+      "node": 20,
+      "nodeName": "rightShoulder"
+     },
+     {
+      "role": "rightToes",
+      "node": 31,
+      "nodeName": "rightToes"
+     },
+     {
+      "role": "rightUpperArm",
+      "node": 21,
+      "nodeName": "rightUpperArm"
+     },
+     {
+      "role": "rightUpperLeg",
+      "node": 28,
+      "nodeName": "rightUpperLeg"
+     },
+     {
+      "role": "spine",
+      "node": 1,
+      "nodeName": "spine"
+     },
+     {
+      "role": "upperChest",
+      "node": 3,
+      "nodeName": "upperChest"
+     }
+    ]
+   }
+  ]
+ },
+ "referencePoses": {
+  "layer": "file",
+  "items": [
+   {
+    "animation": 0,
+    "name": "t_pose",
+    "poseType": "t_pose",
+    "targetNodes": 33,
+    "pointer": "/animations/0/extensions/KHR_character_reference_pose"
+   }
+  ]
+ },
+ "cameraHints": {
+  "layer": "file",
+  "items": []
+ },
+ "lookAtMarkers": {
+  "layer": "file",
+  "items": []
+ },
+ "nodeVisibilityHints": {
+  "layer": "file",
+  "items": []
+ },
+ "primitiveVisibilityHints": {
+  "layer": "file",
+  "items": []
+ },
+ "derived": [],
+ "policy": [],
+ "notes": [],
+ "issues": []
+}
