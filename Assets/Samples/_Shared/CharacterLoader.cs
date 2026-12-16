@@ -557,8 +557,20 @@ namespace Samples.Shared
         /// Studios, CC BY-SA 4.0), listed in the pickers as <c>Characters: pubchar</c>.</summary>
         public const string FeaturedCharacterRelativePath = "pubchar/pubchar.glb";
 
+        /// <summary>Characters listed first in every Character picker, in this order, under "Demo default": the
+        /// featured character, then its ARKit-named variant. Paths are relative to <c>SampleAssets/Characters</c>.</summary>
+        public static readonly string[] PinnedCharacterRelativePaths =
+        {
+            FeaturedCharacterRelativePath,
+            "pubchar_arkit/pubchar_arkit.glb",
+        };
+
         /// <summary>Absolute path of the featured character, under the same root as the Characters picker source.</summary>
         public static string FeaturedAbsolutePath => Path.Combine(DefaultCharactersDirectory, FeaturedCharacterRelativePath);
+
+        /// <summary>Absolute path of a character under the Characters picker source's root (see
+        /// <see cref="PinnedCharacterRelativePaths"/>).</summary>
+        public static string CharacterAbsolutePath(string relativePath) => Path.Combine(DefaultCharactersDirectory, relativePath);
 
         /// <summary>
         /// True when <see cref="LoadDemoCharacterAsync"/> loads the featured character: tests aren't forcing synthetic

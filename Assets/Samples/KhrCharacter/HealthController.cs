@@ -45,10 +45,15 @@ namespace Samples.Characters
             _ui.AddLabel("Pick a character to see the tri-state vary: SC-Partial omits capabilities; " +
                          "SC-Degraded's mapping is missing a Unity Humanoid adapter-required role.");
 
+            // "Demo default", then the pinned characters, then this demo's capability fixtures, then the rest.
             _choices.Clear();
-            foreach (var c in Choices)
-                _choices.Add((c.Label, c.File == null ? null : CharacterLoader.SyntheticPath(c.File)));
-            foreach (var entry in CharacterPicker.Entries())
+            var entries = CharacterPicker.Entries();
+            _choices.Add((Choices[0].Label, null));
+            foreach (var entry in entries)
+                if (CharacterPicker.IsPinned(entry.Path)) _choices.Add(entry);
+            for (int i = 1; i < Choices.Length; i++)
+                _choices.Add((Choices[i].Label, Choices[i].File == null ? null : CharacterLoader.SyntheticPath(Choices[i].File)));
+            foreach (var entry in entries)
                 if (!_choices.Exists(c => string.Equals(c.Path, entry.Path, System.StringComparison.Ordinal)))
                     _choices.Add(entry);
 
