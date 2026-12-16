@@ -78,7 +78,7 @@ namespace Samples.Characters
             await WireLoaded(CharacterLoader.LoadAsync(BodyGlbPath, bodyRoot.transform), WireCameraHints);
             if (this == null) return; // scene changed / object destroyed mid-import
 
-            Caveats.Render(_ui, Caveats.WithHeroStatus(Caveat.Draft, Caveat.CameraProjectionOffWire, Caveat.EyeAimNonSpec));
+            Caveats.Render(_ui, Caveats.WithHeroStatusFor(FaceGlbPath, Caveat.Draft, Caveat.CameraProjectionOffWire, Caveat.EyeAimNonSpec));
             // Back-to-Hub is guaranteed by DemoControllerBase (armed in CreatePanel).
         }
 

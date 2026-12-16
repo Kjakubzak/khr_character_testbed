@@ -92,20 +92,29 @@ namespace Samples.Shared
 
         /// <summary>
         /// <paramref name="caveats"/>, plus <see cref="Caveat.HeroPendingReexport"/> while
-        /// <see cref="CharacterLoader.HeroNeedsReexport"/>, for demos that load or offer the hero. When the demo's
-        /// default load is the featured character (nothing picked), the hero caveats are dropped: the hero is not on screen.
+        /// <see cref="CharacterLoader.HeroNeedsReexport"/>, for demos that load or offer the hero.
         /// </summary>
         public static Caveat[] WithHeroStatus(params Caveat[] caveats)
         {
             var list = new List<Caveat>(caveats ?? System.Array.Empty<Caveat>());
-            if (string.IsNullOrEmpty(CharacterPicker.Selected) && CharacterLoader.WouldLoadFeatured)
-            {
-                list.Remove(Caveat.HeroNonCommercial);
-                list.Remove(Caveat.HeroPendingReexport);
-                return list.ToArray();
-            }
             if (CharacterLoader.HeroNeedsReexport && !list.Contains(Caveat.HeroPendingReexport))
                 list.Add(Caveat.HeroPendingReexport);
+            return list.ToArray();
+        }
+
+        /// <summary>
+        /// <see cref="WithHeroStatus"/> for a demo that loads its default through
+        /// <see cref="CharacterLoader.LoadDemoCharacterAsync"/> and reloads its scene to change character.
+        /// <paramref name="resolvedPath"/> is the demo's path after <see cref="CharacterPicker.ResolvePath"/>; when it
+        /// is empty and that default is the featured character, the hero is not on screen, so the hero caveats are dropped.
+        /// </summary>
+        public static Caveat[] WithHeroStatusFor(string resolvedPath, params Caveat[] caveats)
+        {
+            if (!string.IsNullOrEmpty(resolvedPath) || !CharacterLoader.WouldLoadFeatured)
+                return WithHeroStatus(caveats);
+            var list = new List<Caveat>(caveats ?? System.Array.Empty<Caveat>());
+            list.Remove(Caveat.HeroNonCommercial);
+            list.Remove(Caveat.HeroPendingReexport);
             return list.ToArray();
         }
 
