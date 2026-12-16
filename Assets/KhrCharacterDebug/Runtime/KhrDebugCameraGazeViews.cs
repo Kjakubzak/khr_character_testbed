@@ -1,0 +1,327 @@
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using UnityGLTF.KhrCharacter;
+
+namespace KhrCharacterDebug
+{
+    internal static class DebugColors
+    {
+        public static Color File => SemanticDebugStyle.TextColor(DebugClass.File);
+        public static Color Unity => SemanticDebugStyle.TextColor(DebugClass.Derived);
+        public static Color Policy => SemanticDebugStyle.TextColor(DebugClass.Policy);
+        public static Color Absent => SemanticDebugStyle.TextColor(DebugClass.Absent);
+    }
+
+    /// <summary>U-D4: each camera hint as the file defines it, at the hint node's initial pose, against the app's camera.</summary>
+    public sealed class CameraHintsView : KhrDebugView
+    {
+        public override DebugTool Tool => DebugTool.CameraHints;
+        public override string Title => "Camera hints";
+        public override string WhatThisIs =>
+            "Where each hint puts a camera and which lens the file gives it, next to the camera this app actually uses. Hints advise; they never move the camera.";
+        public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.Derived, DebugClass.Policy };
+
+        private static bool _appliedFileProjection;
+        private Text _sampleRow;
+        private Text _mainLens;
+        private Text _viewMatrixRow;
+
+        public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
+        {
+            var file = KhrSourceJson.FactsFor(subject);
+            var set = subject.GetComponent<CameraHintSet>() ?? subject.GetComponentInChildren<CameraHintSet>(true);
+            var hints = file != null ? file.CameraHints : null;
+            if ((hints == null || hints.Count == 0) && (set == null || set.Hints.Count == 0))
+            {
+                ClassRow(body, DebugClass.Absent, "No camera hints in this subject");
+            }
+            else if (hints == null)
+            {
+                ClassRow(body, DebugClass.Absent, "No source JSON: showing UnityGLTF's hint list only");
+                foreach (var hint in set.Hints)
+                    ClassRow(body, DebugClass.Derived, $"node {hint.NodeIndex} · role {hint.Role} · " + (hint.Projection != null ? "projection bound" : "no projection bound"));
+            }
+            else
+            {
+                CameraHint selected = null;
+                if (set != null) set.TrySelectDefaultView(out selected);
+                foreach (var fact in hints)
+                {
+                    var runtime = set?.Hints.FirstOrDefault(h => h.NodeIndex == fact.Node);
+                    var block = KhrDebugPanel.Column(body, "Hint" + fact.Node, 2f);
+                    ClassRow(block, DebugClass.File, $"{fact.DisplayName} · role {fact.Role} · node {fact.Node}");
+                    if (fact.Role == CameraHintRoles.DefaultView)
+                        ClassRow(block, DebugClass.Host, "default_view: a SHOULD for automatic choice only (CAM:103-107)");
+                    if (selected != null && runtime == selected)
+                        ClassRow(block, DebugClass.Derived, "UnityGLTF's automatic pick (TrySelectDefaultView): this hint");
+                    if (fact.Camera.HasValue)
+                        ClassRow(block, DebugClass.File, $"camera {fact.Camera.Value}: {CameraHintAudit.Lens(file.Camera(fact.Camera.Value))}");
+                    var audit = CameraHintAudit.Classify(fact.Camera, fact.NodeCamera, runtime?.Projection != null);
+                    ClassRow(block, audit.Class, audit.Text);
+                    if (fact.TargetNode.HasValue && fact.TargetNode != fact.Node)
+                        ClassRow(block, DebugClass.SpecCalc,
+                            $"subject point; does not orient the camera (CAM:68-72): node {fact.TargetNode} \"{file.NodeName(fact.TargetNode.Value)}\"");
+                    if (fact.Camera.HasValue)
+                    {
+                        var camera = file.Camera(fact.Camera.Value);
+                        ActionButton(block, "Apply this file projection to Main Camera (app adaptation)", () => ApplyProjection(camera));
+                    }
+                }
+            }
+            _sampleRow = ClassRow(body, DebugClass.Policy, string.Empty);
+            _mainLens = ClassRow(body, DebugClass.Policy, string.Empty);
+            _viewMatrixRow = ClassRow(body, DebugClass.Policy, string.Empty);
+            SlowRefresh();
+        }
+
+        public static void ActionButton(Transform parent, string label, UnityEngine.Events.UnityAction onClick)
+        {
+            var go = DefaultControls.CreateButton(new DefaultControls.Resources());
+            go.transform.SetParent(parent, false);
+            go.GetComponentInChildren<Text>(true).text = label;
+            go.AddComponent<LayoutElement>().minHeight = 22f;
+            var button = go.GetComponent<Button>();
+            KhrDebugTheme.StyleButton(button);
+            button.colors = KhrDebugTheme.Block(Color.Lerp(DebugColors.Policy, KhrDebugTheme.Background, 0.55f),
+                Color.Lerp(DebugColors.Policy, KhrDebugTheme.Background, 0.3f), DebugColors.Policy);
+            foreach (var t in go.GetComponentsInChildren<Text>(true)) t.fontSize = SemanticDebugStyle.Panel.FontSizeSmall;
+            button.onClick.AddListener(onClick);
+        }
+
+        private static void ApplyProjection(CameraFact camera)
+        {
+            var cam = Camera.main;
+            if (cam == null || camera == null) return;
+            cam.orthographic = camera.Type == "orthographic";
+            if (cam.orthographic) cam.orthographicSize = (float)(camera.Ymag ?? cam.orthographicSize);
+            else if (camera.Yfov.HasValue) cam.fieldOfView = (float)(camera.Yfov.Value * Mathf.Rad2Deg);
+            if (camera.Znear.HasValue) cam.nearClipPlane = (float)camera.Znear.Value;
+            if (camera.Zfar.HasValue) cam.farClipPlane = (float)camera.Zfar.Value;
+            _appliedFileProjection = true;
+        }
+
+        public override void SlowRefresh()
+        {
+            if (_sampleRow == null) return;
+            _sampleRow.text = CameraHintAudit.SampleProjection(_appliedFileProjection).Text;
+            var cam = Camera.main;
+            _mainLens.text = cam == null ? "No Main Camera in this scene"
+                : cam.orthographic ? $"Main Camera lens: orthographic, size {cam.orthographicSize.ToString("0.000", CultureInfo.InvariantCulture)}"
+                : $"Main Camera lens: perspective, fov {cam.fieldOfView.ToString("0.0", CultureInfo.InvariantCulture)}°";
+            _viewMatrixRow.text = cam != null && ViewMatrixOverridden(cam)
+                ? "Main Camera's view matrix is set directly, so aiming its Transform has no visible effect"
+                : "Main Camera follows its Transform";
+        }
+
+        public static bool ViewMatrixOverridden(Camera cam)
+        {
+            var fromTransform = Matrix4x4.Scale(new Vector3(1f, 1f, -1f)) * cam.transform.worldToLocalMatrix;
+            var actual = cam.worldToCameraMatrix;
+            for (int i = 0; i < 16; i++)
+                if (Mathf.Abs(fromTransform[i] - actual[i]) > 1e-3f) return true;
+            return false;
+        }
+
+        public override void DrawWorld(KhrDebugDraw draw, GameObject subject, KhrCharacterSemanticDebug owner)
+        {
+            if (owner == null || !owner.ShowFrusta) return;
+            var set = subject.GetComponent<CameraHintSet>() ?? subject.GetComponentInChildren<CameraHintSet>(true);
+            var file = KhrSourceJson.FactsFor(subject);
+            float aspect = Camera.main != null ? Camera.main.aspect : 16f / 9f;
+            if (set != null)
+                foreach (var hint in set.Hints)
+                {
+                    if (hint?.Node == null) continue;
+                    var root = hint.Node != set.transform && hint.Node.IsChildOf(set.transform) ? set.transform : null;
+                    if (!set.TryGetInitialCameraFrame(hint, root, out var frame)) continue;
+                    var placed = root != null ? root.localToWorldMatrix * frame : frame;
+                    Vector3 origin = placed.GetColumn(3);
+                    Vector3 forward = -(Vector3)placed.GetColumn(2);
+                    Vector3 up = placed.GetColumn(1);
+                    var fact = file?.CameraHints.FirstOrDefault(h => h.Node == hint.NodeIndex);
+                    string name = fact != null ? fact.DisplayName : DisplayNames.CameraHint(hint.Label, null, hint.Role);
+                    var camera = fact?.Camera != null ? file.Camera(fact.Camera.Value) : null;
+                    if (camera != null)
+                    {
+                        bool ortho = camera.Type == "orthographic";
+                        float a = camera.AspectRatio.HasValue ? (float)camera.AspectRatio.Value : aspect;
+                        var corners = FrustumMath.Corners(origin, forward, up, ortho, camera.Yfov ?? 0.8, camera.Ymag ?? 1, camera.Xmag ?? 0, a, 0.35f);
+                        Frustum(draw, origin, corners, DebugColors.File, ortho, forward);
+                        draw.Label(origin, $"{name} ({CameraHintAudit.Lens(camera)})", DebugColors.File);
+                    }
+                    else
+                    {
+                        draw.Line(origin, origin + forward * 0.25f, DebugColors.File, 0.006f);
+                        draw.Label(origin, $"{name}: no projection in file", DebugColors.File);
+                    }
+                    draw.Circle(origin, 0.025f, DebugColors.File);
+                    if (CameraHintSet.TryGetSubjectPoint(hint, out var point))
+                    {
+                        draw.Circle(point, 0.04f, DebugColors.File, 0.004f, dashed: true);
+                        draw.Line(origin, point, DebugColors.File, 0.003f, dashed: true);
+                        draw.Label(point, "subject point (does not orient the camera)", DebugColors.File);
+                    }
+                }
+            var main = Camera.main;
+            if (main != null)
+            {
+                var inverse = main.worldToCameraMatrix.inverse;
+                Vector3 origin = inverse.MultiplyPoint(Vector3.zero);
+                Vector3 forward = inverse.MultiplyVector(Vector3.back);
+                Vector3 up = inverse.MultiplyVector(Vector3.up);
+                var corners = FrustumMath.Corners(origin, forward, up, main.orthographic, main.fieldOfView * Mathf.Deg2Rad,
+                    main.orthographicSize, main.orthographicSize * main.aspect, main.aspect, 0.5f);
+                Frustum(draw, origin, corners, DebugColors.Policy, main.orthographic, forward);
+            }
+        }
+
+        private static void Frustum(KhrDebugDraw draw, Vector3 origin, Vector3[] corners, Color color, bool ortho, Vector3 forward)
+        {
+            draw.Polyline(corners, color, 0.004f, false, true);
+            for (int i = 0; i < 4; i++)
+                draw.Line(ortho ? corners[i] - forward.normalized * 0.35f : origin, corners[i], color, 0.003f);
+        }
+    }
+
+    /// <summary>U-D5: the file's passive look-at markers next to the Unity gaze adapter the app configured.</summary>
+    public sealed class GazeView : KhrDebugView
+    {
+        public override DebugTool Tool => DebugTool.Gaze;
+        public override string Title => "Look-at markers and gaze";
+        public override string WhatThisIs =>
+            "Where the file marks points of interest, and what the Unity gaze adapter is doing. The two are not linked by the spec.";
+        public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.Derived, DebugClass.Policy };
+
+        private GameObject _subject;
+        private GazeSolver _gaze;
+        private ExpressionController _controller;
+        private Text _angles;
+        private readonly List<(GazeWire Wire, Text Row)> _wires = new List<(GazeWire, Text)>();
+
+        public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
+        {
+            _subject = subject;
+            var file = KhrSourceJson.FactsFor(subject);
+            var markers = file != null ? file.LookAtMarkers : null;
+            var set = subject.GetComponent<LookAtTargetSet>() ?? subject.GetComponentInChildren<LookAtTargetSet>(true);
+            if (markers != null && markers.Count > 0)
+            {
+                foreach (var marker in markers)
+                    ClassRow(body, DebugClass.File, $"marker node {marker.Node} \"{marker.NodeName}\"" + (marker.Hint != null ? $" · hint {marker.Hint}" : string.Empty));
+                Note(body, "A passive point: its rotation and scale carry no meaning (LA:47-53), and it does not cause eye movement (LA:110).");
+            }
+            else if (set != null && set.Targets.Count > 0)
+            {
+                foreach (var target in set.Targets)
+                    ClassRow(body, DebugClass.Derived, $"UnityGLTF marker \"{(target.Node != null ? target.Node.name : "?")}\"" + (target.Hint != null ? $" · hint {target.Hint}" : string.Empty));
+            }
+            else
+            {
+                ClassRow(body, DebugClass.Absent, "No look-at markers in this subject");
+            }
+
+            _gaze = subject.GetComponentInChildren<GazeSolver>(true);
+            _controller = subject.GetComponentInChildren<ExpressionController>(true);
+            if (_gaze == null)
+            {
+                ClassRow(body, DebugClass.Absent, "No gaze adapter on this subject (the spec requires none)");
+                return;
+            }
+            var chips = KhrDebugPanel.Row(body, "GazeBadges", 4f);
+            KhrDebugTheme.Chip(chips, DebugClass.Derived);
+            KhrDebugTheme.Chip(chips, DebugClass.Policy);
+            KhrDebugTheme.WrappingLabel(chips, "UNITY adapter (GazeSolver), configured by this app; not spec", SemanticDebugStyle.Panel.FontSize, DebugColors.Unity);
+            ClassRow(body, DebugClass.Policy, $"mode {_gaze.Mode}, weight {_gaze.Weight.ToString("0.00", CultureInfo.InvariantCulture)}, 90° saturation");
+            _angles = ClassRow(body, DebugClass.Derived, string.Empty);
+            var names = new List<string>();
+            if (file != null) names.AddRange(file.Expressions.Select(e => e.Name));
+            else if (_controller != null) names.AddRange(_controller.Expressions.Select(h => h.Name));
+            foreach (var wire in GazeMath.Wiring(new[] { _gaze.LookLeft, _gaze.LookRight, _gaze.LookUp, _gaze.LookDown }, names))
+                _wires.Add((wire, ClassRow(body, wire.Index >= 0 ? DebugClass.Derived : DebugClass.Warning, wire.Text)));
+            Note(body, "A name that resolves to no expression is skipped silently by the adapter, so it is listed here.");
+            LiveRefresh();
+        }
+
+        private bool TryFrame(out Transform frame, out Vector3 target)
+        {
+            frame = null;
+            target = default;
+            if (_gaze == null) return false;
+            Transform head = null;
+            var skeleton = _subject.GetComponent<SkeletonMap>();
+            if (skeleton != null) skeleton.TryGetBone("head", out head);
+            frame = _gaze.ReferenceFrame != null ? _gaze.ReferenceFrame : head != null ? head : _gaze.transform;
+            switch (_gaze.Mode)
+            {
+                case GazeSolver.LookAtMode.Camera:
+                    var cam = _gaze.TargetCamera != null ? _gaze.TargetCamera : Camera.main;
+                    if (cam == null) return false;
+                    target = cam.transform.position;
+                    return true;
+                case GazeSolver.LookAtMode.CustomTarget:
+                    if (_gaze.Target == null) return false;
+                    target = _gaze.Target.position;
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        public override void LiveRefresh()
+        {
+            if (_gaze == null || _angles == null) return;
+            if (!TryFrame(out var frame, out var target))
+            {
+                _angles.text = $"no target in mode {_gaze.Mode}: the adapter writes nothing";
+                return;
+            }
+            var (yaw, pitch) = GazeMath.YawPitch(frame.InverseTransformDirection(target - frame.position));
+            var o = GazeMath.Outputs(yaw, pitch, _gaze.Weight);
+            _angles.text = $"yaw {(yaw * Mathf.Rad2Deg).ToString("0.0", CultureInfo.InvariantCulture)}°  pitch {(pitch * Mathf.Rad2Deg).ToString("0.0", CultureInfo.InvariantCulture)}°  (GazeSolver locals, recomputed)";
+            var outputs = new[] { o.LookLeft, o.LookRight, o.LookUp, o.LookDown };
+            for (int i = 0; i < _wires.Count && i < 4; i++)
+            {
+                var (wire, row) = _wires[i];
+                string u = wire.Index >= 0 && _controller?.Snapshot != null && wire.Index < _controller.Snapshot.U.Count
+                    ? "  u " + SuppressionMath.F2(_controller.Snapshot.U[wire.Index]) : string.Empty;
+                row.text = $"{wire.Text}  output {SuppressionMath.F2(outputs[i])}{u}";
+            }
+        }
+
+        public override void DrawWorld(KhrDebugDraw draw, GameObject subject, KhrCharacterSemanticDebug owner)
+        {
+            if (owner == null || !owner.ShowGaze) return;
+            _subject = subject;
+            var set = subject.GetComponent<LookAtTargetSet>() ?? subject.GetComponentInChildren<LookAtTargetSet>(true);
+            var file = KhrSourceJson.FactsFor(subject);
+            Vector3? marker = null;
+            if (set != null)
+                for (int i = 0; i < set.Targets.Count; i++)
+                {
+                    if (!LookAtTargetSet.TryGetTargetPoint(set.Targets[i], out var point)) continue;
+                    marker = marker ?? point;
+                    draw.Circle(point, 0.035f, DebugColors.File, 0.004f);
+                    // UnityGLTF keeps the markers in node order, which is the file's order.
+                    string name = file != null && i < file.LookAtMarkers.Count ? file.LookAtMarkers[i].NodeName : null;
+                    draw.Label(point, "look-at marker (passive point)" + (name != null ? $" \"{name}\"" : string.Empty), DebugColors.File);
+                }
+            if (_gaze == null) _gaze = subject.GetComponentInChildren<GazeSolver>(true);
+            if (!TryFrame(out var frame, out var gazeTarget)) return;
+            draw.Triangle(gazeTarget, 0.04f, DebugColors.Policy);
+            draw.Label(gazeTarget, "gaze target (this app)", DebugColors.Policy);
+            float axis = 0.08f;
+            draw.Line(frame.position, frame.position + frame.right * axis, DebugColors.Unity, 0.003f);
+            draw.Line(frame.position, frame.position + frame.up * axis, DebugColors.Unity, 0.003f);
+            draw.Line(frame.position, frame.position + frame.forward * axis * 1.5f, DebugColors.Unity, 0.004f);
+            draw.Line(frame.position, gazeTarget, DebugColors.Unity, 0.002f, dashed: true);
+            if (marker.HasValue)
+            {
+                draw.Line(marker.Value, gazeTarget, DebugColors.Absent, 0.002f, dashed: true);
+                draw.Label((marker.Value + gazeTarget) * 0.5f, "not linked", DebugColors.Absent);
+            }
+        }
+    }
+}

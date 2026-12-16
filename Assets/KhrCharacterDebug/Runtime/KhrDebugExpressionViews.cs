@@ -263,7 +263,10 @@ namespace KhrCharacterDebug
             button.onClick.AddListener(() =>
             {
                 SuppressionGraphView.Focus = index;
-                _owner?.Panel?.SetOpen(DebugTool.SuppressionGraph, true);
+                var panel = _owner != null ? _owner.Panel : null;
+                if (panel == null) return;
+                panel.SetOpen(DebugTool.SuppressionGraph, false);
+                panel.SetOpen(DebugTool.SuppressionGraph, true);
             });
         }
 

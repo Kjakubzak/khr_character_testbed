@@ -23,6 +23,8 @@ namespace KhrCharacterDebug
             { DebugTool.Provenance, () => new ProvenanceView() },
             { DebugTool.ExpressionTable, () => new ExpressionTableView() },
             { DebugTool.SuppressionGraph, () => new SuppressionGraphView() },
+            { DebugTool.CameraHints, () => new CameraHintsView() },
+            { DebugTool.Gaze, () => new GazeView() },
         };
 
         private static readonly string[] ToolLabels = { "", "Card", "Expressions", "Suppression", "Cameras", "Gaze", "Skeleton", "Writers" };
@@ -66,9 +68,21 @@ namespace KhrCharacterDebug
 
         public void SetOpen(DebugTool tool, bool open)
         {
+            if (IsOpen(tool) == open) return;
             _open[tool] = open;
-            RebuildSections();
+            if (open) TurnOnOverlay(tool);
+            if (open) OpenSection(tool);
+            else CloseSection(tool);
             RebuildToolbar();
+        }
+
+        // Opening a tool shows its 3D overlay; its key hides it again.
+        private void TurnOnOverlay(DebugTool tool)
+        {
+            if (Owner == null) return;
+            if (tool == DebugTool.CameraHints) Owner.ShowFrusta = true;
+            if (tool == DebugTool.Gaze) Owner.ShowGaze = true;
+            if (tool == DebugTool.SkeletonRoles) Owner.ShowRoles = true;
         }
 
         public void SelectSubject(GameObject subject)
@@ -200,7 +214,10 @@ namespace KhrCharacterDebug
             grip.gameObject.AddComponent<KhrPanelDrag>().Init(PanelRect, KhrPanelDrag.DragMode.Resize);
 
             foreach (DebugTool tool in Enum.GetValues(typeof(DebugTool)))
+            {
                 _open[tool] = Owner == null ? tool == DebugTool.Provenance : Owner.GetAvailability(tool) == ToolAvailability.OnByDefault;
+                if (_open[tool]) TurnOnOverlay(tool);
+            }
 
             RefreshSubjects();
             if (Subject == null && _subjects.Count > 0) Subject = _subjects[0];
@@ -311,15 +328,27 @@ namespace KhrCharacterDebug
                 return;
             }
             foreach (var tool in Views.Keys.OrderBy(t => (int)t))
-            {
-                if (!IsOpen(tool)) continue;
-                if (Owner != null && Owner.GetAvailability(tool) == ToolAvailability.NotOffered) continue;
-                var view = Views[tool]();
-                string note = Owner != null ? Owner.GetNote(tool) : null;
-                var section = Section(view.Title + (string.IsNullOrEmpty(note) ? "" : $"  ({note})"), view.WhatThisIs, view.Badges);
-                view.Build(Body(section), Subject, Owner, note);
-                _built[tool] = (view, section);
-            }
+                if (IsOpen(tool)) OpenSection(tool);
+        }
+
+        private void OpenSection(DebugTool tool)
+        {
+            if (_content == null || Subject == null || _built.ContainsKey(tool) || !Views.ContainsKey(tool)) return;
+            if (Owner != null && Owner.GetAvailability(tool) == ToolAvailability.NotOffered) return;
+            var view = Views[tool]();
+            string note = Owner != null ? Owner.GetNote(tool) : null;
+            var section = Section(view.Title + (string.IsNullOrEmpty(note) ? "" : $"  ({note})"), view.WhatThisIs, view.Badges);
+            section.SetSiblingIndex(_built.Keys.Count(t => t < tool));
+            view.Build(Body(section), Subject, Owner, note);
+            _built[tool] = (view, section);
+        }
+
+        private void CloseSection(DebugTool tool)
+        {
+            if (!_built.TryGetValue(tool, out var entry)) return;
+            entry.View.Dispose();
+            if (entry.Section != null) Destroy(entry.Section.gameObject);
+            _built.Remove(tool);
         }
 
         private void RefreshSubjects()
