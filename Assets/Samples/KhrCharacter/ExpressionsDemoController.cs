@@ -73,6 +73,7 @@ namespace Samples.Characters
             {
                 CharacterPicker.AddReloadingPicker(panel.Ui, GlbPath, _pickNotice);
                 panel.Ui.AddLabel(CharacterPicker.Blurb(GlbPath, usingHero, fallbackDisplay));
+                CharacterClipPicker.Add(panel.Ui, scene, CharacterLoader.LastLoadedSourcePath);
             }
             Caveats.Render(panel.Ui, Caveats.WithHeroStatusFor(GlbPath, Caveat.Draft, Caveat.HostDefinedWriterMix));
 

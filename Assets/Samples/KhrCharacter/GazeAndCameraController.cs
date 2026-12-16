@@ -243,6 +243,8 @@ namespace Samples.Characters
             _gaze.Target = _gazeTarget;
             _gaze.Weight = 1f;
             WireLookNamesFromMapping(hub);
+            // Runs before SC-Body loads, so LastLoadedSourcePath is still the face's file.
+            CharacterClipPicker.Add(_ui, hub.gameObject, CharacterLoader.LastLoadedSourcePath);
 
             // N4: register the head renderer so first-person hides it. Reuse the importer-attached
             // ViewModeController ([DisallowMultipleComponent]); only add one if the import didn't.

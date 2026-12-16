@@ -25,8 +25,8 @@ namespace Samples.Shared
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetSession() => Selected = null;
 
-        /// <summary><c>(label, absolutePath)</c> for the hero family, then every catalog source's files, labelled
-        /// <c>"&lt;source&gt;: &lt;file name&gt;"</c>.</summary>
+        /// <summary><c>(label, absolutePath)</c> for the featured character (pubchar) when listed, then the hero family,
+        /// then every other catalog source's files, labelled <c>"&lt;source&gt;: &lt;file name&gt;"</c>.</summary>
         public static List<(string Label, string Path)> Entries()
         {
             var entries = new List<(string Label, string Path)>();
@@ -34,6 +34,15 @@ namespace Samples.Shared
                 entries.Add(hero);
             foreach (var (source, path) in CharacterLoader.AssetSourceCatalog.EnumerateAll())
                 entries.Add(($"{source.Label}: {Path.GetFileNameWithoutExtension(path)}", path));
+            // The featured character goes first, so it is one pick away in demos whose default is something else.
+            string featured = Path.GetFullPath(CharacterLoader.FeaturedAbsolutePath);
+            int at = entries.FindIndex(e => string.Equals(Path.GetFullPath(e.Path), featured, System.StringComparison.Ordinal));
+            if (at > 0)
+            {
+                var entry = entries[at];
+                entries.RemoveAt(at);
+                entries.Insert(0, entry);
+            }
             return entries;
         }
 

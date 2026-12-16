@@ -77,6 +77,8 @@ namespace Samples.Characters
             catch (System.Exception e) { Debug.LogException(e); _ui.AddLabel("Load failed: " + e.Message); AddBack(); return; }
             if (this == null) return; // scene changed / object destroyed mid-import
             if (scene == null) { _ui.AddLabel("Load failed (no scene)."); AddBack(); return; }
+            _loadedScene = scene;
+            _loadedPath = CharacterLoader.LastLoadedSourcePath;
 
             FrameScene(scene, new Bounds(new Vector3(0f, 1f, 0f), new Vector3(1.5f, 2f, 1f)));
 
@@ -85,6 +87,9 @@ namespace Samples.Characters
 
             hub.WhenReady(BuildPanel);
         }
+
+        private GameObject _loadedScene;
+        private string _loadedPath;
 
         // Builds the combined panel; each capability section is gated on its sub-controller being present.
         private void BuildPanel(KhrCharacter hub)
@@ -105,6 +110,7 @@ namespace Samples.Characters
             BuildCameraHints(hub.CameraHints);
             BuildGaze(CreateGazeAdapter(hub));
 
+            CharacterClipPicker.Add(_ui, _loadedScene, _loadedPath);
             AddBack();
         }
 
