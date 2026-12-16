@@ -54,7 +54,7 @@ namespace Samples.Characters
             string fallbackDisplay = DemoCatalog.FallbackDisplayFor(sceneName, "SC-FacePlus");
             CharacterPicker.AddReloadingPicker(_ui, HeroGlbPath, pickNotice);
             _ui.AddLabel(CharacterPicker.Blurb(HeroGlbPath, usingHero, fallbackDisplay));
-            Caveats.Render(_ui, Caveats.WithHeroStatus(Caveat.Draft, Caveat.HostDefinedWriterMix,
+            Caveats.Render(_ui, Caveats.WithHeroStatusFor(HeroGlbPath, Caveat.Draft, Caveat.HostDefinedWriterMix,
                 Caveat.CameraProjectionOffWire, Caveat.SkeletonGracefulDegrade, Caveat.HeroNonCommercial));
 
             var content = new GameObject("LoadedContent");
