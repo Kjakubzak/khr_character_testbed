@@ -53,6 +53,19 @@ namespace KhrCharacterDebug.Tests
                     string.Join(", ", u));
         }
 
+        [Test]
+        public void OmittedTypeMatchesUnityGltfBlend()
+        {
+            var edges = SuppressionMath.EdgesFrom(SemanticDebugTestData.Json(SemanticDebugExpressionTests.OmittedTypeJson));
+            var lists = new List<IReadOnlyList<SuppressionEntry>>
+            {
+                new List<SuppressionEntry>(),
+                edges.Select(e => new SuppressionEntry { SourceIndex = 1, TargetIndex = 0, Type = SuppressionType.Blend, Amount = e.Amount }).ToList(),
+            };
+            foreach (var u in new[] { new[] { 1.0, 1.0 }, new[] { 0.4, 0.8 }, new[] { 0.0, 1.0 } })
+                CollectionAssert.AreEqual(ExpressionDriverPipeline.ApplySuppressions(u, lists), SuppressionMath.V(u, edges), string.Join(", ", u));
+        }
+
         [UnitySetUp]
         public IEnumerator SetUp()
         {

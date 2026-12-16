@@ -199,5 +199,19 @@ namespace KhrCharacterDebug.Tests
             Assert.AreEqual("3 listed · 1 unlisted", ExpressionTable.ChannelSummary(3, 1));
             Assert.AreEqual("1 listed", ExpressionTable.ChannelSummary(1, 0));
         }
+
+        internal const string OmittedTypeJson = "\"animations\":[{\"name\":\"a\"},{\"name\":\"b\"}],\"extensions\":{\"KHR_character_expression\":{\"expressions\":[{\"name\":\"a\",\"animation\":0},{\"name\":\"b\",\"animation\":1,\"extensions\":{\"KHR_character_expression_suppression\":{\"suppressions\":[{\"target\":0,\"amount\":0.5},{\"target\":0,\"amount\":0.25,\"threshold\":0.9}]}}}]}}";
+
+        [Test]
+        public void AnOmittedTypeIsABlend()
+        {
+            var edges = SuppressionMath.EdgesFrom(SemanticDebugTestData.Json(OmittedTypeJson));
+            Assert.AreEqual(2, edges.Count);
+            Assert.IsTrue(edges.All(e => e.Type == "blend"), "type defaults to blend (SU:57)");
+            Assert.AreEqual(0.5, SuppressionMath.V(new[] { 1.0, 1.0 }, edges.Take(1))[0], 1e-12);
+            Assert.AreEqual(0.25, SuppressionMath.V(new[] { 1.0, 1.0 }, edges)[0], 1e-12);
+            Assert.IsFalse(SuppressionMath.IgnoredThreshold(edges[0]));
+            Assert.IsTrue(SuppressionMath.IgnoredThreshold(edges[1]), "a threshold on an omitted type is ignored too (SU:94)");
+        }
     }
 }

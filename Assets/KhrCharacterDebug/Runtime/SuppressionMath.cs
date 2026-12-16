@@ -58,7 +58,7 @@ namespace KhrCharacterDebug
                     {
                         Source = expression.Index,
                         Target = s.Target.Value,
-                        Type = s.Type,
+                        Type = string.IsNullOrEmpty(s.Type) ? "blend" : s.Type,
                         Amount = s.Amount ?? 1d,
                         Threshold = s.Threshold ?? 0d,
                         HasThreshold = s.Threshold.HasValue,

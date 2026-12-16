@@ -143,7 +143,8 @@ namespace KhrCharacterDebug.Tests
             var causes = DegradedCauses.Explain(file, unity);
             Assert.AreEqual(DegradedCause.MissingNode, causes[0].Cause);
             Assert.AreEqual(DebugClass.Violation, causes[0].Class);
-            StringAssert.Contains("SK:41", causes[0].Text);
+            StringAssert.Contains("SK:63", causes[0].Text);
+            StringAssert.Contains("core glTF", causes[0].Text);
             StringAssert.Contains("node 9", causes[0].Text);
             Assert.IsFalse(causes.Any(c => c.Cause == DegradedCause.ResolutionInvalid), "the invalid report is explained by the missing node");
         }

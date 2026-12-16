@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace KhrCharacterDebug
 {
-    public enum CameraAuditKind { NoCamera, NodeCameraOnly, OwnNodeCamera, Bound, NotBound }
+    public enum CameraAuditKind { NoCamera, NodeCameraOnly, OwnNodeCamera, Bound, NotBound, Invalid }
 
     public sealed class CameraAudit
     {
@@ -38,6 +38,25 @@ namespace KhrCharacterDebug
                 : new CameraAudit { Kind = CameraAuditKind.NotBound, Class = DebugClass.Warning,
                     Text = $"file camera {hintCamera.Value}, not bound by the importer (no node instantiates it)" };
         }
+
+        /// <summary>The hint's own index MUSTs: <c>camera</c> (CAM:60) and <c>targetNode</c> (CAM:68).</summary>
+        public static List<CameraAudit> SpecChecks(CameraHintFact hint, int cameraCount, int nodeCount)
+        {
+            var rows = new List<CameraAudit>();
+            if (hint == null) return rows;
+            if (hint.CameraToken != null && !ValidIndex(hint.Camera, cameraCount))
+                rows.Add(Violation($"hint camera {hint.CameraToken} is not a valid index into cameras ({cameraCount}) (CAM:60)"));
+            if (hint.TargetNodeToken != null && !ValidIndex(hint.TargetNode, nodeCount))
+                rows.Add(Violation($"targetNode {hint.TargetNodeToken} is not a valid index into nodes ({nodeCount}); no subject point (CAM:68)"));
+            else if (hint.TargetNodeToken != null && hint.TargetNode == hint.Node)
+                rows.Add(Violation($"targetNode {hint.TargetNode} is the hint's own node; no subject point (CAM:68)"));
+            return rows;
+        }
+
+        public static bool ValidIndex(int? index, int count) => index.HasValue && index.Value >= 0 && index.Value < count;
+
+        private static CameraAudit Violation(string text) =>
+            new CameraAudit { Kind = CameraAuditKind.Invalid, Class = DebugClass.Violation, Text = text };
 
         public static CameraAudit SampleProjection(bool appliedFileProjection) => new CameraAudit
         {

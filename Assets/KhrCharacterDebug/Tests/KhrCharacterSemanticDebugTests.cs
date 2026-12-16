@@ -180,6 +180,26 @@ namespace KhrCharacterDebug.Tests
         }
 
         [UnityTest]
+        public IEnumerator CameraSectionListsInvalidHintIndicesAsSpecRows()
+        {
+            var subject = new GameObject("Subject");
+            subject.AddComponent<KhrCharacter>();
+            subject.AddComponent<KhrSourceJson>().SetSourceJson(
+                "{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_node_camera_hint\"],\"cameras\":[]," +
+                "\"nodes\":[{\"name\":\"cam\",\"extensions\":{\"KHR_node_camera_hint\":{\"role\":\"portrait\",\"camera\":4,\"targetNode\":0}}}]}",
+                "hints.gltf");
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.Show();
+            debug.Panel.SelectSubject(subject);
+            debug.Panel.SetOpen(DebugTool.CameraHints, true);
+            yield return null;
+            var texts = Texts(debug);
+            Assert.IsTrue(texts.Any(t => t == "hint camera 4 is not a valid index into cameras (0) (CAM:60)"));
+            Assert.IsTrue(texts.Any(t => t == "targetNode 0 is the hint's own node; no subject point (CAM:68)"));
+            Assert.IsFalse(texts.Any(t => t.StartsWith("Apply this file projection")), "no lens to apply");
+        }
+
+        [UnityTest]
         public IEnumerator FileStringsRenderAsPlainText()
         {
             var subject = new GameObject("Subject");

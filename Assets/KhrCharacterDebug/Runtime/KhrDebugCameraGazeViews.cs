@@ -57,14 +57,20 @@ namespace KhrCharacterDebug
                         ClassRow(block, DebugClass.Host, "default_view: a SHOULD for automatic choice only (CAM:103-107)");
                     if (selected != null && runtime == selected)
                         ClassRow(block, DebugClass.Derived, "UnityGLTF's automatic pick (TrySelectDefaultView): this hint");
-                    if (fact.Camera.HasValue)
+                    foreach (var issue in CameraHintAudit.SpecChecks(fact, file.CameraCount, file.NodeCount))
+                        ClassRow(block, issue.Class, issue.Text);
+                    bool validCamera = CameraHintAudit.ValidIndex(fact.Camera, file.CameraCount);
+                    if (validCamera)
                         ClassRow(block, DebugClass.File, $"camera {fact.Camera.Value}: {CameraHintAudit.Lens(file.Camera(fact.Camera.Value))}");
-                    var audit = CameraHintAudit.Classify(fact.Camera, fact.NodeCamera, runtime?.Projection != null);
-                    ClassRow(block, audit.Class, audit.Text);
-                    if (fact.TargetNode.HasValue && fact.TargetNode != fact.Node)
+                    if (validCamera || fact.CameraToken == null)
+                    {
+                        var audit = CameraHintAudit.Classify(fact.Camera, fact.NodeCamera, runtime?.Projection != null);
+                        ClassRow(block, audit.Class, audit.Text);
+                    }
+                    if (CameraHintAudit.ValidIndex(fact.TargetNode, file.NodeCount) && fact.TargetNode != fact.Node)
                         ClassRow(block, DebugClass.SpecCalc,
                             $"subject point; does not orient the camera (CAM:68-72): node {fact.TargetNode} \"{file.NodeName(fact.TargetNode.Value)}\"");
-                    if (fact.Camera.HasValue)
+                    if (validCamera)
                     {
                         var camera = file.Camera(fact.Camera.Value);
                         ActionButton(block, "Apply this file projection to Main Camera (app adaptation)", () => ApplyProjection(camera));
@@ -211,7 +217,7 @@ namespace KhrCharacterDebug
             {
                 foreach (var marker in markers)
                     ClassRow(body, DebugClass.File, $"marker node {marker.Node} \"{marker.NodeName}\"" + (marker.Hint != null ? $" · hint {marker.Hint}" : string.Empty));
-                Note(body, "A passive point: its rotation and scale carry no meaning (LA:47-53), and it does not cause eye movement (LA:110).");
+                Note(body, "A passive positional marker with no side effects (LA:23): its rotation and scale carry no meaning (LA:47-53), and it does not cause eye movement (LA:110).");
             }
             else if (set != null && set.Targets.Count > 0)
             {
