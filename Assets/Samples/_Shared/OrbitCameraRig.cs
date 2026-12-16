@@ -329,6 +329,15 @@ namespace Samples.Shared
                 if (head != null) { center = head.position; return true; }
             }
 
+            // (a2) the KHR_character skeleton mapping's head role, which resolves by node index. Name matching below
+            // can pick a skinned mesh node such as "pubchar_head", which sits at the character's origin (its feet).
+            var skeleton = character.GetComponentInChildren<UnityGLTF.KhrCharacter.SkeletonMap>();
+            if (skeleton != null && skeleton.TryGetBone("head", out var mappedHead) && mappedHead != null)
+            {
+                center = mappedHead.position;
+                return true;
+            }
+
             // (b) first child named "...head..."; (c) collect "...eye..." children for a fallback center.
             Transform headByName = null;
             Vector3 eyeSum = Vector3.zero;
