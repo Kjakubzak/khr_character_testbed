@@ -18,7 +18,7 @@ namespace Samples.Shared
         public Vector3 LightEuler = new Vector3(35f, -35f, 0f);
 
         [Tooltip("Intensity of the key light.")]
-        public float LightIntensity = 1.25f;
+        public float LightIntensity = 0.3f;
 
         [Tooltip("Euler rotation of the fill light: low, from screen left.")]
         public Vector3 FillEuler = new Vector3(12f, 40f, 0f);

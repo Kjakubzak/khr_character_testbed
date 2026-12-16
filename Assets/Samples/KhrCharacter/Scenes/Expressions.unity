@@ -221,7 +221,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   LightEuler: {x: 35, y: -35, z: 0}
   AmbientColor: {r: 0.5, g: 0.51, b: 0.55, a: 1}
-  LightIntensity: 1.25
+  LightIntensity: 0.3
 --- !u!4 &740496581
 Transform:
   m_ObjectHideFlags: 0
