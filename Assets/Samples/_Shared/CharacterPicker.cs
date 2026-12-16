@@ -25,8 +25,8 @@ namespace Samples.Shared
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetSession() => Selected = null;
 
-        /// <summary><c>(label, absolutePath)</c> for the featured character (pubchar) when listed, then the hero family,
-        /// then every other catalog source's files, labelled <c>"&lt;source&gt;: &lt;file name&gt;"</c>.</summary>
+        /// <summary><c>(label, absolutePath)</c> for the pinned characters (pubchar, then pubchar_arkit) when listed, then
+        /// the hero family, then every other catalog source's files, labelled <c>"&lt;source&gt;: &lt;file name&gt;"</c>.</summary>
         public static List<(string Label, string Path)> Entries()
         {
             var entries = new List<(string Label, string Path)>();
@@ -34,16 +34,29 @@ namespace Samples.Shared
                 entries.Add(hero);
             foreach (var (source, path) in CharacterLoader.AssetSourceCatalog.EnumerateAll())
                 entries.Add(($"{source.Label}: {Path.GetFileNameWithoutExtension(path)}", path));
-            // The featured character goes first, so it is one pick away in demos whose default is something else.
-            string featured = Path.GetFullPath(CharacterLoader.FeaturedAbsolutePath);
-            int at = entries.FindIndex(e => string.Equals(Path.GetFullPath(e.Path), featured, System.StringComparison.Ordinal));
-            if (at > 0)
+            // The pinned characters go first, in order, so they are one pick away in every demo.
+            int next = 0;
+            foreach (var relative in CharacterLoader.PinnedCharacterRelativePaths)
             {
+                string pinned = Path.GetFullPath(CharacterLoader.CharacterAbsolutePath(relative));
+                int at = entries.FindIndex(e => string.Equals(Path.GetFullPath(e.Path), pinned, System.StringComparison.Ordinal));
+                if (at < next) continue; // absent, or already placed
                 var entry = entries[at];
                 entries.RemoveAt(at);
-                entries.Insert(0, entry);
+                entries.Insert(next++, entry);
             }
             return entries;
+        }
+
+        /// <summary>True when <paramref name="path"/> is one of <see cref="CharacterLoader.PinnedCharacterRelativePaths"/>.</summary>
+        public static bool IsPinned(string path)
+        {
+            if (string.IsNullOrEmpty(path)) return false;
+            string full = Path.GetFullPath(path);
+            foreach (var relative in CharacterLoader.PinnedCharacterRelativePaths)
+                if (string.Equals(full, Path.GetFullPath(CharacterLoader.CharacterAbsolutePath(relative)), System.StringComparison.Ordinal))
+                    return true;
+            return false;
         }
 
         /// <summary>
