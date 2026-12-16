@@ -27,8 +27,19 @@ namespace Samples.Shared
         private AssetVisualizer _viz;
         private AssetInspectionPanel _inspect;
         private bool _headFraming;
-        private bool _uiHidden;
         private bool _showHelp;
+
+        /// <summary>
+        /// True while <c>H</c> has hidden the demo panels. UI that is not a <see cref="DemoUiBuilder"/> panel (the
+        /// semantic Debug canvas, its world labels and lines) follows this instead of being deactivated.
+        /// </summary>
+        public static bool AllUiHidden { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void ResetHiddenState() => AllUiHidden = false;
+
+        // Each scene brings its own panels, all visible.
+        private void Awake() => AllUiHidden = false;
 
         private void Update()
         {
@@ -42,7 +53,7 @@ namespace Samples.Shared
 
         // Suppress shortcuts only while a uGUI text field has focus (so typing a GLB path / FOV value never moves
         // the camera); everything else — including the pointer being over a panel — still passes through.
-        private static bool IsTypingInField()
+        public static bool IsTypingInField()
         {
             var es = EventSystem.current;
             var selected = es != null ? es.currentSelectedGameObject : null;
@@ -124,11 +135,11 @@ namespace Samples.Shared
                 _rig.ResetView();
         }
 
-        private void ToggleHideAllUi()
+        public void ToggleHideAllUi()
         {
-            _uiHidden = !_uiHidden;
+            AllUiHidden = !AllUiHidden;
             foreach (var panel in Object.FindObjectsByType<DemoUiBuilder>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                if (panel != null) panel.gameObject.SetActive(!_uiHidden);
+                if (panel != null) panel.gameObject.SetActive(!AllUiHidden);
         }
 
         private static bool Key(KeyCode code) => Input.GetKey(code);
@@ -137,7 +148,7 @@ namespace Samples.Shared
         private void OnGUI()
         {
             if (!_showHelp) return;
-            const float w = 320f, h = 230f;
+            const float w = 340f, h = 268f;
             GUILayout.BeginArea(new Rect(10f, 10f, w, h), GUI.skin.box);
             GUILayout.Label("<b>Keyboard shortcuts</b>");
             GUILayout.Label("Arrows: orbit   WASD: pan   Q/E: dolly out/in");
@@ -146,6 +157,7 @@ namespace Samples.Shared
             GUILayout.Label("F: frame   R: reset view   T: head/full   Space: auto-rotate");
             GUILayout.Label("B: bounds   K: skeleton   M: wireframe");
             GUILayout.Label("I: inspect panel   H: hide all UI   ? : this help");
+            GUILayout.Label("Tab: semantic Debug panel   C/G/L: frusta, gaze, roles   Z: freeze");
             GUILayout.Label("(Camera keys pause during a hint view — press Free Look.)");
             GUILayout.EndArea();
         }

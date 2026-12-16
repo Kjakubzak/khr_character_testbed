@@ -1,0 +1,168 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using UnityGLTF;
+using UnityGLTF.KhrCharacter;
+using KhrCharacterDebug;
+
+namespace KhrCharacterDebug.Tests
+{
+    /// <summary>
+    /// The debug core used on its own: a bare scene, a character imported straight through UnityGLTF (no sample code),
+    /// and <see cref="KhrCharacterSemanticDebug"/> added by hand.
+    /// </summary>
+    public class KhrCharacterSemanticDebugTests
+    {
+        private Scene _scene;
+        private Scene _previous;
+        private readonly Dictionary<KhrCharacterImportPlugin, bool> _pluginState = new Dictionary<KhrCharacterImportPlugin, bool>();
+
+        [UnitySetUp]
+        public IEnumerator SetUp()
+        {
+            _previous = SceneManager.GetActiveScene();
+            _scene = SceneManager.CreateScene("KhrDebugBare" + System.Guid.NewGuid().ToString("N"));
+            SceneManager.SetActiveScene(_scene);
+            var settings = GLTFSettings.GetOrCreateSettings();
+            foreach (var plugin in settings.ImportPlugins)
+                if (plugin is KhrCharacterImportPlugin character)
+                {
+                    _pluginState[character] = character.Enabled;
+                    character.Enabled = true;
+                }
+            yield return null;
+        }
+
+        [UnityTearDown]
+        public IEnumerator TearDown()
+        {
+            foreach (var entry in _pluginState) entry.Key.Enabled = entry.Value;
+            _pluginState.Clear();
+            if (_previous.IsValid()) SceneManager.SetActiveScene(_previous);
+            if (_scene.IsValid() && _scene.isLoaded) yield return SceneManager.UnloadSceneAsync(_scene);
+        }
+
+        private static byte[] FixtureBytes(string name)
+        {
+            string path = SemanticDebugTestData.FixturePath(name);
+            if (!File.Exists(path)) Assert.Ignore($"{name}.glb is not in this checkout.");
+            return File.ReadAllBytes(path);
+        }
+
+        private static IEnumerator Import(byte[] glb, List<GameObject> result)
+        {
+            var host = new GameObject("ImportHost");
+            var options = new ImportOptions { AsyncCoroutineHelper = host.AddComponent<AsyncCoroutineHelper>() };
+            var importer = new GLTFSceneImporter(new MemoryStream(glb), options);
+            var task = importer.LoadSceneAsync();
+            float deadline = Time.realtimeSinceStartup + 30f;
+            while (!task.IsCompleted && Time.realtimeSinceStartup < deadline) yield return null;
+            Assert.IsTrue(task.IsCompleted, "the UnityGLTF import did not finish");
+            if (task.Exception != null) throw task.Exception;
+            result.Add(importer.LastLoadedScene);
+            importer.Dispose();
+            Object.Destroy(host);
+        }
+
+        private static List<string> Texts(KhrCharacterSemanticDebug debug) =>
+            debug.Panel.GetComponentsInChildren<Text>(true).Select(t => t.text).ToList();
+
+        [UnityTest]
+        public IEnumerator ShowsTheCardForADirectUnityGltfImport()
+        {
+            var bytes = FixtureBytes("SC-Body");
+            var imported = new List<GameObject>();
+            yield return Import(bytes, imported);
+            var root = imported[0];
+            Assert.IsNotNull(root.GetComponent<KhrCharacter>(), "UnityGLTF should add the hub for a designated file");
+            root.AddComponent<KhrSourceJson>().SetSourceBytes(bytes, "SC-Body.glb");
+
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            yield return null;
+            Assert.IsNull(debug.Panel, "nothing is built before the first Show");
+
+            debug.Show();
+            yield return null;
+            yield return null;
+            var texts = Texts(debug);
+            Assert.IsTrue(texts.Any(t => t.Contains("listing-only designation")));
+            Assert.IsTrue(texts.Any(t => t == "SC-Body.glb" || t.Contains("File: SC-Body.glb")));
+            Assert.IsTrue(texts.Any(t => t == "SkeletonMapping: Active"));
+            Assert.AreEqual(1f, debug.Panel.Group.alpha);
+            Assert.AreEqual(_scene, debug.Panel.gameObject.scene);
+
+            debug.Hide();
+            yield return null;
+            Assert.AreEqual(0f, debug.Panel.Group.alpha);
+            Assert.IsFalse(debug.Panel.Group.blocksRaycasts);
+            Assert.IsTrue(debug.Panel.gameObject.activeSelf);
+
+            debug.Show();
+            debug.HiddenByHost = true;
+            yield return null;
+            Assert.AreEqual(0f, debug.Panel.Group.alpha, "a host hide-all wins over Show");
+            debug.HiddenByHost = false;
+            yield return null;
+            Assert.AreEqual(1f, debug.Panel.Group.alpha);
+        }
+
+        [UnityTest]
+        public IEnumerator WithoutSourceJsonTheFileColumnSaysSo()
+        {
+            var imported = new List<GameObject>();
+            yield return Import(FixtureBytes("SC-Body"), imported);
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.Show();
+            yield return null;
+            yield return null;
+            var texts = Texts(debug);
+            Assert.IsTrue(texts.Any(t => t.StartsWith("No source JSON supplied")));
+            Assert.IsTrue(texts.Any(t => t.StartsWith("SkeletonMapping:")), "the UNITY column still works");
+            Assert.IsTrue(texts.Any(t => t.Contains("not reported by the importing app")));
+        }
+
+        [UnityTest]
+        public IEnumerator DestroyingTheComponentRemovesTheCanvas()
+        {
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.Show();
+            yield return null;
+            var canvas = debug.Panel.gameObject;
+            Object.Destroy(debug.gameObject);
+            yield return null;
+            Assert.IsTrue(canvas == null);
+        }
+
+        [Test]
+        public void SourceJsonKeepsOnlyTheFileName()
+        {
+            var go = new GameObject("Subject");
+            try
+            {
+                var source = go.AddComponent<KhrSourceJson>();
+                source.SetSourceJson("{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_character\"]}",
+                    Path.Combine("some", "folder", "x.gltf"));
+                Assert.AreEqual("x.gltf", source.FileName);
+                Assert.IsTrue(source.Facts.Designated);
+                Assert.AreEqual("x.gltf", source.Facts.FileName);
+
+                source.SetSourceBytes(System.Text.Encoding.ASCII.GetBytes("version https://git-lfs.github.com/spec/v1\n"), "pointer.glb");
+                Assert.IsNull(source.Facts, "an LFS pointer is not glTF");
+
+                source.SetSourcePath(Path.Combine(Path.GetTempPath(), "missing-" + System.Guid.NewGuid().ToString("N") + ".glb"));
+                Assert.IsNull(source.Facts);
+                Assert.IsFalse(source.FromMemory);
+            }
+            finally
+            {
+                Object.DestroyImmediate(go);
+            }
+        }
+    }
+}
