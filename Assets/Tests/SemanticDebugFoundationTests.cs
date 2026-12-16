@@ -102,6 +102,23 @@ namespace KhrCharacterTestbed.Tests
         }
 
         [UnityTest]
+        public IEnumerator ShowcaseOpensTheCameraHintsWithTheirFrusta()
+        {
+            CharacterLoader.ForceSyntheticForTests = true;
+            SemanticDebugMode.Enabled = true;
+            yield return SceneManager.LoadSceneAsync("CharacterShowcase", LoadSceneMode.Additive);
+            _loaded = SceneManager.GetSceneByName("CharacterShowcase");
+            yield return null;
+            yield return null;
+            var host = SemanticDebugInstaller.EnsureHost(_loaded);
+            Assert.IsNotNull(host.Panel);
+            Assert.IsTrue(host.Panel.IsOpen(DebugTool.CameraHints), "D4 is the Showcase's primary tool");
+            Assert.IsTrue(host.Core.ShowFrusta);
+            Assert.IsFalse(host.Panel.IsOpen(DebugTool.Gaze), "D5 is one click away");
+            Assert.IsFalse(host.Core.ShowGaze);
+        }
+
+        [UnityTest]
         public IEnumerator DebugOff_HideTwice_NoDebugObjectExists()
         {
             var host = Host();

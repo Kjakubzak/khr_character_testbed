@@ -1,0 +1,150 @@
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+using KhrCharacterDebug;
+
+namespace KhrCharacterDebug.Tests
+{
+    /// <summary>
+    /// U-D4 projection audit, frustum shapes and spec display names; U-D5 gaze yaw/pitch, the adapter's response and
+    /// its wiring to expression names.
+    /// </summary>
+    public class SemanticDebugCameraGazeTests
+    {
+        [Test]
+        public void NoCameraAnywhereIsAbsent()
+        {
+            var audit = CameraHintAudit.Classify(null, null, false);
+            Assert.AreEqual(CameraAuditKind.NoCamera, audit.Kind);
+            Assert.AreEqual(DebugClass.Absent, audit.Class);
+            StringAssert.Contains("CAM:60", audit.Text);
+        }
+
+        [Test]
+        public void NodeCameraWithoutHintCameraGivesNoProjection()
+        {
+            var audit = CameraHintAudit.Classify(null, 4, true);
+            Assert.AreEqual(CameraAuditKind.NodeCameraOnly, audit.Kind);
+            Assert.AreEqual(DebugClass.File, audit.Class);
+            StringAssert.Contains("node.camera 4", audit.Text);
+            StringAssert.Contains("ordinary core content", audit.Text);
+        }
+
+        [Test]
+        public void HintCameraEqualToOwnNodeCameraIsValid()
+        {
+            var audit = CameraHintAudit.Classify(2, 2, true);
+            Assert.AreEqual(CameraAuditKind.OwnNodeCamera, audit.Kind);
+            StringAssert.Contains("CAM:62,64", audit.Text);
+        }
+
+        [Test]
+        public void BoundAndUnboundFileCamerasAreUnityRows()
+        {
+            var bound = CameraHintAudit.Classify(1, null, true);
+            Assert.AreEqual(CameraAuditKind.Bound, bound.Kind);
+            Assert.AreEqual(DebugClass.Derived, bound.Class);
+            var unbound = CameraHintAudit.Classify(1, null, false);
+            Assert.AreEqual(CameraAuditKind.NotBound, unbound.Kind);
+            Assert.AreEqual(DebugClass.Warning, unbound.Class, "an unbound projection is a tool warning, never red");
+            StringAssert.Contains("not bound by the importer", unbound.Text);
+        }
+
+        [Test]
+        public void PubcharHasThreeFileCamerasAndNoNodeCameras()
+        {
+            var facts = SemanticDebugTestData.Facts("pubchar");
+            var audits = facts.CameraHints.Select(h => CameraHintAudit.Classify(h.Camera, h.NodeCamera, false)).ToList();
+            Assert.AreEqual(3, audits.Count);
+            Assert.IsTrue(audits.All(a => a.Kind == CameraAuditKind.NotBound));
+            var lens = facts.CameraHints.Select(h => CameraHintAudit.Lens(facts.Camera(h.Camera.Value))).ToList();
+            CollectionAssert.Contains(lens, "perspective, yfov 27.0°");
+            CollectionAssert.Contains(lens, "orthographic, ymag 0.970");
+        }
+
+        [Test]
+        public void TheSampleKeepingItsProjectionIsPolicy()
+        {
+            Assert.AreEqual(DebugClass.Policy, CameraHintAudit.SampleProjection(false).Class);
+            StringAssert.Contains("kept its own projection", CameraHintAudit.SampleProjection(false).Text);
+            StringAssert.Contains("applied the file projection", CameraHintAudit.SampleProjection(true).Text);
+        }
+
+        [TestCase("Portrait", "PortraitCamera", "portrait", "Portrait")]
+        [TestCase(null, "cam_default_view", "default_view", "cam_default_view")]
+        [TestCase("", "", "full_body", "full_body")]
+        [TestCase(null, null, "detail", "detail")]
+        public void CameraHintNamesFollowLabelNodeNameRole(string label, string nodeName, string role, string expected)
+        {
+            Assert.AreEqual(expected, DisplayNames.CameraHint(label, nodeName, role));
+        }
+
+        [Test]
+        public void VisibilityHintNamesFollowTheirOwnRules()
+        {
+            Assert.AreEqual("Head", DisplayNames.NodeVisibility(null, "Head", new[] { "first_person" }));
+            Assert.AreEqual("first_person,third_person", DisplayNames.NodeVisibility("", "", new[] { "first_person", "third_person" }));
+            Assert.AreEqual("third_person", DisplayNames.PrimitiveVisibility(null, new[] { "third_person" }));
+            Assert.AreEqual("Hair", DisplayNames.PrimitiveVisibility("Hair", new[] { "third_person" }));
+        }
+
+        [Test]
+        public void PerspectiveFrustumUsesYfovAndAspect()
+        {
+            var c = FrustumMath.Corners(Vector3.zero, Vector3.forward, Vector3.up, false, 27.0 * Mathf.Deg2Rad, 0, 0, 2f, 1f);
+            float halfH = Mathf.Tan(13.5f * Mathf.Deg2Rad);
+            Assert.AreEqual(4, c.Length);
+            Assert.AreEqual(1f, c[0].z, 1e-5f);
+            Assert.AreEqual(halfH, Mathf.Abs(c[0].y), 1e-5f);
+            Assert.AreEqual(2f * halfH, Mathf.Abs(c[0].x), 1e-5f);
+        }
+
+        [Test]
+        public void OrthographicFrustumUsesMagnifications()
+        {
+            var c = FrustumMath.Corners(Vector3.zero, Vector3.forward, Vector3.up, true, 0, 0.97, 0.5, 1f, 2f);
+            Assert.AreEqual(0.97f, c.Max(p => p.y), 1e-5f);
+            Assert.AreEqual(0.5f, c.Max(p => p.x), 1e-5f);
+            Assert.AreEqual(2f, c[0].z, 1e-5f);
+        }
+
+        [Test]
+        public void GazeYawAndPitchAreSolverLocals()
+        {
+            var right = GazeMath.YawPitch(new Vector3(1f, 0f, 0f));
+            Assert.AreEqual(Mathf.PI / 2f, right.Yaw, 1e-5f);
+            Assert.AreEqual(0f, right.Pitch, 1e-5f);
+            var up45 = GazeMath.YawPitch(new Vector3(0f, 1f, 1f).normalized);
+            Assert.AreEqual(0f, up45.Yaw, 1e-5f);
+            Assert.AreEqual(Mathf.PI / 4f, up45.Pitch, 1e-5f);
+        }
+
+        [Test]
+        public void GazeAdapterSaturatesAtNinetyDegrees()
+        {
+            var o = GazeMath.Outputs(Mathf.PI / 4f, -Mathf.PI, 0.5f);
+            Assert.AreEqual(0.25f, o.LookRight, 1e-5f);
+            Assert.AreEqual(0f, o.LookLeft, 1e-5f);
+            Assert.AreEqual(0f, o.LookUp, 1e-5f);
+            Assert.AreEqual(0.5f, o.LookDown, 1e-5f, "clamped at 90°, times the weight");
+        }
+
+        [Test]
+        public void PubcharHasNoneOfTheDefaultGazeNames()
+        {
+            var facts = SemanticDebugTestData.Facts("pubchar");
+            var rows = GazeMath.Wiring(new[] { "lookLeft", "lookRight", "lookUp", "lookDown" }, facts.Expressions.Select(e => e.Name).ToList());
+            Assert.AreEqual(4, rows.Count);
+            Assert.IsTrue(rows.All(r => r.Index < 0 && r.Text.EndsWith("unresolved")));
+        }
+
+        [Test]
+        public void WiringResolvesNamesToIndices()
+        {
+            var rows = GazeMath.Wiring(new[] { "lookLeft" }, new List<string> { "aa", "lookLeft" });
+            Assert.AreEqual(1, rows[0].Index);
+            Assert.AreEqual("lookLeft -> [1]", rows[0].Text);
+        }
+    }
+}
