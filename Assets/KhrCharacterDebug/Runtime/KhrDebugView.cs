@@ -103,17 +103,12 @@ namespace KhrCharacterDebug
         // The expanded chains ride along in the change key, so they refresh with the card.
         private List<CardRow> Rows()
         {
-            var rows = ProvenanceCard.Build(_subject);
-            if (!_expanded) return rows;
-            var file = KhrSourceJson.FactsFor(_subject);
-            var unity = RuntimeFactsReader.From(_subject);
-            _chains = ProvenanceCard.WhyChains(file, unity);
-            _missing = ProvenanceCard.MissingRoles(file, unity);
-            return rows.Concat(_chains.SelectMany(c => c.Steps)).Concat(_missing).ToList();
+            if (!_expanded) return ProvenanceCard.Build(_subject);
+            _card = ProvenanceCard.Expanded(_subject);
+            return _card.Card.Concat(_card.Chains.SelectMany(c => c.Steps)).Concat(_card.MissingRoles).ToList();
         }
 
-        private List<WhyChain> _chains = new List<WhyChain>();
-        private List<CardRow> _missing = new List<CardRow>();
+        private ExpandedCard _card;
 
         private static string Key(List<CardRow> rows) => string.Join("\n", rows.Select(r => (int)r.Class + r.Text));
 
@@ -121,14 +116,14 @@ namespace KhrCharacterDebug
         {
             _key = Key(rows);
             Clear(_body);
-            var card = _expanded ? ProvenanceCard.Build(_subject) : rows;
+            var card = _expanded ? _card.Card : rows;
             Section(card, CardColumn.File, DebugClass.File, SemanticDebugStyle.LegendText(DebugClass.File));
             Section(card, CardColumn.Unity, DebugClass.Derived, SemanticDebugStyle.LegendText(DebugClass.Derived));
             Section(card, CardColumn.Policy, DebugClass.Policy, SemanticDebugStyle.LegendText(DebugClass.Policy));
             if (!_expanded) return;
             ColumnHeading(_body, DebugClass.Derived, "Why each capability has its status: status, cause, file fact");
-            if (_chains.Count == 0) ClassRow(_body, DebugClass.Absent, "No KhrCharacter capabilities on this subject");
-            foreach (var chain in _chains)
+            if (_card.Chains.Count == 0) ClassRow(_body, DebugClass.Absent, "No KhrCharacter capabilities on this subject");
+            foreach (var chain in _card.Chains)
             {
                 var block = KhrDebugPanel.Column(_body, "Why" + chain.Capability, 1f);
                 block.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(0, 0, 2, 4);
@@ -141,7 +136,7 @@ namespace KhrCharacterDebug
                 }
             }
             ColumnHeading(_body, DebugClass.Derived, "Missing roles");
-            foreach (var row in _missing) ClassRow(_body, row.Class, row.Text);
+            foreach (var row in _card.MissingRoles) ClassRow(_body, row.Class, row.Text);
         }
 
         private void Section(List<CardRow> rows, CardColumn column, DebugClass heading, string legend)

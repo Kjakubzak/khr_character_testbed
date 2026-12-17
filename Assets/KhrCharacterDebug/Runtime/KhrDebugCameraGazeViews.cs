@@ -233,7 +233,7 @@ namespace KhrCharacterDebug
             {
                 foreach (var marker in markers)
                     ClassRow(body, DebugClass.File, $"marker node {marker.Node} \"{marker.NodeName}\"" + (marker.Hint != null ? $" · hint {marker.Hint}" : string.Empty));
-                Note(body, "A passive positional marker with no side effects (LA:23): its rotation and scale carry no meaning (LA:47-53), and it does not cause eye movement (LA:110).");
+                Note(body, "A passive positional marker with no side effects (LA:23): its rotation and scale carry no meaning (LA:47-53), and it does not move the eyes or the head (LA:25).");
             }
             else if (set != null && set.Targets.Count > 0)
             {

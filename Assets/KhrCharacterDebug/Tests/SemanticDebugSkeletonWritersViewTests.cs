@@ -47,7 +47,7 @@ namespace KhrCharacterDebug.Tests
             if (_scene.IsValid() && _scene.isLoaded) yield return SceneManager.UnloadSceneAsync(_scene);
         }
 
-        // Runs even when the test or UnityTearDown failed.
+        // Runs even when the test fails, and before UnityTearDown unloads the scene.
         [TearDown]
         public void RestoreSettings()
         {
@@ -125,9 +125,12 @@ namespace KhrCharacterDebug.Tests
             Assert.IsTrue(texts.Any(t => t.StartsWith("Why each capability has its status")));
             int status = texts.IndexOf("SkeletonMapping: Degraded", texts.IndexOf(texts.First(t => t.StartsWith("Why each capability"))));
             Assert.Greater(status, 0, "the skeleton chain starts with its status");
-            Assert.IsTrue(texts.Skip(status).Take(6).Any(t => t.Contains("leftFoot") && t.Contains("SK:68")), "then its cause");
+            Assert.IsTrue(texts.Skip(status).Take(6).Any(t => t == ProvenanceCard.RoleGapsBelow), "then its cause");
             Assert.IsTrue(texts.Skip(status).Take(8).Any(t => t.StartsWith("from the file: KHR_character_skeleton_mapping in extensionsUsed")), "then the file fact");
-            Assert.IsTrue(texts.Any(t => t == "Missing roles"));
+            int missing = texts.IndexOf("Missing roles");
+            Assert.Greater(missing, status);
+            Assert.AreEqual(1, texts.Count(t => t.Contains("leftFoot") && t.Contains("SK:68")), "the role gap is stated once, under Missing roles");
+            Assert.Greater(texts.FindIndex(t => t.Contains("leftFoot") && t.Contains("SK:68")), missing);
         }
 
         [UnityTest]

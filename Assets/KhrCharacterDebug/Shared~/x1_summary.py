@@ -24,6 +24,11 @@ HINT_NOT_REQUIRED = (
 )
 
 
+def _ptr(token):
+    """RFC 6901 escaping for one JSON-pointer reference token."""
+    return str(token).replace("~", "~0").replace("/", "~1")
+
+
 def load(path):
     with open(path, "rb") as f:
         data = f.read()
@@ -34,7 +39,7 @@ def load(path):
 
 
 def duration(gltf, anim):
-    """T = max(last(s)) over samplers referenced by the animation's channels (EX:132-152), from accessor max."""
+    """T = max(last(s)) over samplers referenced by the animation's channels (EX:135-153), from accessor max."""
     samplers = anim.get("samplers", [])
     accessors = gltf.get("accessors", [])
     best = None
@@ -156,7 +161,7 @@ def summary(gltf, name=None, sha256=None, tool="reference"):
         mappings.append(
             {
                 "set": set_name,
-                "pointer": f"/extensions/KHR_character_expression_mapping/expressionSetMappings/{set_name}",
+                "pointer": f"/extensions/KHR_character_expression_mapping/expressionSetMappings/{_ptr(set_name)}",
                 "inputs": [
                     {
                         "name": k,
@@ -192,7 +197,7 @@ def summary(gltf, name=None, sha256=None, tool="reference"):
         skeletons.append(
             {
                 "set": set_name,
-                "pointer": f"/extensions/KHR_character_skeleton_mapping/skeletalRigMappings/{set_name}",
+                "pointer": f"/extensions/KHR_character_skeleton_mapping/skeletalRigMappings/{_ptr(set_name)}",
                 "roles": rows,
             }
         )

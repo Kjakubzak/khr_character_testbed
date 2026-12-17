@@ -17,7 +17,7 @@ namespace KhrCharacterDebug.Tests
         private static readonly string[] Ignored = { "tool", "file", "derived", "policy", "events", SemanticDebugTestData.RedactedKey };
 
         public static readonly string[] GoldenNames =
-            { "pubchar", "pubchar_arkit", "proxy", "SC-FacePlus", "SC-Body", "VH-Primitive" };
+            { "pubchar", "pubchar_arkit", "proxy", "goblin", "SC-FacePlus", "SC-Body", "VH-Primitive" };
 
         [TestCaseSource(nameof(GoldenNames))]
         public void SummaryEqualsTheGolden(string name)
@@ -302,6 +302,18 @@ namespace KhrCharacterDebug.Tests
             public override void SetLength(long value) => throw new NotSupportedException();
             public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
             protected override void Dispose(bool disposing) { if (disposing) _inner.Dispose(); base.Dispose(disposing); }
+        }
+
+        [Test]
+        public void MappingSetPointersEscapeSlashAndTilde()
+        {
+            var facts = SemanticDebugTestData.Json(
+                "\"nodes\":[{\"name\":\"hips\"}]," +
+                "\"extensions\":{\"KHR_character_skeleton_mapping\":{\"skeletalRigMappings\":{\"acme/rig~1\":{\"hips\":{\"node\":0}}}}," +
+                "\"KHR_character_expression_mapping\":{\"expressionSetMappings\":{\"a/b~c\":{}}}}");
+            Assert.AreEqual("/extensions/KHR_character_skeleton_mapping/skeletalRigMappings/acme~1rig~01", facts.SkeletonSets.Single().Pointer);
+            Assert.AreEqual("/extensions/KHR_character_expression_mapping/expressionSetMappings/a~1b~0c",
+                (string)facts.Summary()["expressionMappings"]["items"][0]["pointer"]);
         }
 
         [Test]

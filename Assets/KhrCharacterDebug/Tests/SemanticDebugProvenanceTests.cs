@@ -272,8 +272,8 @@ namespace KhrCharacterDebug.Tests
             Assert.AreEqual("from the file: KHR_character_expression in extensionsUsed, 2 expression entries",
                 chains[1].Steps.Last().Text);
             var skeleton = chains[2].Steps.Select(r => r.Text).ToList();
-            Assert.IsTrue(skeleton.Any(t => t.Contains("spine") && t.Contains("SK:63")), "the missing node is a cause");
-            Assert.IsTrue(skeleton.Any(t => t.Contains("needs Spine") && t.Contains("SK:68")));
+            Assert.IsTrue(skeleton.Contains(ProvenanceCard.RoleGapsBelow), "role gaps point at the Missing roles block");
+            Assert.IsFalse(skeleton.Any(t => t.Contains("SK:63") || t.Contains("SK:68")), "and are not repeated in the chain");
             Assert.AreEqual("from the file: KHR_character_skeleton_mapping in extensionsUsed, 1 set, 2 roles", skeleton.Last());
             var camera = chains[3].Steps.Select(r => r.Text).ToList();
             Assert.AreEqual("UnityGLTF built no CameraHintSet", camera[1]);
@@ -301,6 +301,40 @@ namespace KhrCharacterDebug.Tests
             Assert.IsTrue(rows.Any(r => r.Class == DebugClass.Violation && r.Text.Contains("'spine'")));
             var clean = ProvenanceCard.MissingRoles(SemanticDebugTestData.Json(HealthFile.Replace("9}", "0}")), Hub(("SkeletonMapping", "Active")));
             Assert.AreEqual("missing roles: none", clean.Single().Text);
+        }
+
+        [Test]
+        public void TheExpandedCardStatesEachCauseOnce()
+        {
+            var file = SemanticDebugTestData.Json(HealthFile);
+            var unity = Hub(("SkeletonMapping", "Degraded"));
+            unity.HasSkeletonMap = true;
+            unity.ResolvedBones = 0;
+            unity.MissingRequiredRoles.Add("Spine");
+            var card = ProvenanceCard.Expanded(file, unity, Passive);
+            var texts = card.Card.Concat(card.Chains.SelectMany(c => c.Steps)).Concat(card.MissingRoles).Select(r => r.Text).ToList();
+            foreach (var text in texts.Where(t => t.Contains("SK:") || t.StartsWith("UnityGLTF says")))
+                Assert.AreEqual(1, texts.Count(t => t == text), text);
+            Assert.IsTrue(texts.Contains("UnityGLTF says no bones resolved from the skeleton mapping"), "a non-role cause stays in the chain");
+            Assert.IsTrue(card.MissingRoles.Any(r => r.Text.Contains("needs Spine")));
+        }
+
+        [TestCase(true, true, "UnityGLTF built the ExpressionResponseSet and an ExpressionController")]
+        [TestCase(true, false, "UnityGLTF built the ExpressionResponseSet")]
+        [TestCase(false, true, "UnityGLTF built no ExpressionResponseSet; the ExpressionController alone makes this Active")]
+        public void ExpressionCapabilityCausesNameWhatMadeThemActive(bool responses, bool controller, string expected)
+        {
+            var unity = Hub(("Expression", "Active"));
+            unity.HasResponseSet = responses;
+            unity.HasExpressionController = controller;
+            Assert.AreEqual(expected, ProvenanceCard.WhyChains(null, unity).Single().Steps[1].Text);
+        }
+
+        [Test]
+        public void AnInertExpressionCapabilityHasNeitherComponent()
+        {
+            Assert.AreEqual("UnityGLTF built neither an ExpressionResponseSet nor an ExpressionController",
+                ProvenanceCard.WhyChains(null, Hub(("Mapping", "Inert"))).Single().Steps[1].Text);
         }
     }
 }

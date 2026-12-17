@@ -32,19 +32,22 @@ namespace Samples.Shared.SemanticDebug
             }
         }
 
-        /// <summary>Records the source on <paramref name="root"/>; <paramref name="policy"/> comes from <see cref="ReadPolicy"/> at load start.</summary>
-        public static LoadedSourceTag Attach(UnityEngine.GameObject root, string path, byte[] bytes,
+        /// <summary>
+        /// Records the source on <paramref name="root"/>; <paramref name="policy"/> comes from <see cref="ReadPolicy"/>
+        /// at load start. A source component the app already added is reused (only one is allowed per object).
+        /// </summary>
+        public static KhrSourceJson Attach(UnityEngine.GameObject root, string path, byte[] bytes,
             CharacterExpressionHostPolicy hostPolicy, PolicyFacts policy)
         {
             if (root == null) return null;
-            var tag = root.GetComponent<LoadedSourceTag>();
-            if (tag == null) tag = root.AddComponent<LoadedSourceTag>();
-            if (bytes != null) tag.SetSourceBytes(bytes);
-            else tag.SetSourcePath(path);
-            tag.HostPolicy = hostPolicy;
-            tag.Policy = policy;
-            tag.Credit = SampleCredits.CharacterCredit(tag.FileName);
-            return tag;
+            var source = root.GetComponent<KhrSourceJson>();
+            if (source == null) source = root.AddComponent<LoadedSourceTag>();
+            if (bytes != null) source.SetSourceBytes(bytes);
+            else source.SetSourcePath(path);
+            if (source is LoadedSourceTag tag) tag.HostPolicy = hostPolicy;
+            source.Policy = policy;
+            source.Credit = SampleCredits.CharacterCredit(source.FileName);
+            return source;
         }
 
         /// <summary>The import choices in effect now; read right after <see cref="CharacterLoader.EnableImportPlugin"/>.</summary>
