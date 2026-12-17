@@ -32,7 +32,12 @@ namespace Samples.Shared.SemanticDebug
         public KhrCharacterSemanticDebug Core => _core;
         private string SceneName => gameObject.scene.name;
 
-        private void OnEnable() => Hosts.Add(this);
+        private void OnEnable()
+        {
+            Hosts.Add(this);
+            // The hub switch is on, so the panel will open here: catch UnityGLTF's import messages from the start.
+            if (SemanticDebugMode.Enabled) KhrDebugLog.EnsureInstalled();
+        }
 
         private void OnDisable()
         {

@@ -28,7 +28,7 @@ namespace KhrCharacterDebug
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        internal static void Uninstall()
+        public static void Uninstall()
         {
             Application.logMessageReceived -= OnLog;
             Installed = false;

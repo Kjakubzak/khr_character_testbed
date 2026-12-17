@@ -362,6 +362,18 @@ namespace KhrCharacterTestbed.Tests
                 "the footer carries the subject's credit");
         }
 
+        [Test]
+        public void WithDebugModeOnTheHostCollectsImportMessagesBeforeTheFirstShow()
+        {
+            KhrDebugLog.Uninstall();
+            Host();
+            Assert.IsFalse(KhrDebugLog.Installed, "Debug mode off: no log hook");
+            Object.DestroyImmediate(KhrFind.All<SemanticDebugHost>(includeInactive: true).Single().gameObject);
+            SemanticDebugMode.Enabled = true;
+            Host();
+            Assert.IsTrue(KhrDebugLog.Installed, "installed when the host starts, before scene code imports");
+        }
+
         [UnityTest]
         public IEnumerator CameraPanelHideOtherUiAlsoHidesTheDebugCanvasAndOverlays()
         {
