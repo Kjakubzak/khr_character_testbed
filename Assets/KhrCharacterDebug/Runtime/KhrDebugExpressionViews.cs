@@ -126,16 +126,32 @@ namespace KhrCharacterDebug
             "Each file entry, what Unity bound it to and its live drivers. u is the host's input, v is u after suppression, t = v·T samples the animation. Not a mapping editor.";
         public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.SpecCalc, DebugClass.Derived, DebugClass.Policy };
 
+        private const float RowHeight = 46f;
+        private const int VisibleRows = 8;
+
         private ExpressionSources _src;
-        private RectTransform _rows;
-        private Text _pageText;
+        private ScrollRect _scroll;
+        private RectTransform _content;
+        private LayoutElement _scrollLayout;
+        private Text _countText;
         private string _query = string.Empty;
-        private int _page;
         private List<int> _filtered = new List<int>();
-        private readonly List<(int Index, UvBar Bar, Text Numbers, Text Time)> _visible = new List<(int, UvBar, Text, Text)>();
+        private readonly RowVirtualizer _window = new RowVirtualizer(RowHeight, capacity: 40, buffer: 2);
+        private readonly List<ExpressionRow> _slots = new List<ExpressionRow>();
         private HashSet<int> _suppressionRows = new HashSet<int>();
         private KhrCharacterSemanticDebug _owner;
         private bool _fileOnly;
+        private bool _live;
+
+        /// <summary>One pooled row object; it is rebound to another entry when it scrolls out of view.</summary>
+        private sealed class ExpressionRow
+        {
+            public RectTransform Root;
+            public Text Name, KindText, Numbers, Time, Channels, Target, Driver;
+            public GameObject Kinds, Marker;
+            public UvBar Bar;
+            public int Index = -1;
+        }
 
         public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
         {
@@ -167,6 +183,7 @@ namespace KhrCharacterDebug
 
             var controls = KhrDebugPanel.Row(body, "Filter", 6f);
             var input = DefaultControls.CreateInputField(new DefaultControls.Resources()).GetComponent<InputField>();
+            input.name = "ExpressionFilter";
             input.transform.SetParent(controls, false);
             var inputLe = input.gameObject.AddComponent<LayoutElement>();
             inputLe.flexibleWidth = 1f;
@@ -178,84 +195,141 @@ namespace KhrCharacterDebug
                 input.SetTextWithoutNotify("look");
                 _query = "look";
             }
-            input.onValueChanged.AddListener(q => { _query = q; _page = 0; Rebuild(); });
-            Button(controls, "<", () => { _page--; Rebuild(); });
-            Button(controls, ">", () => { _page++; Rebuild(); });
-            _pageText = KhrDebugTheme.Label(controls, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted);
-            _pageText.gameObject.AddComponent<LayoutElement>().minWidth = 78f;
+            input.onValueChanged.AddListener(q => { _query = q; Rebuild(); });
+            _countText = KhrDebugTheme.Label(controls, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted);
+            _countText.gameObject.AddComponent<LayoutElement>().minWidth = 78f;
 
-            _rows = KhrDebugPanel.Column(body, "Rows", 2f);
+            _live = _src.Controller != null && !_fileOnly;
+            BuildScroll(body);
             Rebuild();
         }
 
-        private static void Button(Transform parent, string label, UnityEngine.Events.UnityAction onClick)
+        // The table scrolls inside its own viewport, so only the rows in view (plus a small buffer) exist.
+        private void BuildScroll(RectTransform body)
         {
-            var go = DefaultControls.CreateButton(new DefaultControls.Resources());
-            go.transform.SetParent(parent, false);
-            go.GetComponentInChildren<Text>(true).text = label;
-            var le = go.AddComponent<LayoutElement>();
-            le.minWidth = le.preferredWidth = 26f;
-            le.minHeight = 22f;
-            var button = go.GetComponent<Button>();
-            KhrDebugTheme.StyleButton(button);
-            button.onClick.AddListener(onClick);
+            var go = DefaultControls.CreateScrollView(new DefaultControls.Resources());
+            go.name = "ExpressionRows";
+            go.transform.SetParent(body, false);
+            _scrollLayout = go.AddComponent<LayoutElement>();
+            _scrollLayout.flexibleWidth = 1f;
+            _scroll = go.GetComponent<ScrollRect>();
+            _scroll.horizontal = false;
+            _scroll.movementType = ScrollRect.MovementType.Clamped;
+            KhrDebugTheme.StyleScrollView(_scroll);
+            _content = _scroll.content;
+            _content.anchorMin = new Vector2(0f, 1f);
+            _content.anchorMax = new Vector2(1f, 1f);
+            _content.pivot = new Vector2(0.5f, 1f);
+            _content.anchoredPosition = Vector2.zero;
+            _scroll.onValueChanged.AddListener(_ => UpdateWindow());
         }
 
         private void Rebuild()
         {
-            if (_rows == null) return;
-            Clear(_rows);
-            _visible.Clear();
+            if (_scroll == null) return;
             _filtered = _src.File != null
                 ? ExpressionTable.Filter(_src.File.Expressions, _query)
                 : Enumerable.Range(0, _src.Count).Where(i => string.IsNullOrEmpty(_query) || (_src.Name(i) ?? "").IndexOf(_query, System.StringComparison.OrdinalIgnoreCase) >= 0).ToList();
-            int pages = Mathf.Max(1, (_filtered.Count + ExpressionTable.PageSize - 1) / ExpressionTable.PageSize);
-            _page = Mathf.Clamp(_page, 0, pages - 1);
-            var (start, end) = ExpressionTable.Page(_filtered.Count, _page);
-            _pageText.text = _filtered.Count == 0 ? "no match" : $"{start + 1}-{end} of {_filtered.Count}";
-            for (int k = start; k < end; k++) BuildRow(_filtered[k]);
-            LiveRefresh();
+            _countText.text = _filtered.Count == 0 ? "no match" : $"{_filtered.Count} of {_src.Count}";
+            _window.Reset(_filtered.Count);
+            _content.sizeDelta = new Vector2(0f, _window.ContentHeight);
+            _scrollLayout.minHeight = _scrollLayout.preferredHeight = Mathf.Clamp(_filtered.Count, 1, VisibleRows) * RowHeight;
+            _scroll.StopMovement();
+            _content.anchoredPosition = Vector2.zero;
+            UpdateWindow();
         }
 
-        private void BuildRow(int index)
+        private void UpdateWindow()
         {
-            var fact = _src.File != null && index < _src.File.Expressions.Count ? _src.File.Expressions[index] : null;
-            var cell = KhrDebugPanel.Column(_rows, "Expr" + index, 1f);
-            cell.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(4, 4, 2, 3);
-            KhrDebugTheme.AddOutline(cell, new Color(0f, 114f / 255f, 178f / 255f, 0.45f), 4);
-
-            var top = KhrDebugPanel.Row(cell, "Top", 6f);
-            var name = KhrDebugTheme.Label(top, $"[{index}] {_src.Name(index)}", SemanticDebugStyle.Panel.FontSize, SemanticDebugStyle.TextColor(DebugClass.File));
-            name.horizontalOverflow = HorizontalWrapMode.Wrap;
-            name.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
-            if (fact != null)
-                KhrDebugTheme.Chip(top, ExpressionTable.KindLetters(fact.Kinds), SemanticDebugStyle.Fill(DebugClass.File), SemanticDebugStyle.TextOnFill(DebugClass.File));
-            if (_suppressionRows.Contains(index) && _owner != null && _owner.GetAvailability(DebugTool.SuppressionGraph) != ToolAvailability.NotOffered)
-                SuppressionMarker(top, index);
-            UvBar bar = null;
-            Text numbers = null;
-            if (_src.Controller != null && !_fileOnly)
+            if (_content == null) return;
+            float offset = Mathf.Max(0f, _content.anchoredPosition.y);
+            foreach (var (position, slot) in _window.Scroll(offset, _scrollLayout.preferredHeight))
             {
-                bar = new UvBar(top);
-                numbers = KhrDebugTheme.Label(top, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextSecondary);
-                numbers.gameObject.AddComponent<LayoutElement>().minWidth = 92f;
+                while (_slots.Count <= slot) _slots.Add(CreateRow());
+                Bind(_slots[slot], position);
             }
-
-            var bottom = KhrDebugPanel.Row(cell, "Bottom", 8f);
-            Text time = Small(bottom, string.Empty, DebugClass.SpecCalc);
-            if (fact != null)
-            {
-                time.text = $"anim {fact.Animation?.ToString() ?? "-"} · T {(fact.T.HasValue ? fact.T.Value.ToString("0.###", CultureInfo.InvariantCulture) : "n/a")}";
-                Small(bottom, ChannelText(index, fact), DebugClass.File);
-            }
-            string target = UnityTarget(index);
-            if (target != null) Small(bottom, target, DebugClass.Derived);
-            if (_src.Controller != null && !_fileOnly)
-                Small(bottom, "driver: " + ExpressionTable.DriverSource(_src.Name(index), _src.Controller.SelectedInputMappingSet, _src.GazeOutputs()), DebugClass.Policy);
-            _visible.Add((index, bar, numbers, fact?.T != null && _src.Controller != null && !_fileOnly ? time : null));
+            foreach (int slot in _window.FreeSlots)
+                if (slot < _slots.Count && _slots[slot].Root.gameObject.activeSelf)
+                {
+                    _slots[slot].Root.gameObject.SetActive(false);
+                    _slots[slot].Index = -1;
+                }
         }
 
-        private void SuppressionMarker(Transform parent, int index)
+        private ExpressionRow CreateRow()
+        {
+            var row = new ExpressionRow();
+            var root = new GameObject("ExprRow", typeof(RectTransform), typeof(VerticalLayoutGroup)).GetComponent<RectTransform>();
+            root.SetParent(_content, false);
+            root.anchorMin = new Vector2(0f, 1f);
+            root.anchorMax = new Vector2(1f, 1f);
+            root.pivot = new Vector2(0.5f, 1f);
+            root.sizeDelta = new Vector2(0f, RowHeight - 3f);
+            var layout = root.GetComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(4, 4, 2, 3);
+            layout.spacing = 1f;
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            KhrDebugTheme.AddOutline(root, new Color(0f, 114f / 255f, 178f / 255f, 0.45f), 4);
+            row.Root = root;
+
+            var top = KhrDebugPanel.Row(root, "Top", 6f);
+            row.Name = OneLine(KhrDebugTheme.Label(top, string.Empty, SemanticDebugStyle.Panel.FontSize, SemanticDebugStyle.TextColor(DebugClass.File)), 18f);
+            var kinds = KhrDebugTheme.Chip(top, "-", SemanticDebugStyle.Fill(DebugClass.File), SemanticDebugStyle.TextOnFill(DebugClass.File));
+            row.Kinds = kinds.gameObject;
+            row.KindText = kinds.GetComponentInChildren<Text>(true);
+            row.Marker = SuppressionMarker(top, row);
+            if (_live)
+            {
+                row.Bar = new UvBar(top);
+                row.Numbers = KhrDebugTheme.Label(top, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextSecondary);
+                row.Numbers.gameObject.AddComponent<LayoutElement>().minWidth = 92f;
+            }
+
+            var bottom = KhrDebugPanel.Row(root, "Bottom", 8f);
+            row.Time = OneLine(Small(bottom, string.Empty, DebugClass.SpecCalc), 15f);
+            row.Channels = OneLine(Small(bottom, string.Empty, DebugClass.File), 15f);
+            row.Target = OneLine(Small(bottom, string.Empty, DebugClass.Derived), 15f);
+            row.Driver = OneLine(Small(bottom, string.Empty, DebugClass.Policy), 15f);
+            return row;
+        }
+
+        // A fixed-height single line: long text is cut at the row edge instead of growing the row.
+        private static Text OneLine(Text text, float height)
+        {
+            text.horizontalOverflow = HorizontalWrapMode.Wrap;
+            text.verticalOverflow = VerticalWrapMode.Truncate;
+            var le = text.gameObject.AddComponent<LayoutElement>();
+            le.minHeight = le.preferredHeight = height;
+            le.flexibleWidth = 1f;
+            return text;
+        }
+
+        private void Bind(ExpressionRow row, int position)
+        {
+            int index = _filtered[position];
+            row.Index = index;
+            row.Root.gameObject.SetActive(true);
+            row.Root.anchoredPosition = new Vector2(0f, -position * RowHeight);
+            var fact = _src.File != null && index < _src.File.Expressions.Count ? _src.File.Expressions[index] : null;
+            row.Name.text = $"[{index}] {_src.Name(index)}";
+            row.Kinds.SetActive(fact != null);
+            if (fact != null) row.KindText.text = ExpressionTable.KindLetters(fact.Kinds);
+            row.Marker.SetActive(_suppressionRows.Contains(index) && _owner != null &&
+                                 _owner.GetAvailability(DebugTool.SuppressionGraph) != ToolAvailability.NotOffered);
+            row.Time.text = fact != null
+                ? $"anim {fact.Animation?.ToString() ?? "-"} · T {(fact.T.HasValue ? fact.T.Value.ToString("0.###", CultureInfo.InvariantCulture) : "n/a")}"
+                : string.Empty;
+            row.Channels.text = fact != null ? ChannelText(index, fact) : string.Empty;
+            row.Target.text = UnityTarget(index) ?? string.Empty;
+            row.Driver.text = _live
+                ? "driver: " + ExpressionTable.DriverSource(_src.Name(index), _src.Controller.SelectedInputMappingSet, _src.GazeOutputs())
+                : string.Empty;
+            Refresh(row);
+        }
+
+        private GameObject SuppressionMarker(Transform parent, ExpressionRow row)
         {
             var go = DefaultControls.CreateButton(new DefaultControls.Resources());
             go.transform.SetParent(parent, false);
@@ -267,12 +341,14 @@ namespace KhrCharacterDebug
             KhrDebugTheme.StyleButton(button);
             button.onClick.AddListener(() =>
             {
-                if (_owner != null) _owner.SuppressionFocus = index;
-                var panel = _owner != null ? _owner.Panel : null;
+                if (_owner == null || row.Index < 0) return;
+                _owner.SuppressionFocus = row.Index;
+                var panel = _owner.Panel;
                 if (panel == null) return;
                 panel.SetOpen(DebugTool.SuppressionGraph, false);
                 panel.SetOpen(DebugTool.SuppressionGraph, true);
             });
+            return go;
         }
 
         private static Text Small(Transform parent, string text, DebugClass cls)
@@ -313,16 +389,19 @@ namespace KhrCharacterDebug
 
         public override void LiveRefresh()
         {
-            if (_src == null || !_src.Live) return;
-            foreach (var (index, bar, numbers, time) in _visible)
-            {
-                double u = _src.U(index), v = _src.V(index);
-                bar?.Set(u, v);
-                if (numbers != null) numbers.text = $"u {SuppressionMath.F2(u)}  v {SuppressionMath.F2(v)}";
-                var fact = _src.File?.Expressions[index];
-                if (time != null && fact?.T != null)
-                    time.text = $"anim {fact.Animation} · T {fact.T.Value.ToString("0.###", CultureInfo.InvariantCulture)} · t {SuppressionMath.F2(ExpressionTable.SampleTime(v, fact.T).Value)}";
-            }
+            if (_src == null || !_src.Live || !_live) return;
+            foreach (int slot in _window.Assigned.Values) Refresh(_slots[slot]);
+        }
+
+        private void Refresh(ExpressionRow row)
+        {
+            if (!_live || !_src.Live || row.Index < 0) return;
+            double u = _src.U(row.Index), v = _src.V(row.Index);
+            row.Bar?.Set(u, v);
+            if (row.Numbers != null) row.Numbers.text = $"u {SuppressionMath.F2(u)}  v {SuppressionMath.F2(v)}";
+            var fact = _src.File != null && row.Index < _src.File.Expressions.Count ? _src.File.Expressions[row.Index] : null;
+            if (fact?.T != null)
+                row.Time.text = $"anim {fact.Animation} · T {fact.T.Value.ToString("0.###", CultureInfo.InvariantCulture)} · t {SuppressionMath.F2(ExpressionTable.SampleTime(v, fact.T).Value)}";
         }
     }
 

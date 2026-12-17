@@ -352,6 +352,68 @@ namespace KhrCharacterDebug.Tests
             Assert.IsTrue(Texts(flagged).Any(t => t.StartsWith("glyph check")));
         }
 
+        private static string ManyExpressions(int n) =>
+            "{\"asset\":{\"version\":\"2.0\"},\"extensionsUsed\":[\"KHR_character\",\"KHR_character_expression\"]," +
+            "\"extensions\":{\"KHR_character_expression\":{\"expressions\":[" +
+            string.Join(",", Enumerable.Range(0, n).Select(i => $"{{\"name\":\"e{i}\"}}")) + "]}}}";
+
+        private static IEnumerator TableScrollsWithAFixedPool(GameObject subject, int count, string lastName)
+        {
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.Show();
+            debug.Panel.SelectSubject(subject);
+            debug.Panel.SetOpen(DebugTool.ExpressionTable, true);
+            yield return null;
+            var table = debug.Panel.GetComponentsInChildren<ScrollRect>(true).Single(r => r.name == "ExpressionRows");
+            var rows = table.content.Cast<Transform>().ToList();
+            Assert.LessOrEqual(rows.Count, 40, "at most 40 row objects for any list length");
+            Assert.IsTrue(Texts(debug).Any(t => t.StartsWith("[0] ")));
+            Assert.IsTrue(Texts(debug).Any(t => t == $"{count} of {count}"));
+
+            table.verticalNormalizedPosition = 0f;
+            yield return null;
+            yield return null;
+            var after = table.content.Cast<Transform>().ToList();
+            CollectionAssert.AreEquivalent(rows, after, "scrolling recycles the same row objects");
+            var shown = after.Where(t => t.gameObject.activeSelf).SelectMany(t => t.GetComponentsInChildren<Text>()).Select(t => t.text).ToList();
+            Assert.IsTrue(shown.Any(t => t == $"[{count - 1}] {lastName}"), "the last entry is reachable");
+            Assert.IsFalse(shown.Any(t => t.StartsWith("[0] ")), "the first entry's object was reused");
+        }
+
+        [UnityTest]
+        public IEnumerator ALongTableScrollsWithPooledRowsAndKeepsItsFilter()
+        {
+            var subject = new GameObject("Subject");
+            subject.AddComponent<KhrCharacter>();
+            subject.AddComponent<KhrSourceJson>().SetSourceJson(ManyExpressions(188), "many.gltf");
+            yield return TableScrollsWithAFixedPool(subject, 188, "e187");
+
+            var debug = KhrFind.All<KhrCharacterSemanticDebug>().Single();
+            var input = debug.Panel.GetComponentsInChildren<InputField>(true).Single(f => f.name == "ExpressionFilter");
+            input.text = "e18";
+            yield return null;
+            var table = debug.Panel.GetComponentsInChildren<ScrollRect>(true).Single(r => r.name == "ExpressionRows");
+            Assert.AreEqual(1f, table.verticalNormalizedPosition, 1e-3, "a new filter starts at the top");
+            var shown = table.content.Cast<Transform>().Where(t => t.gameObject.activeSelf)
+                .SelectMany(t => t.GetComponentsInChildren<Text>()).Select(t => t.text).Where(t => t.StartsWith("[")).ToList();
+            var expected = new[] { 18, 180, 181, 182, 183, 184, 185, 186, 187 }.Select(i => $"[{i}] e{i}").ToArray();
+            CollectionAssert.AreEquivalent(expected, shown, "the pooled rows show exactly the filtered entries");
+            Assert.IsTrue(Texts(debug).Any(t => t == "9 of 188"));
+        }
+
+        [UnityTest]
+        public IEnumerator PubcharsExpressionsScrollWithAtMostFortyRowObjects()
+        {
+            string path = SemanticDebugTestData.FixturePath("pubchar");
+            if (!File.Exists(path)) Assert.Ignore("pubchar.glb is not in this checkout.");
+            var subject = new GameObject("Subject");
+            subject.AddComponent<KhrCharacter>();
+            var source = subject.AddComponent<KhrSourceJson>();
+            source.SetSourceBytes(File.ReadAllBytes(path), "pubchar.glb");
+            Assert.AreEqual(188, source.Facts.Expressions.Count);
+            yield return TableScrollsWithAFixedPool(subject, 188, source.Facts.Expressions[187].Name);
+        }
+
         [UnityTest]
         public IEnumerator FileStringsRenderAsPlainText()
         {
