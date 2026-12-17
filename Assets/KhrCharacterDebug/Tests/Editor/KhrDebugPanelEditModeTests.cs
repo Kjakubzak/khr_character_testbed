@@ -83,13 +83,145 @@ namespace KhrCharacterDebug.Tests
             Assert.AreEqual(1, KhrFind.All<KhrDebugPanel>(true).Length);
         }
 
+        private GameObject Subject(string json = Json)
+        {
+            var subject = new GameObject("Subject");
+            _created.Add(subject);
+            subject.AddComponent<KhrCharacter>();
+            subject.AddComponent<KhrSourceJson>().SetSourceJson(json, "edit.gltf");
+            return subject;
+        }
+
+        private KhrDebugPanel OpenEverything(out GameObject subject)
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            subject = Subject();
+            panel.SelectSubject(subject);
+            foreach (var tool in KhrDebugPanel.Views.Keys.ToList()) panel.SetOpen(tool, true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(panel.PanelRect);
+            return panel;
+        }
+
         [Test]
         public void NoLayoutObjectCarriesTwoLayoutDrivers()
         {
-            var owner = Owner();
-            var panel = KhrDebugPanel.Create(owner);
+            var panel = OpenEverything(out _);
             foreach (var t in panel.GetComponentsInChildren<RectTransform>(true))
                 Assert.LessOrEqual(t.GetComponents<LayoutGroup>().Length, 1, t.name);
+        }
+
+        [Test]
+        public void ChipsKeepTheirTextWidthBesideALongLabel()
+        {
+            var canvas = new GameObject("Canvas", typeof(Canvas));
+            _created.Add(canvas);
+            var column = KhrDebugPanel.Column(canvas.transform, "Column", 2f);
+            column.sizeDelta = new Vector2(428f, 400f);
+            var text = KhrDebugView.ClassRow(column, DebugClass.Violation, new string('x', 120));
+            var row = (RectTransform)text.transform.parent;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(column);
+            var chip = (RectTransform)row.Cast<Transform>().First(t => t.name == "Chip");
+            var chipText = chip.GetComponentInChildren<Text>();
+            Assert.GreaterOrEqual(chip.rect.width, chipText.preferredWidth, "the chip is never squeezed below its text");
+            Assert.LessOrEqual(((RectTransform)text.transform).rect.width + chip.rect.width, 428f + 0.5f, "the label takes the rest of the row");
+        }
+
+        [Test]
+        public void ExpressionRowContentFitsTheRowHeight()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            panel.SelectSubject(Subject());
+            panel.SetOpen(DebugTool.ExpressionTable, true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(panel.PanelRect);
+            var rows = panel.GetComponentsInChildren<RectTransform>().Where(t => t.name == "ExprRow").ToList();
+            Assert.IsNotEmpty(rows);
+            foreach (var row in rows)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(row);
+                Assert.LessOrEqual(LayoutUtility.GetPreferredHeight(row), row.rect.height + 0.5f, "row content must fit the fixed row height");
+            }
+        }
+
+        [TestCase(220f)]
+        [TestCase(480f)]
+        public void ToolbarFitsThePanelWidth(float width)
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            panel.PanelRect.sizeDelta = new Vector2(width, 640f);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(panel.PanelRect);
+            var tools = (RectTransform)panel.transform.Find("Panel/Tools");
+            Assert.LessOrEqual(tools.rect.width, width);
+            var corners = new Vector3[4];
+            foreach (RectTransform button in tools)
+            {
+                button.GetWorldCorners(corners);
+                Vector2 min = tools.InverseTransformPoint(corners[0]), max = tools.InverseTransformPoint(corners[2]);
+                Assert.GreaterOrEqual(min.x, tools.rect.xMin - 0.5f, button.name);
+                Assert.LessOrEqual(max.x, tools.rect.xMax + 0.5f, button.name);
+            }
+        }
+
+        [Test]
+        public void VisibilityIsWrittenOnlyWhenItChanges()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            panel.SetVisible(true, true);
+            int writes = panel.VisibilityWrites;
+            panel.SetVisible(true, true);
+            panel.SetVisible(true, true);
+            Assert.AreEqual(writes, panel.VisibilityWrites);
+            panel.SetVisible(false, true);
+            Assert.AreEqual(writes + 1, panel.VisibilityWrites);
+        }
+
+        private sealed class ThrowingView : KhrDebugView
+        {
+            public static bool ThrowOnBuild = true;
+            public override DebugTool Tool => DebugTool.Writers;
+            public override string Title => "Throwing";
+            public override string WhatThisIs => string.Empty;
+            public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
+            {
+                if (ThrowOnBuild) throw new System.InvalidOperationException("view build failed");
+            }
+            public override void LiveRefresh() => throw new System.InvalidOperationException("view refresh failed");
+        }
+
+        [Test]
+        public void AViewThatThrowsShowsAWarningRowAndTheRestStillBuilds()
+        {
+            var original = KhrDebugPanel.Views[DebugTool.Writers];
+            try
+            {
+                KhrDebugPanel.Views[DebugTool.Writers] = () => new ThrowingView();
+                var owner = Owner();
+                owner.SetAvailability(DebugTool.Writers, ToolAvailability.OnByDefault);
+                Subject();
+                ThrowingView.ThrowOnBuild = true;
+                LogAssert.Expect(LogType.Exception, new Regex("view build failed"));
+                var panel = KhrDebugPanel.Create(owner);
+                Assert.IsNotNull(panel, "the panel still builds for the subject");
+                Assert.IsTrue(panel.IsOpen(DebugTool.Writers));
+                var texts = panel.GetComponentsInChildren<Text>(true).Select(t => t.text).ToList();
+                Assert.IsTrue(texts.Any(t => t.StartsWith("This view failed")), "the section says so");
+                Assert.IsTrue(texts.Any(t => t.Contains("listing-only designation")), "the card still shows");
+                int sections = panel.GetComponentsInChildren<RectTransform>(true).Count(t => t.name == "Section");
+                panel.SetOpen(DebugTool.Writers, false);
+                Assert.AreEqual(sections - 1, panel.GetComponentsInChildren<RectTransform>(true).Count(t => t.name == "Section"), "the failed section is tracked and closes");
+
+                ThrowingView.ThrowOnBuild = false;
+                LogAssert.Expect(LogType.Exception, new Regex("view refresh failed"));
+                panel.SetOpen(DebugTool.Writers, true);
+                panel.SetVisible(true, true);
+                panel.Tick();
+                panel.Tick();
+                LogAssert.NoUnexpectedReceived();
+            }
+            finally
+            {
+                KhrDebugPanel.Views[DebugTool.Writers] = original;
+                ThrowingView.ThrowOnBuild = true;
+            }
         }
 
         [Test]

@@ -264,5 +264,28 @@ namespace KhrCharacterDebug.Tests
             Assert.IsFalse(SuppressionMath.IgnoredThreshold(edges[0]));
             Assert.IsTrue(SuppressionMath.IgnoredThreshold(edges[1]), "a threshold on an omitted type is ignored too (SU:94)");
         }
+
+        [TestCase(false, 0.5f, 1f, false, TestName = "MidListScrollsItself")]
+        [TestCase(false, 1f, 1f, true, TestName = "AtTopScrollingUpGoesToTheParent")]
+        [TestCase(false, 1f, -1f, false, TestName = "AtTopScrollingDownScrollsItself")]
+        [TestCase(false, 0f, -1f, true, TestName = "AtBottomScrollingDownGoesToTheParent")]
+        [TestCase(false, 0f, 1f, false, TestName = "AtBottomScrollingUpScrollsItself")]
+        [TestCase(true, 0.5f, -1f, true, TestName = "ContentThatFitsAlwaysForwards")]
+        [TestCase(false, 0.5f, 0f, true, TestName = "SidewaysMovementGoesToTheParent")]
+        public void NestedListForwardsOnlyWhatItCannotUse(bool contentFits, float normalized, float towardTop, bool forward)
+        {
+            Assert.AreEqual(forward, KhrNestedScrollRect.ShouldForward(contentFits, normalized, towardTop));
+        }
+
+        [TestCase(468f, 4, 114f)]
+        [TestCase(208f, 2, 102f)]
+        [TestCase(90f, 1, 90f)]
+        public void ToolbarCellsFitTheWidth(float width, int columns, float cell)
+        {
+            var (c, w) = KhrToolbarGrid.Fit(width, 96f, 4, 4f);
+            Assert.AreEqual(columns, c);
+            Assert.AreEqual(cell, w, 0.01f);
+            Assert.LessOrEqual(c * w + (c - 1) * 4f, width + 0.01f);
+        }
     }
 }

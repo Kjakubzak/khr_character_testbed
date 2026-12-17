@@ -49,7 +49,7 @@ namespace KhrCharacterDebug.Tests
             if (_scene.IsValid() && _scene.isLoaded) yield return SceneManager.UnloadSceneAsync(_scene);
         }
 
-        // Runs even when the test or UnityTearDown failed.
+        // Runs even when the test fails, and before UnityTearDown unloads the scene.
         [TearDown]
         public void RestoreSettings()
         {
