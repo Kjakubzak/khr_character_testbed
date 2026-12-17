@@ -16,7 +16,7 @@ namespace KhrCharacterDebug
     [DisallowMultipleComponent]
     public class KhrCharacterSemanticDebug : MonoBehaviour
     {
-        [Tooltip("Read the keys below. Turn off when the host forwards its own keys to Toggle() and the overlay methods.")]
+        [Tooltip("Read the keys below. Turn off when the host reads its own input and forwards presses to HandleKey().")]
         public bool HandleKeys = true;
         public KeyCode ToggleKey = KeyCode.Tab;
         public KeyCode FrustaKey = KeyCode.C;
@@ -62,6 +62,13 @@ namespace KhrCharacterDebug
         public ToolAvailability GetAvailability(DebugTool tool) =>
             _availability.TryGetValue(tool, out var a) ? a
             : tool == DebugTool.Provenance ? ToolAvailability.OnByDefault : ToolAvailability.Offered;
+
+        /// <summary>The tool has a button in this scene (offered or open by default).</summary>
+        public bool Offers(DebugTool tool)
+        {
+            var availability = GetAvailability(tool);
+            return availability == ToolAvailability.Offered || availability == ToolAvailability.OnByDefault;
+        }
 
         public string GetNote(DebugTool tool) => _notes.TryGetValue(tool, out var note) ? note : null;
 
@@ -110,12 +117,28 @@ namespace KhrCharacterDebug
         private void Update()
         {
             if (!HandleKeys || IsBlocked()) return;
-            if (KhrDebugInput.KeyDown(ToggleKey)) Toggle();
-            if (Panel == null) return;
-            if (KhrDebugInput.KeyDown(FrustaKey)) ToggleFrusta();
-            if (KhrDebugInput.KeyDown(GazeKey)) ToggleGaze();
-            if (KhrDebugInput.KeyDown(RolesKey)) ToggleRoles();
-            if (KhrDebugInput.KeyDown(FreezeKey)) ToggleFreeze();
+            foreach (var key in new[] { ToggleKey, FrustaKey, GazeKey, RolesKey, FreezeKey })
+                if (KhrDebugInput.KeyDown(key)) HandleKey(key);
+        }
+
+        /// <summary>
+        /// One key press, as the built-in keys handle it; hosts that read their own input forward keys here. An overlay
+        /// key works only once the panel exists and only where its tool is offered. Returns whether the key did anything.
+        /// </summary>
+        public bool HandleKey(KeyCode key)
+        {
+            if (key == ToggleKey)
+            {
+                Toggle();
+                return true;
+            }
+            if (Panel == null) return false;
+            if (key == FrustaKey && Offers(DebugTool.CameraHints)) ToggleFrusta();
+            else if (key == GazeKey && Offers(DebugTool.Gaze)) ToggleGaze();
+            else if (key == RolesKey && Offers(DebugTool.SkeletonRoles)) ToggleRoles();
+            else if (key == FreezeKey) ToggleFreeze();
+            else return false;
+            return true;
         }
 
         private void LateUpdate()

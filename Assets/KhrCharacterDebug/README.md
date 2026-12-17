@@ -52,7 +52,9 @@ the rest are one click away.
 ## Keys
 
 `Tab` panel · `C` camera-hint frusta · `G` look-at marker and gaze · `L` skeleton role labels · `Z` freeze live
-readouts. Keys are ignored while a text field has focus.
+readouts. Keys are ignored while a text field has focus. `C`, `G` and `L` work once the panel exists and only where
+their view is offered; the status line under the panel lists exactly the keys that work in the scene. Hosts that read
+their own input forward presses to `HandleKey(KeyCode)`.
 
 Keys and clicks need an input backend: the Input Manager (Player setting Active Input Handling "Input Manager" or
 "Both"), or the Input System package (`com.unity.inputsystem`), which the assembly picks up through a version define.

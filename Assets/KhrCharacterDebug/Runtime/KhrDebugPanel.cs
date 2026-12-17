@@ -61,6 +61,7 @@ namespace KhrCharacterDebug
         internal int Refreshes { get; private set; }
         internal int StatusBuilds { get; private set; }
         internal int OverlayViewCount => _overlayViews.Count;
+        internal string StatusText => _status != null ? _status.text : null;
 
         private static bool _failBuildForTests;
         private static bool _buildFailureLogged;
@@ -217,10 +218,16 @@ namespace KhrCharacterDebug
             StatusBuilds++;
         }
 
+        // Only the keys that work in this scene are listed (see KhrCharacterSemanticDebug.HandleKey).
         private string StatusLine()
         {
             string On(bool on) => on ? "on" : "off";
-            return $"C frusta {On(Owner.ShowFrusta)}  ·  G gaze {On(Owner.ShowGaze)}  ·  L roles {On(Owner.ShowRoles)}  ·  Z {(Owner.Frozen ? "frozen" : "live")}";
+            var parts = new List<string>();
+            if (Owner.Offers(DebugTool.CameraHints)) parts.Add($"{Owner.FrustaKey} frusta {On(Owner.ShowFrusta)}");
+            if (Owner.Offers(DebugTool.Gaze)) parts.Add($"{Owner.GazeKey} gaze {On(Owner.ShowGaze)}");
+            if (Owner.Offers(DebugTool.SkeletonRoles)) parts.Add($"{Owner.RolesKey} roles {On(Owner.ShowRoles)}");
+            parts.Add($"{Owner.FreezeKey} {(Owner.Frozen ? "frozen" : "live")}");
+            return string.Join("  ·  ", parts);
         }
 
         // ── Build ─────────────────────────────────────────────────────
@@ -375,6 +382,7 @@ namespace KhrCharacterDebug
 
         public void RebuildToolbar()
         {
+            _statusKey = -1;
             if (_toolbar == null) return;
             for (int i = _toolbar.childCount - 1; i >= 0; i--) KhrFind.Destroy(_toolbar.GetChild(i).gameObject);
             _toolButtons.Clear();
