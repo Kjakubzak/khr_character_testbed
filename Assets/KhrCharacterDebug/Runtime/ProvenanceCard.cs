@@ -31,6 +31,7 @@ namespace KhrCharacterDebug
         public List<string> MissingRequiredRoles = new List<string>();
         public string SelectedRig;
         public bool HasResponseSet;
+        public bool HasExpressionController;
         public List<string> ValidationIncompleteReasons = new List<string>();
         public bool AvatarBuilt;
     }
@@ -52,6 +53,13 @@ namespace KhrCharacterDebug
         public string Capability;
         public string Status;
         public List<CardRow> Steps = new List<CardRow>();
+    }
+
+    public sealed class ExpandedCard
+    {
+        public List<CardRow> Card;
+        public List<WhyChain> Chains;
+        public List<CardRow> MissingRoles;
     }
 
     public enum DegradedCause { MissingNode, NoBonesResolved, HumanoidRoleMissing, ResolutionInvalid }
@@ -120,7 +128,9 @@ namespace KhrCharacterDebug
             "What the file declares, what Unity built from it and what this sample chose. It is not a validator.";
 
         /// <param name="sourceError">Why a supplied source gave no facts; shown instead of "not supplied".</param>
-        public static List<CardRow> Build(FileFacts file, RuntimeFacts unity, PolicyFacts policy, string sourceError = null)
+        /// <param name="degradedCauses">False for the expanded card, whose why chains carry the causes.</param>
+        public static List<CardRow> Build(FileFacts file, RuntimeFacts unity, PolicyFacts policy, string sourceError = null,
+            bool degradedCauses = true)
         {
             var rows = new List<CardRow>();
             unity = unity ?? new RuntimeFacts();
@@ -173,7 +183,7 @@ namespace KhrCharacterDebug
             foreach (var (capability, status) in unity.Capabilities)
             {
                 rows.Add(new CardRow(CardColumn.Unity, DebugClass.Derived, $"{capability}: {status}"));
-                if (capability == "SkeletonMapping" && status == "Degraded")
+                if (degradedCauses && capability == "SkeletonMapping" && status == "Degraded")
                     foreach (var cause in DegradedCauses.Explain(file, unity))
                         rows.Add(new CardRow(cause.Class == DebugClass.Violation ? CardColumn.File : CardColumn.Unity,
                             cause.Class, cause.Text));
@@ -202,6 +212,18 @@ namespace KhrCharacterDebug
             rows.Add(new CardRow(CardColumn.Policy, DebugClass.Policy, "Avatar built: " + (unity.AvatarBuilt ? "yes" : "no")));
             return rows;
         }
+
+        /// <summary>The expanded card: the card without its Degraded causes, the why chains, then the missing roles.</summary>
+        public static ExpandedCard Expanded(FileFacts file, RuntimeFacts unity, PolicyFacts policy, string sourceError = null) =>
+            new ExpandedCard
+            {
+                Card = Build(file, unity, policy, sourceError, degradedCauses: false),
+                Chains = WhyChains(file, unity ?? new RuntimeFacts()),
+                MissingRoles = MissingRoles(file, unity),
+            };
+
+        /// <summary>The skeleton chain's pointer to the Missing roles block, which lists the role causes once.</summary>
+        public const string RoleGapsBelow = "role gaps: listed under Missing roles";
 
         /// <summary>
         /// The expanded card (Health): per capability, its status, the reason UnityGLTF gives it, and the file fact it
@@ -239,8 +261,13 @@ namespace KhrCharacterDebug
         {
             if (status == "Degraded" && capability == "SkeletonMapping")
             {
+                bool roleGaps = false;
                 foreach (var cause in DegradedCauses.Explain(file, unity))
-                    yield return new CardRow(cause.Class == DebugClass.Violation ? CardColumn.File : CardColumn.Unity, cause.Class, cause.Text);
+                {
+                    if (cause.Cause == DegradedCause.MissingNode || cause.Cause == DegradedCause.HumanoidRoleMissing) roleGaps = true;
+                    else yield return new CardRow(CardColumn.Unity, cause.Class, cause.Text);
+                }
+                if (roleGaps) yield return new CardRow(CardColumn.Unity, DebugClass.Derived, RoleGapsBelow);
                 yield break;
             }
             string component = ComponentOf(capability);
@@ -250,11 +277,23 @@ namespace KhrCharacterDebug
                 yield return new CardRow(CardColumn.Unity, DebugClass.Derived, status == "Active"
                     ? "UnityGLTF found a usable reference pose in the SkeletonMap"
                     : "UnityGLTF found no usable reference pose" + (unity.HasSkeletonMap ? " in the SkeletonMap" : " (no SkeletonMap)"));
+            else if (component == "ExpressionResponseSet")
+                yield return new CardRow(CardColumn.Unity, DebugClass.Derived, ExpressionCause(status, unity));
             else if (status == "Active" && capability == "SkeletonMapping")
                 yield return new CardRow(CardColumn.Unity, DebugClass.Derived, $"UnityGLTF built the SkeletonMap and resolved {unity.ResolvedBones} bone{(unity.ResolvedBones == 1 ? "" : "s")}");
             else
                 yield return new CardRow(CardColumn.Unity, DebugClass.Derived, status == "Active"
                     ? $"UnityGLTF built the {component}" : $"UnityGLTF built no {component}");
+        }
+
+        // UnityGLTF reports every expression capability Active when either component exists.
+        private static string ExpressionCause(string status, RuntimeFacts unity)
+        {
+            if (status != "Active") return "UnityGLTF built neither an ExpressionResponseSet nor an ExpressionController";
+            if (unity.HasResponseSet && unity.HasExpressionController) return "UnityGLTF built the ExpressionResponseSet and an ExpressionController";
+            if (unity.HasResponseSet) return "UnityGLTF built the ExpressionResponseSet";
+            if (unity.HasExpressionController) return "UnityGLTF built no ExpressionResponseSet; the ExpressionController alone makes this Active";
+            return "UnityGLTF reports Active without either component it builds for this";
         }
 
         private static string ComponentOf(string capability)

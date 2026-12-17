@@ -64,8 +64,10 @@ namespace Samples.Shared.SemanticDebug
             if (DemoShortcuts.IsTypingInField()) return;
             if (KhrDebugInput.KeyDown(KeyCode.Tab)) HandleTab();
             if (_core == null) return;
-            foreach (var key in new[] { _core.FrustaKey, _core.GazeKey, _core.RolesKey, _core.FreezeKey })
-                if (KhrDebugInput.KeyDown(key)) _core.HandleKey(key);
+            if (KhrDebugInput.KeyDown(_core.FrustaKey)) _core.HandleKey(_core.FrustaKey);
+            if (KhrDebugInput.KeyDown(_core.GazeKey)) _core.HandleKey(_core.GazeKey);
+            if (KhrDebugInput.KeyDown(_core.RolesKey)) _core.HandleKey(_core.RolesKey);
+            if (KhrDebugInput.KeyDown(_core.FreezeKey)) _core.HandleKey(_core.FreezeKey);
         }
 
         private void LateUpdate()

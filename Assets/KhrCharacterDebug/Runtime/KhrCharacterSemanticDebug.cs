@@ -117,8 +117,11 @@ namespace KhrCharacterDebug
         private void Update()
         {
             if (!HandleKeys || IsBlocked()) return;
-            foreach (var key in new[] { ToggleKey, FrustaKey, GazeKey, RolesKey, FreezeKey })
-                if (KhrDebugInput.KeyDown(key)) HandleKey(key);
+            if (KhrDebugInput.KeyDown(ToggleKey)) HandleKey(ToggleKey);
+            if (KhrDebugInput.KeyDown(FrustaKey)) HandleKey(FrustaKey);
+            if (KhrDebugInput.KeyDown(GazeKey)) HandleKey(GazeKey);
+            if (KhrDebugInput.KeyDown(RolesKey)) HandleKey(RolesKey);
+            if (KhrDebugInput.KeyDown(FreezeKey)) HandleKey(FreezeKey);
         }
 
         /// <summary>

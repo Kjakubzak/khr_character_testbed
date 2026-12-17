@@ -374,6 +374,20 @@ namespace KhrCharacterTestbed.Tests
             Assert.IsTrue(KhrDebugLog.Installed, "installed when the host starts, before scene code imports");
         }
 
+        [Test]
+        public void AttachReusesASourceComponentTheAppAlreadyAdded()
+        {
+            var root = new GameObject("Root");
+            _created.Add(root);
+            var existing = root.AddComponent<KhrSourceJson>();
+            var policy = new PolicyFacts { HostPolicy = "Passive" };
+            var source = LoadedSourceTag.Attach(root, System.IO.Path.Combine("x", "SC-Body.glb"), null, CharacterExpressionHostPolicy.Passive, policy);
+            Assert.AreSame(existing, source, "DisallowMultipleComponent forbids a second source component");
+            Assert.AreEqual(1, root.GetComponents<KhrSourceJson>().Length);
+            Assert.AreEqual("SC-Body.glb", existing.FileName);
+            Assert.AreSame(policy, existing.Policy);
+        }
+
         [UnityTest]
         public IEnumerator CameraPanelHideOtherUiAlsoHidesTheDebugCanvasAndOverlays()
         {

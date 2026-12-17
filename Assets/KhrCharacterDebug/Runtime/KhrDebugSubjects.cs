@@ -52,6 +52,16 @@ namespace KhrCharacterDebug
             var facts = source != null ? source.Facts : null;
             return Build(facts, RuntimeFactsReader.From(subject), policy, source != null ? source.ParseError : null);
         }
+
+        /// <summary>The expanded card for a live subject.</summary>
+        public static ExpandedCard Expanded(GameObject subject)
+        {
+            var source = subject != null ? subject.GetComponent<KhrSourceJson>() : null;
+            var policy = source != null && source.Policy != null ? source.Policy : new PolicyFacts();
+            policy.HasExpressionController = subject != null && subject.GetComponentInChildren<ExpressionController>(true) != null;
+            var facts = source != null ? source.Facts : null;
+            return Expanded(facts, RuntimeFactsReader.From(subject), policy, source != null ? source.ParseError : null);
+        }
     }
 
     /// <summary>Copies what UnityGLTF built for a subject into <see cref="RuntimeFacts"/>.</summary>
@@ -84,6 +94,7 @@ namespace KhrCharacterDebug
                 }
             }
 
+            facts.HasExpressionController = hub != null && hub.Expressions != null;
             var responses = hub != null && hub.ExpressionResponses != null ? hub.ExpressionResponses : subject.GetComponent<ExpressionResponseSet>();
             if (responses != null)
             {

@@ -514,7 +514,7 @@ namespace KhrCharacterDebug
                 mappings.Add(new JObject
                 {
                     ["set"] = set.Name,
-                    ["pointer"] = $"/extensions/KHR_character_expression_mapping/expressionSetMappings/{set.Name}",
+                    ["pointer"] = $"/extensions/KHR_character_expression_mapping/expressionSetMappings/{PointerToken(set.Name)}",
                     ["inputs"] = inputs,
                 });
             }
@@ -538,7 +538,7 @@ namespace KhrCharacterDebug
                 skeletons.Add(new JObject
                 {
                     ["set"] = set.Name,
-                    ["pointer"] = $"/extensions/KHR_character_skeleton_mapping/skeletalRigMappings/{set.Name}",
+                    ["pointer"] = $"/extensions/KHR_character_skeleton_mapping/skeletalRigMappings/{PointerToken(set.Name)}",
                     ["roles"] = rows,
                 });
             }
@@ -774,6 +774,9 @@ namespace KhrCharacterDebug
         private static bool Contains(JArray list, string value) =>
             list.Any(x => x.Type == JTokenType.String && (string)x == value);
         private static JToken Clone(JToken t) => t?.DeepClone() ?? JValue.CreateNull();
+        /// <summary>RFC 6901 escaping of one JSON pointer reference token.</summary>
+        private static string PointerToken(string token) => token.Replace("~", "~0").Replace("/", "~1");
+
         private static string Token(JToken t) =>
             t == null || t.Type == JTokenType.Null ? null : t.ToString(Formatting.None);
         private static string Str(JToken t) => t != null && t.Type == JTokenType.String ? (string)t : null;
