@@ -7,7 +7,7 @@ namespace KhrCharacterDebug
     public enum DebugClass { File, SpecCalc, Derived, Policy, Violation, Warning, Absent, Host, Credit }
 
     /// <summary>
-    /// C# copy of <c>docs/semantic-debug/debug-tokens.json</c> (<see cref="Version"/>). Edit the JSON first, then this
+    /// C# copy of <c>Shared~/debug-tokens.json</c> (<see cref="Version"/>). Edit the JSON first, then this
     /// class; a test compares the two. Words carry the meaning; colour and shape are second cues.
     /// </summary>
     public static class SemanticDebugStyle

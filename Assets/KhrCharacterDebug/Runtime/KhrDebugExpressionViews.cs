@@ -173,6 +173,11 @@ namespace KhrCharacterDebug
             inputLe.minHeight = 22f;
             KhrDebugTheme.StyleInput(input);
             if (input.placeholder is Text placeholder) placeholder.text = "filter: name or [index]";
+            if (note == "look rows")
+            {
+                input.SetTextWithoutNotify("look");
+                _query = "look";
+            }
             input.onValueChanged.AddListener(q => { _query = q; _page = 0; Rebuild(); });
             Button(controls, "<", () => { _page--; Rebuild(); });
             Button(controls, ">", () => { _page++; Rebuild(); });

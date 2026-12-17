@@ -6,7 +6,7 @@ using KhrCharacterDebug;
 namespace KhrCharacterDebug.Tests
 {
     /// <summary>
-    /// <see cref="SemanticDebugStyle"/> is the C# copy of the vendored <c>docs/semantic-debug/debug-tokens.json</c>;
+    /// <see cref="SemanticDebugStyle"/> is the C# copy of the vendored <c>Shared~/debug-tokens.json</c>;
     /// every value must match it so Unity, three.js, Blender and the validator share one visual vocabulary.
     /// </summary>
     public class SemanticDebugStyleTests

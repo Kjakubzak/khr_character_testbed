@@ -11,13 +11,13 @@ namespace KhrCharacterTestbed.Tests
         [TestCase("pubchar_arkit.glb", "pubchar_arkit")]
         public void PubcharFilesCreditTheirAuthor(string file, string stem)
         {
-            Assert.AreEqual($"Character: {stem} by {CharacterLoader.PubcharAuthor}, CC BY-SA 4.0", SampleCredits.CharacterCredit(file));
+            Assert.AreEqual($"Character: {stem} by {CharacterLoader.PubcharAuthor}, CC BY-SA 4.0, modified", SampleCredits.CharacterCredit(file));
         }
 
         [Test]
         public void GoblinCreditsMeta()
         {
-            Assert.AreEqual("Character: goblin by Meta, CC BY-SA 4.0", SampleCredits.CharacterCredit("goblin.glb"));
+            Assert.AreEqual("Character: goblin by Meta, CC BY-SA 4.0, modified", SampleCredits.CharacterCredit("goblin.glb"));
         }
 
         [TestCase(null)]

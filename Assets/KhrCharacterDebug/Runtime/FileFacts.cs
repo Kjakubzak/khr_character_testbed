@@ -79,7 +79,7 @@ namespace KhrCharacterDebug
 
     /// <summary>
     /// The FILE and SPEC-CALC layers of one glTF document, read once from its JSON with Newtonsoft. <see cref="Summary"/>
-    /// is a port of the reference summariser <c>docs/semantic-debug/x1_summary.py</c> and must equal its goldens; the
+    /// is a port of the reference summariser <c>Shared~/x1_summary.py</c> and must equal its goldens; the
     /// typed lists are views of that summary. Names come from the file, never from runtime object names.
     /// </summary>
     public sealed class FileFacts

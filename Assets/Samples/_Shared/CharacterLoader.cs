@@ -719,7 +719,6 @@ namespace Samples.Shared
             {
                 await importer.LoadSceneAsync();
                 scene = importer.LastLoadedScene;
-                LoadedSourceTag.Attach(scene, absolutePath, null, expressionPolicy, policyFacts);
             }
             catch (System.Exception e)
             {
@@ -733,6 +732,7 @@ namespace Samples.Shared
                 importer.Dispose();
                 if (tempHost != null) Object.Destroy(tempHost);
             }
+            if (scene != null) LoadedSourceTag.TryAttach(scene, absolutePath, null, expressionPolicy, policyFacts);
             return scene;
         }
 
@@ -783,7 +783,6 @@ namespace Samples.Shared
             {
                 await importer.LoadSceneAsync();
                 scene = importer.LastLoadedScene;
-                LoadedSourceTag.Attach(scene, null, glb, expressionPolicy, policyFacts);
             }
             catch (System.Exception e)
             {
@@ -797,6 +796,7 @@ namespace Samples.Shared
                 importer.Dispose();
                 if (tempHost != null) Object.Destroy(tempHost);
             }
+            if (scene != null) LoadedSourceTag.TryAttach(scene, null, glb, expressionPolicy, policyFacts);
             return scene;
         }
 

@@ -12,6 +12,26 @@ namespace Samples.Shared.SemanticDebug
     {
         public CharacterExpressionHostPolicy HostPolicy { get; private set; }
 
+        public static bool FailAttachForTests = false;
+
+        /// <summary>
+        /// <see cref="Attach"/> for the loader: the tag only feeds the Debug views, so a failure is logged as a
+        /// warning and the load goes on.
+        /// </summary>
+        public static void TryAttach(UnityEngine.GameObject root, string path, byte[] bytes,
+            CharacterExpressionHostPolicy hostPolicy, PolicyFacts policy)
+        {
+            try
+            {
+                if (FailAttachForTests) throw new System.InvalidOperationException("FailAttachForTests");
+                Attach(root, path, bytes, hostPolicy, policy);
+            }
+            catch (System.Exception e)
+            {
+                UnityEngine.Debug.LogWarning($"Semantic debug source tag not attached ({e.GetType().Name}); the character loaded without it.");
+            }
+        }
+
         /// <summary>Records the source on <paramref name="root"/>; <paramref name="policy"/> comes from <see cref="ReadPolicy"/> at load start.</summary>
         public static LoadedSourceTag Attach(UnityEngine.GameObject root, string path, byte[] bytes,
             CharacterExpressionHostPolicy hostPolicy, PolicyFacts policy)

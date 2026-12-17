@@ -74,10 +74,17 @@ namespace KhrCharacterDebug
                 ClassRow(body, DebugClass.Absent, "No source JSON: the file's role list is not available");
                 return;
             }
+            bool missingOnly = note == "missing roles";
             foreach (var set in file.SkeletonSets)
             {
                 ClassRow(body, DebugClass.File, $"set '{set.Set}': {set.Roles.Count} roles");
-                foreach (var row in SkeletonRoles.Rows(set, result?.SelectedRig, Resolved(result), unity.AvatarBuilt))
+                var rows = SkeletonRoles.Rows(set, result?.SelectedRig, Resolved(result), unity.AvatarBuilt);
+                if (missingOnly)
+                {
+                    rows = rows.Where(r => !r.Selected && !r.Excluded).ToList();
+                    Note(body, $"missing roles only: {rows.Count} of {set.Roles.Count} roles are not used by the Humanoid adapter");
+                }
+                foreach (var row in rows)
                 {
                     var line = KhrDebugPanel.Row(body, "Role", 8f);
                     var left = KhrDebugTheme.Label(line, row.FileText, SemanticDebugStyle.Panel.FontSizeSmall, SemanticDebugStyle.TextColor(DebugClass.File));

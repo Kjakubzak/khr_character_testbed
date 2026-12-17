@@ -18,12 +18,14 @@ namespace KhrCharacterDebug.Tests
     {
         private Scene _scene;
         private Scene _previous;
+        private HashSet<UnityEngine.EventSystems.EventSystem> _eventSystemsBefore;
         private readonly List<(KhrCharacterImportPlugin Plugin, bool Enabled, bool Controller)> _saved =
             new List<(KhrCharacterImportPlugin, bool, bool)>();
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
+            _eventSystemsBefore = SemanticDebugTestCleanup.EventSystems();
             _previous = SceneManager.GetActiveScene();
             _scene = SceneManager.CreateScene("KhrDebugCam" + System.Guid.NewGuid().ToString("N"));
             SceneManager.SetActiveScene(_scene);
@@ -41,7 +43,15 @@ namespace KhrCharacterDebug.Tests
         }
 
         [UnityTearDown]
-        public IEnumerator TearDown()
+        public IEnumerator UnloadScene()
+        {
+            if (_previous.IsValid()) SceneManager.SetActiveScene(_previous);
+            if (_scene.IsValid() && _scene.isLoaded) yield return SceneManager.UnloadSceneAsync(_scene);
+        }
+
+        // Runs even when the test or UnityTearDown failed.
+        [TearDown]
+        public void RestoreSettings()
         {
             foreach (var (plugin, enabled, controller) in _saved)
             {
@@ -49,8 +59,7 @@ namespace KhrCharacterDebug.Tests
                 plugin.CreateExpressionController = controller;
             }
             _saved.Clear();
-            if (_previous.IsValid()) SceneManager.SetActiveScene(_previous);
-            if (_scene.IsValid() && _scene.isLoaded) yield return SceneManager.UnloadSceneAsync(_scene);
+            SemanticDebugTestCleanup.DestroyDebugObjects(_eventSystemsBefore);
         }
 
         private static IEnumerator Import(string name, List<GameObject> result)
