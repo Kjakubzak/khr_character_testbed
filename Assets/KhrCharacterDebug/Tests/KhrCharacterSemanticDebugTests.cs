@@ -48,7 +48,7 @@ namespace KhrCharacterDebug.Tests
             if (_scene.IsValid() && _scene.isLoaded) yield return SceneManager.UnloadSceneAsync(_scene);
         }
 
-        // Runs even when the test or UnityTearDown failed.
+        // Runs even when the test fails, and before UnityTearDown unloads the scene.
         [TearDown]
         public void RestoreSettings()
         {
@@ -213,12 +213,13 @@ namespace KhrCharacterDebug.Tests
         [UnityTest]
         public IEnumerator AnInactiveEventSystemIsReusedNotDuplicated()
         {
+            int before = KhrFind.All<UnityEngine.EventSystems.EventSystem>(true).Length;
             var existing = new GameObject("AppEventSystem", typeof(UnityEngine.EventSystems.EventSystem));
             existing.SetActive(false);
             var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
             debug.Show();
             yield return null;
-            Assert.AreEqual(1, KhrFind.All<UnityEngine.EventSystems.EventSystem>(true).Length);
+            Assert.AreEqual(before + 1, KhrFind.All<UnityEngine.EventSystems.EventSystem>(true).Length, "only the test's own EventSystem was added");
         }
 
         [UnityTest]
@@ -440,6 +441,47 @@ namespace KhrCharacterDebug.Tests
             StringAssert.StartsWith(debug.ToggleKey.ToString(), debug.ToggleHint);
             Assert.IsTrue(debug.HandleKey(debug.ToggleKey));
             Assert.IsFalse(debug.Shown, "the title bar's key hides the panel");
+        }
+
+        [UnityTest]
+        public IEnumerator RebuildingTheToolbarRemovesTheOldButtonsAtOnce()
+        {
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.Show();
+            yield return null;
+            var tools = debug.Panel.transform.Find("Panel/Tools");
+            int offered = tools.childCount;
+            debug.SetAvailability(DebugTool.Writers, ToolAvailability.NotOffered);
+            Assert.AreEqual(offered - 1, tools.childCount, "the old buttons leave the layout in the same frame");
+            Assert.IsTrue(tools.Cast<Transform>().All(t => t.gameObject.activeSelf));
+        }
+
+        [UnityTest]
+        public IEnumerator AHostAndSubjectInDontDestroyOnLoadWork()
+        {
+            var subject = new GameObject("DdolSubject");
+            subject.AddComponent<KhrCharacter>();
+            Object.DontDestroyOnLoad(subject);
+            var host = new GameObject("DdolHost");
+            Object.DontDestroyOnLoad(host);
+            try
+            {
+                var debug = host.AddComponent<KhrCharacterSemanticDebug>();
+                debug.ShowFrusta = true;
+                debug.Show();
+                Assert.IsNotNull(debug.Panel, "building next to a DontDestroyOnLoad host must not throw");
+                Assert.AreEqual(host.scene, debug.Panel.gameObject.scene);
+                debug.Panel.SelectSubject(subject);
+                yield return null;
+                var lines = GameObject.Find(KhrDebugDraw.LineRootName);
+                Assert.IsNotNull(lines);
+                Assert.AreEqual(host.scene, lines.scene);
+            }
+            finally
+            {
+                Object.Destroy(host);
+                Object.Destroy(subject);
+            }
         }
 
         [UnityTest]

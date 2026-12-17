@@ -147,7 +147,8 @@ namespace KhrCharacterDebug
         private sealed class ExpressionRow
         {
             public RectTransform Root;
-            public Text Name, KindText, Numbers, Time, Channels, Target, Driver;
+            public Text Name, Numbers, Time, Channels, Target, Driver;
+            public RectTransform KindChip;
             public GameObject Kinds, Marker;
             public UvBar Bar;
             public int Index = -1;
@@ -212,7 +213,7 @@ namespace KhrCharacterDebug
             go.transform.SetParent(body, false);
             _scrollLayout = go.AddComponent<LayoutElement>();
             _scrollLayout.flexibleWidth = 1f;
-            _scroll = go.GetComponent<ScrollRect>();
+            _scroll = Nested(go);
             _scroll.horizontal = false;
             _scroll.movementType = ScrollRect.MovementType.Clamped;
             KhrDebugTheme.StyleScrollView(_scroll);
@@ -222,6 +223,24 @@ namespace KhrCharacterDebug
             _content.pivot = new Vector2(0.5f, 1f);
             _content.anchoredPosition = Vector2.zero;
             _scroll.onValueChanged.AddListener(_ => UpdateWindow());
+        }
+
+        // DefaultControls adds a plain ScrollRect; swap in the one that hands unused wheel and drag to the panel.
+        private static ScrollRect Nested(GameObject go)
+        {
+            var plain = go.GetComponent<ScrollRect>();
+            var (content, viewport, bar, visibility, spacing) =
+                (plain.content, plain.viewport, plain.verticalScrollbar, plain.verticalScrollbarVisibility, plain.verticalScrollbarSpacing);
+            var hbar = plain.horizontalScrollbar;
+            Object.DestroyImmediate(plain);
+            if (hbar != null) hbar.gameObject.SetActive(false);
+            var nested = go.AddComponent<KhrNestedScrollRect>();
+            nested.content = content;
+            nested.viewport = viewport;
+            nested.verticalScrollbar = bar;
+            nested.verticalScrollbarVisibility = visibility;
+            nested.verticalScrollbarSpacing = spacing;
+            return nested;
         }
 
         private void Rebuild()
@@ -274,11 +293,13 @@ namespace KhrCharacterDebug
             KhrDebugTheme.AddOutline(root, new Color(0f, 114f / 255f, 178f / 255f, 0.45f), 4);
             row.Root = root;
 
+            // Top 18 + bottom 15 + padding and spacing 6 fit the fixed row height.
             var top = KhrDebugPanel.Row(root, "Top", 6f);
+            top.GetComponent<LayoutElement>().minHeight = 18f;
             row.Name = OneLine(KhrDebugTheme.Label(top, string.Empty, SemanticDebugStyle.Panel.FontSize, SemanticDebugStyle.TextColor(DebugClass.File)), 18f);
             var kinds = KhrDebugTheme.Chip(top, "-", SemanticDebugStyle.Fill(DebugClass.File), SemanticDebugStyle.TextOnFill(DebugClass.File));
             row.Kinds = kinds.gameObject;
-            row.KindText = kinds.GetComponentInChildren<Text>(true);
+            row.KindChip = kinds;
             row.Marker = SuppressionMarker(top, row);
             if (_live)
             {
@@ -288,6 +309,7 @@ namespace KhrCharacterDebug
             }
 
             var bottom = KhrDebugPanel.Row(root, "Bottom", 8f);
+            bottom.GetComponent<LayoutElement>().minHeight = 15f;
             row.Time = OneLine(Small(bottom, string.Empty, DebugClass.SpecCalc), 15f);
             row.Channels = OneLine(Small(bottom, string.Empty, DebugClass.File), 15f);
             row.Target = OneLine(Small(bottom, string.Empty, DebugClass.Derived), 15f);
@@ -315,7 +337,7 @@ namespace KhrCharacterDebug
             var fact = _src.File != null && index < _src.File.Expressions.Count ? _src.File.Expressions[index] : null;
             row.Name.text = $"[{index}] {_src.Name(index)}";
             row.Kinds.SetActive(fact != null);
-            if (fact != null) row.KindText.text = ExpressionTable.KindLetters(fact.Kinds);
+            if (fact != null) KhrDebugTheme.SetChipText(row.KindChip, ExpressionTable.KindLetters(fact.Kinds));
             row.Marker.SetActive(_suppressionRows.Contains(index) && _owner != null &&
                                  _owner.GetAvailability(DebugTool.SuppressionGraph) != ToolAvailability.NotOffered);
             row.Time.text = fact != null

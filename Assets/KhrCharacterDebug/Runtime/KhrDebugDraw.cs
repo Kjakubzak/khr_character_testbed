@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace KhrCharacterDebug
@@ -29,8 +28,7 @@ namespace KhrCharacterDebug
         {
             _labelRoot = labelRoot;
             _lineRoot = new GameObject(LineRootName);
-            if (labelRoot != null && labelRoot.gameObject.scene.IsValid() && _lineRoot.scene != labelRoot.gameObject.scene)
-                SceneManager.MoveGameObjectToScene(_lineRoot, labelRoot.gameObject.scene);
+            if (labelRoot != null) KhrFind.PlaceInSceneOf(_lineRoot, labelRoot.gameObject);
         }
 
         public bool Visible

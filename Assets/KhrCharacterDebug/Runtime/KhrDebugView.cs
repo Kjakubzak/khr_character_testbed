@@ -62,9 +62,11 @@ namespace KhrCharacterDebug
         public static Text Note(Transform parent, string text) =>
             KhrDebugTheme.WrappingLabel(parent, text, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted, FontStyle.Italic);
 
+        internal static void ClearBody(Transform parent) => Clear(parent);
+
         protected static void Clear(Transform parent)
         {
-            for (int i = parent.childCount - 1; i >= 0; i--) KhrFind.Destroy(parent.GetChild(i).gameObject);
+            for (int i = parent.childCount - 1; i >= 0; i--) KhrFind.Discard(parent.GetChild(i).gameObject);
         }
     }
 

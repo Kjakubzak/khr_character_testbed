@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 namespace KhrCharacterDebug
@@ -62,6 +61,8 @@ namespace KhrCharacterDebug
         internal int StatusBuilds { get; private set; }
         internal int OverlayViewCount => _overlayViews.Count;
         internal string StatusText => _status != null ? _status.text : null;
+        /// <summary>SetVisible calls that changed anything; tests check an unchanged state writes nothing.</summary>
+        internal int VisibilityWrites { get; private set; }
 
         private static bool _failBuildForTests;
         private static bool _buildFailureLogged;
@@ -81,8 +82,7 @@ namespace KhrCharacterDebug
             try
             {
                 go = new GameObject(CanvasName);
-                if (owner != null && owner.gameObject.scene.IsValid() && go.scene != owner.gameObject.scene)
-                    SceneManager.MoveGameObjectToScene(go, owner.gameObject.scene);
+                if (owner != null) KhrFind.PlaceInSceneOf(go, owner.gameObject);
                 panel = go.AddComponent<KhrDebugPanel>();
                 panel.Owner = owner;
                 panel.Build();
@@ -145,11 +145,18 @@ namespace KhrCharacterDebug
             _visible = panelVisible;
             _overlaysVisible = overlaysVisible;
             if (Group == null) return;
-            Group.alpha = panelVisible ? 1f : 0f;
-            Group.blocksRaycasts = panelVisible;
-            Group.interactable = panelVisible;
-            if (Draw != null) Draw.Visible = overlaysVisible;
-            if (WorldLabels != null) WorldLabels.gameObject.SetActive(overlaysVisible);
+            float alpha = panelVisible ? 1f : 0f;
+            bool changed = false;
+            if (Group.alpha != alpha) { Group.alpha = alpha; changed = true; }
+            if (Group.blocksRaycasts != panelVisible) { Group.blocksRaycasts = panelVisible; changed = true; }
+            if (Group.interactable != panelVisible) { Group.interactable = panelVisible; changed = true; }
+            if (Draw != null && Draw.Visible != overlaysVisible) { Draw.Visible = overlaysVisible; changed = true; }
+            if (WorldLabels != null && WorldLabels.gameObject.activeSelf != overlaysVisible)
+            {
+                WorldLabels.gameObject.SetActive(overlaysVisible);
+                changed = true;
+            }
+            if (changed) VisibilityWrites++;
         }
 
         /// <summary>Called once per frame by the owner after every other script (execution order 200).</summary>
@@ -174,7 +181,7 @@ namespace KhrCharacterDebug
                 RefreshSubjects();
                 if (_visible)
                 {
-                    foreach (var entry in _built.Values) entry.View.SlowRefresh();
+                    foreach (var entry in _built) SafeSlow(entry.Key, entry.Value.View);
                     RefreshFooter();
                     Refreshes++;
                 }
@@ -182,7 +189,7 @@ namespace KhrCharacterDebug
             if (_visible && Owner != null && !Owner.Frozen && now >= _nextLive)
             {
                 _nextLive = now + LiveInterval;
-                foreach (var entry in _built.Values) entry.View.LiveRefresh();
+                foreach (var entry in _built) SafeLive(entry.Key, entry.Value.View);
                 Refreshes++;
             }
             if (_visible) UpdateStatus();
@@ -192,7 +199,7 @@ namespace KhrCharacterDebug
             if (overlays && Subject != null)
                 foreach (var tool in Views.Keys)
                     if (Owner.GetAvailability(tool) != ToolAvailability.NotOffered)
-                        ViewFor(tool)?.DrawWorld(Draw, Subject, Owner);
+                        SafeDraw(tool, ViewFor(tool));
             Draw.End();
             _drewLines = true;
         }
@@ -277,9 +284,9 @@ namespace KhrCharacterDebug
             BuildLegend();
             BuildSubjectRow();
             if (FailBuildForTests) throw new InvalidOperationException("FailBuildForTests");
-            _toolbar = new GameObject("Tools", typeof(RectTransform), typeof(GridLayoutGroup), typeof(LayoutElement)).GetComponent<RectTransform>();
+            _toolbar = new GameObject("Tools", typeof(RectTransform), typeof(KhrToolbarGrid), typeof(LayoutElement)).GetComponent<RectTransform>();
             _toolbar.SetParent(PanelRect, false);
-            var grid = _toolbar.GetComponent<GridLayoutGroup>();
+            var grid = _toolbar.GetComponent<KhrToolbarGrid>();
             grid.cellSize = new Vector2(112f, 22f);
             grid.spacing = new Vector2(4f, 4f);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
@@ -384,7 +391,7 @@ namespace KhrCharacterDebug
         {
             _statusKey = -1;
             if (_toolbar == null) return;
-            for (int i = _toolbar.childCount - 1; i >= 0; i--) KhrFind.Destroy(_toolbar.GetChild(i).gameObject);
+            for (int i = _toolbar.childCount - 1; i >= 0; i--) KhrFind.Discard(_toolbar.GetChild(i).gameObject);
             _toolButtons.Clear();
             foreach (var tool in Views.Keys.OrderBy(t => (int)t))
             {
@@ -410,7 +417,7 @@ namespace KhrCharacterDebug
             foreach (var entry in _built.Values)
             {
                 entry.View.Dispose();
-                if (entry.Section != null) KhrFind.Destroy(entry.Section.gameObject);
+                if (entry.Section != null) KhrFind.Discard(entry.Section.gameObject);
             }
             _built.Clear();
             if (Subject == null)
@@ -431,15 +438,57 @@ namespace KhrCharacterDebug
             string note = Owner != null ? Owner.GetNote(tool) : null;
             var section = Section(view.Title + (string.IsNullOrEmpty(note) ? "" : $"  ({note})"), view.WhatThisIs, view.Badges);
             section.SetSiblingIndex(_built.Keys.Count(t => t < tool));
-            view.Build(Body(section), Subject, Owner, note);
+            try
+            {
+                view.Build(Body(section), Subject, Owner, note);
+            }
+            catch (Exception e)
+            {
+                _failedViews.Add(view);
+                LogViewFailure(tool, "build", e);
+                KhrDebugView.ClearBody(Body(section));
+                KhrDebugView.ClassRow(Body(section), DebugClass.Warning,
+                    $"This view failed to build ({e.GetType().Name}; details in the Console). The other views still work.");
+            }
             _built[tool] = (view, section);
+        }
+
+        // A view that throws stops being called; each failure is logged once per tool and phase.
+        private readonly HashSet<KhrDebugView> _failedViews = new HashSet<KhrDebugView>();
+        private readonly HashSet<string> _loggedFailures = new HashSet<string>();
+
+        private void LogViewFailure(DebugTool tool, string phase, Exception e)
+        {
+            if (_loggedFailures.Add(tool + "/" + phase)) Debug.LogException(e);
+        }
+
+        private void SafeLive(DebugTool tool, KhrDebugView view)
+        {
+            if (view == null || _failedViews.Contains(view)) return;
+            try { view.LiveRefresh(); }
+            catch (Exception e) { _failedViews.Add(view); LogViewFailure(tool, "refresh", e); }
+        }
+
+        private void SafeSlow(DebugTool tool, KhrDebugView view)
+        {
+            if (view == null || _failedViews.Contains(view)) return;
+            try { view.SlowRefresh(); }
+            catch (Exception e) { _failedViews.Add(view); LogViewFailure(tool, "refresh", e); }
+        }
+
+        private void SafeDraw(DebugTool tool, KhrDebugView view)
+        {
+            if (view == null || _failedViews.Contains(view)) return;
+            try { view.DrawWorld(Draw, Subject, Owner); }
+            catch (Exception e) { _failedViews.Add(view); LogViewFailure(tool, "draw", e); }
         }
 
         private void CloseSection(DebugTool tool)
         {
             if (!_built.TryGetValue(tool, out var entry)) return;
             entry.View.Dispose();
-            if (entry.Section != null) KhrFind.Destroy(entry.Section.gameObject);
+            _failedViews.Remove(entry.View);
+            if (entry.Section != null) KhrFind.Discard(entry.Section.gameObject);
             _built.Remove(tool);
         }
 
@@ -480,7 +529,7 @@ namespace KhrCharacterDebug
             string key = string.Join("\n", lines);
             if (key == _footerKey) return;
             _footerKey = key;
-            for (int i = _footer.childCount - 1; i >= 0; i--) KhrFind.Destroy(_footer.GetChild(i).gameObject);
+            for (int i = _footer.childCount - 1; i >= 0; i--) KhrFind.Discard(_footer.GetChild(i).gameObject);
             if (lines.Count == 0) return;
             KhrDebugTheme.Divider(_footer);
             foreach (var line in lines)

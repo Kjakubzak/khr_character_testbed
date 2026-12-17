@@ -39,7 +39,7 @@ Subjects are found by component: anything with a UnityGLTF `KhrCharacter` hub, `
 | Button | View | Shows |
 |---|---|---|
 | D1 Card | Provenance card | FILE: designation (the `extensionsUsed` listing), extension counts, spec violations with their line; UNITY: capability status with the reason for "Degraded", validation completeness; POLICY: host policy, import flags, Avatar |
-| D2 Expressions | Expression table | Each entry → its Unity binding → live u, v (bar: outline u, fill v) and t = v·T; a filter, and a scrolling list that keeps at most 40 row objects however long the file's list is |
+| D2 Expressions | Expression table | Each entry → its Unity binding → live u, v (bar: outline u, fill v) and t = v·T; a filter, and a scrolling list that keeps at most 40 row objects however long the file's list is (at its ends the wheel scrolls the panel) |
 | D3 Suppression | Suppression graph | Sources → targets with live term thickness and one `v = u·(1 - clamp(Σ))` line per target |
 | D4 Cameras | Camera hints | File lens and projection audit per hint; frusta at the hint node's initial pose, subject point, the app's camera |
 | D5 Gaze | Look-at and gaze | Passive file markers beside the GazeSolver adapter: yaw, pitch, name wiring |

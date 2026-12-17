@@ -228,6 +228,8 @@ namespace KhrCharacterDebug
             t.horizontalOverflow = HorizontalWrapMode.Wrap;
             t.verticalOverflow = VerticalWrapMode.Overflow;
             var le = t.gameObject.AddComponent<LayoutElement>();
+            // Takes only what its row has left after fixed items such as chips, and wraps there.
+            le.preferredWidth = 0f;
             le.flexibleWidth = 1f;
             le.minHeight = size + 6f;
             return t;
@@ -300,7 +302,19 @@ namespace KhrCharacterDebug
             le.flexibleWidth = 0f;
             var t = Label(rt, text, Panel.FontSizeSmall, textColor, italic ? FontStyle.BoldAndItalic : FontStyle.Bold);
             t.alignment = TextAnchor.MiddleCenter;
+            SetChipText(rt, text);
             return rt;
+        }
+
+        /// <summary>Changes a chip's text; the chip's minimum width follows, so a long row never squeezes it.</summary>
+        public static void SetChipText(RectTransform chip, string text)
+        {
+            var t = chip.GetComponentInChildren<Text>(true);
+            if (t == null) return;
+            t.text = text ?? string.Empty;
+            var layout = chip.GetComponent<HorizontalLayoutGroup>();
+            float padding = layout != null ? layout.padding.horizontal : 0f;
+            chip.GetComponent<LayoutElement>().minWidth = Mathf.Ceil(t.preferredWidth) + padding;
         }
 
         // ── Controls ───────────────────────────────────────────────────
