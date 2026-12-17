@@ -38,6 +38,9 @@ namespace KhrCharacterDebug
         public bool ShowGaze { get; set; }
         public bool ShowRoles { get; set; }
 
+        /// <summary>Adds a legend row of the Unicode glyphs, to check whether the font draws them.</summary>
+        public bool ShowGlyphCheck;
+
         /// <summary>The key hint printed in the title bar.</summary>
         public string ToggleHint = "Tab hides";
 

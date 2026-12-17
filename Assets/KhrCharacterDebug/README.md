@@ -66,11 +66,13 @@ an EventSystem with the matching input module only when the scene has none, acti
 | `KhrCharacterSemanticDebug.Show()`, `Hide()`, `Toggle()`, `Shown` | Panel visibility. Nothing is built before the first `Show()`; later it is hidden with a `CanvasGroup`, never deactivated |
 | `HandleKeys`, `ToggleKey`, `FrustaKey`, `GazeKey`, `RolesKey`, `FreezeKey`, `InputBlocked` | Built-in keys; set `HandleKeys = false` to forward your own |
 | `HiddenByHost` | Hide panel and overlays for a "hide all UI" action without losing their state |
-| `SetAvailability(DebugTool, ToolAvailability, note)` | Which tools are offered and which start open |
+| `SetAvailability(DebugTool, ToolAvailability, note)` | Which tools are offered and which start open. Notes the views act on: `file-only` (D2 shows no live columns), `look rows` (D2 starts filtered to "look"), `marker` (D5 shows the file's markers without the gaze adapter), `missing roles` (D6 lists only roles the Humanoid adapter did not use); any other note is shown in the section title only |
+| `ShowGlyphCheck` | Adds a legend row of the Unicode glyphs, to check the font draws them |
 | `ToggleFrusta()`, `ToggleGaze()`, `ToggleRoles()`, `ToggleFreeze()`, `Frozen` | Overlay and readout switches |
 | `Panel` (`KhrDebugPanel`): `Group`, `Subject`, `SelectSubject()`, `SetOpen()` | The canvas once built |
 | `KhrSourceJson`: `SetSourceJson`, `SetSourceBytes`, `SetSourcePath`, `Facts`, `ParseError`, `Policy`, `Credit` | Source JSON, host-reported choices and a footer credit per subject (the footer falls back to the file's `asset.copyright`) |
-| `FileFacts.Parse` / `FromGlb`, `.Summary()` | FILE and SPEC-CALC facts; `Summary()` is the shared `khr-character-semantics/1` snapshot |
+| `KhrDebugLog.EnsureInstalled()` | Collect UnityGLTF's `[KHR_character]` console messages before the first `Show()` (for example during import) |
+| `FileFacts.Parse` / `FromGlb` / `FromFile`, `.Summary()` | FILE and SPEC-CALC facts; `Summary()` is the shared `khr-character-semantics/1` snapshot |
 | `ProvenanceCard.Build(...)`, `DegradedCauses.Explain(...)` | The card rows as data |
 | `KhrDebugTheme` | The panel look (rounded panels, chips, styled controls) for other uGUI panels |
 

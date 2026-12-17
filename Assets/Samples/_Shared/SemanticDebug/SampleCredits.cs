@@ -3,7 +3,8 @@ using System.IO;
 
 namespace Samples.Shared.SemanticDebug
 {
-    /// <summary>Author credits for the sample characters (<c>Assets/SampleAssets/ATTRIBUTION.md</c>), for the Debug footer.</summary>
+    /// <summary>Author credits for the sample characters (<c>Assets/SampleAssets/ATTRIBUTION.md</c>), for the Debug footer.
+    /// The testbed copies are modified, so the licence notice says so.</summary>
     public static class SampleCredits
     {
         private const string Licence = "CC BY-SA 4.0";
@@ -16,7 +17,7 @@ namespace Samples.Shared.SemanticDebug
             string author = null;
             if (stem.StartsWith("pubchar", StringComparison.OrdinalIgnoreCase)) author = CharacterLoader.PubcharAuthor;
             else if (stem.StartsWith("goblin", StringComparison.OrdinalIgnoreCase)) author = "Meta";
-            return author == null ? null : $"Character: {stem} by {author}, {Licence}";
+            return author == null ? null : $"Character: {stem} by {author}, {Licence}, modified";
         }
     }
 }

@@ -22,10 +22,12 @@ namespace KhrCharacterDebug.Tests
         private Scene _scene;
         private Scene _previous;
         private readonly Dictionary<KhrCharacterImportPlugin, bool> _pluginState = new Dictionary<KhrCharacterImportPlugin, bool>();
+        private HashSet<UnityEngine.EventSystems.EventSystem> _eventSystemsBefore;
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
+            _eventSystemsBefore = SemanticDebugTestCleanup.EventSystems();
             _previous = SceneManager.GetActiveScene();
             _scene = SceneManager.CreateScene("KhrDebugBare" + System.Guid.NewGuid().ToString("N"));
             SceneManager.SetActiveScene(_scene);
@@ -40,13 +42,20 @@ namespace KhrCharacterDebug.Tests
         }
 
         [UnityTearDown]
-        public IEnumerator TearDown()
+        public IEnumerator UnloadScene()
+        {
+            if (_previous.IsValid()) SceneManager.SetActiveScene(_previous);
+            if (_scene.IsValid() && _scene.isLoaded) yield return SceneManager.UnloadSceneAsync(_scene);
+        }
+
+        // Runs even when the test or UnityTearDown failed.
+        [TearDown]
+        public void RestoreSettings()
         {
             KhrDebugPanel.FailBuildForTests = false;
             foreach (var entry in _pluginState) entry.Key.Enabled = entry.Value;
             _pluginState.Clear();
-            if (_previous.IsValid()) SceneManager.SetActiveScene(_previous);
-            if (_scene.IsValid() && _scene.isLoaded) yield return SceneManager.UnloadSceneAsync(_scene);
+            SemanticDebugTestCleanup.DestroyDebugObjects(_eventSystemsBefore);
         }
 
         private static byte[] FixtureBytes(string name)
@@ -89,6 +98,7 @@ namespace KhrCharacterDebug.Tests
             Assert.IsNull(debug.Panel, "nothing is built before the first Show");
 
             debug.Show();
+            debug.Panel.SelectSubject(root);
             yield return null;
             yield return null;
             var texts = Texts(debug);
@@ -120,6 +130,7 @@ namespace KhrCharacterDebug.Tests
             yield return Import(FixtureBytes("SC-Body"), imported);
             var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
             debug.Show();
+            debug.Panel.SelectSubject(imported[0]);
             yield return null;
             yield return null;
             var texts = Texts(debug);
@@ -279,6 +290,66 @@ namespace KhrCharacterDebug.Tests
             var other = new GameObject("SemanticDebug2").AddComponent<KhrCharacterSemanticDebug>();
             Assert.IsFalse(other.AppliedFileProjection, "the applied-projection note belongs to one host");
             Assert.AreEqual(-1, other.SuppressionFocus);
+        }
+
+        private static GameObject InlineSubject(string members)
+        {
+            var subject = new GameObject("Subject");
+            subject.AddComponent<KhrCharacter>();
+            subject.AddComponent<KhrSourceJson>().SetSourceJson("{\"asset\":{\"version\":\"2.0\"}," + members + "}", "notes.gltf");
+            return subject;
+        }
+
+        [UnityTest]
+        public IEnumerator LookRowsNoteFiltersTheTableToLookEntries()
+        {
+            var subject = InlineSubject(
+                "\"extensions\":{\"KHR_character_expression\":{\"expressions\":[{\"name\":\"lookLeftQQ\"},{\"name\":\"jawOpenZZ\"}]}}");
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.SetAvailability(DebugTool.ExpressionTable, ToolAvailability.Offered, "look rows");
+            debug.Show();
+            debug.Panel.SelectSubject(subject);
+            debug.Panel.SetOpen(DebugTool.ExpressionTable, true);
+            yield return null;
+            var texts = Texts(debug);
+            Assert.IsTrue(texts.Any(t => t.Contains("lookLeftQQ")));
+            Assert.IsFalse(texts.Any(t => t.Contains("jawOpenZZ")), "the note starts the filter at 'look'");
+        }
+
+        [UnityTest]
+        public IEnumerator MarkerNoteShowsTheMarkersWithoutTheGazeAdapter()
+        {
+            var subject = InlineSubject(
+                "\"nodes\":[{\"name\":\"eye_target\",\"extensions\":{\"KHR_node_lookat_target\":{}}}]");
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.Show();
+            debug.Panel.SelectSubject(subject);
+            debug.Panel.SetOpen(DebugTool.Gaze, true);
+            yield return null;
+            Assert.IsTrue(Texts(debug).Any(t => t.StartsWith("No gaze adapter")), "without the note the adapter part shows");
+
+            debug.SetAvailability(DebugTool.Gaze, ToolAvailability.Offered, "marker");
+            debug.Panel.SetOpen(DebugTool.Gaze, false);
+            debug.Panel.SetOpen(DebugTool.Gaze, true);
+            yield return null;
+            var texts = Texts(debug);
+            Assert.IsTrue(texts.Any(t => t.Contains("eye_target")));
+            Assert.IsFalse(texts.Any(t => t.StartsWith("No gaze adapter")));
+        }
+
+        [UnityTest]
+        public IEnumerator GlyphCheckRowNeedsTheDebugFlag()
+        {
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.Show();
+            yield return null;
+            Assert.IsFalse(Texts(debug).Any(t => t.StartsWith("glyph check")));
+
+            var flagged = new GameObject("SemanticDebug2").AddComponent<KhrCharacterSemanticDebug>();
+            flagged.ShowGlyphCheck = true;
+            flagged.Show();
+            yield return null;
+            Assert.IsTrue(Texts(flagged).Any(t => t.StartsWith("glyph check")));
         }
 
         [UnityTest]

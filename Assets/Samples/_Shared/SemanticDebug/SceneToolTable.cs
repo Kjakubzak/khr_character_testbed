@@ -31,18 +31,13 @@ namespace Samples.Shared.SemanticDebug
         private static readonly Dictionary<(string, DebugTool), string> Notes = new Dictionary<(string, DebugTool), string>
         {
             { ("GlbViewer", DebugTool.ExpressionTable), "file-only" },
-            { ("GlbViewer", DebugTool.SuppressionGraph), "static" },
             { ("GlbViewer", DebugTool.Gaze), "marker" },
             { ("GazeAndCamera", DebugTool.ExpressionTable), "look rows" },
             { ("RigAndPose", DebugTool.ExpressionTable), "file-only" },
             { ("RigAndPose", DebugTool.Gaze), "marker" },
-            { ("RoundTrip", DebugTool.Provenance), "per subject" },
-            { ("RoundTrip", DebugTool.SkeletonRoles), "A/B" },
-            { ("Health", DebugTool.Provenance), "expanded" },
             { ("Health", DebugTool.ExpressionTable), "file-only" },
             { ("Health", DebugTool.SkeletonRoles), "missing roles" },
             { ("VisibilityHints", DebugTool.Provenance), "no KHR_character needed" },
-            { ("AnimationRigging", DebugTool.Gaze), "aim variant" },
         };
 
         public static ToolAvailability Get(string scene, DebugTool tool)
@@ -60,12 +55,12 @@ namespace Samples.Shared.SemanticDebug
         public static string Note(string scene, DebugTool tool) =>
             scene != null && Notes.TryGetValue((scene, tool), out var note) ? note : null;
 
-        /// <summary>The scene's one primary tool besides the card, or null when its primary is a later tier.</summary>
+        /// <summary>The scene's one primary tool besides the card (the card itself for Health), or null when its primary is a later tier.</summary>
         public static DebugTool? Primary(string scene)
         {
             for (var tool = DebugTool.ExpressionTable; tool <= DebugTool.Writers; tool++)
                 if (Get(scene, tool) == ToolAvailability.OnByDefault) return tool;
-            return Note(scene, DebugTool.Provenance) == "expanded" ? DebugTool.Provenance : (DebugTool?)null;
+            return scene == "Health" ? DebugTool.Provenance : (DebugTool?)null;
         }
 
         /// <summary>False for the hub, which only shows the switch and the legend.</summary>

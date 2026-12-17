@@ -18,11 +18,13 @@ namespace KhrCharacterDebug.Tests
     {
         private Scene _scene;
         private Scene _previous;
+        private HashSet<UnityEngine.EventSystems.EventSystem> _eventSystemsBefore;
         private readonly Dictionary<KhrCharacterImportPlugin, bool> _saved = new Dictionary<KhrCharacterImportPlugin, bool>();
 
         [UnitySetUp]
         public IEnumerator SetUp()
         {
+            _eventSystemsBefore = SemanticDebugTestCleanup.EventSystems();
             _previous = SceneManager.GetActiveScene();
             _scene = SceneManager.CreateScene("KhrDebugRig" + System.Guid.NewGuid().ToString("N"));
             SceneManager.SetActiveScene(_scene);
@@ -39,12 +41,19 @@ namespace KhrCharacterDebug.Tests
         }
 
         [UnityTearDown]
-        public IEnumerator TearDown()
+        public IEnumerator UnloadScene()
+        {
+            if (_previous.IsValid()) SceneManager.SetActiveScene(_previous);
+            if (_scene.IsValid() && _scene.isLoaded) yield return SceneManager.UnloadSceneAsync(_scene);
+        }
+
+        // Runs even when the test or UnityTearDown failed.
+        [TearDown]
+        public void RestoreSettings()
         {
             foreach (var entry in _saved) entry.Key.Enabled = entry.Value;
             _saved.Clear();
-            if (_previous.IsValid()) SceneManager.SetActiveScene(_previous);
-            if (_scene.IsValid() && _scene.isLoaded) yield return SceneManager.UnloadSceneAsync(_scene);
+            SemanticDebugTestCleanup.DestroyDebugObjects(_eventSystemsBefore);
         }
 
         private static IEnumerator Import(string name, List<GameObject> result)
@@ -84,6 +93,22 @@ namespace KhrCharacterDebug.Tests
             Assert.IsTrue(texts.Any(t => t == "hips · n1 · \"Hips\""));
             Assert.IsTrue(debug.ShowRoles);
             Assert.GreaterOrEqual(debug.Panel.Draw.LabelsRequested, 19, "one label per associated node");
+        }
+
+        [UnityTest]
+        public IEnumerator MissingRolesNoteListsOnlyRolesTheAdapterDidNotUse()
+        {
+            var imported = new List<GameObject>();
+            yield return Import("SC-Body", imported);
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.SetAvailability(DebugTool.SkeletonRoles, ToolAvailability.Offered, "missing roles");
+            debug.Show();
+            debug.Panel.SelectSubject(imported[0]);
+            debug.Panel.SetOpen(DebugTool.SkeletonRoles, true);
+            yield return null;
+            var texts = Texts(debug);
+            Assert.IsFalse(texts.Any(t => t == "hips · n1 · \"Hips\""), "a role the adapter used is not listed");
+            Assert.IsTrue(texts.Any(t => t.StartsWith("missing roles only:")));
         }
 
         [UnityTest]

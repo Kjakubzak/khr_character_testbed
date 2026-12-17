@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using KhrCharacterDebug;
 using UnityEngine;
 
@@ -15,6 +16,9 @@ namespace Samples.Shared.SemanticDebug
     {
         public const string ObjectName = "SemanticDebugHost";
 
+        // With additive scenes several hosts exist; the first one alone writes the tint, from all of them.
+        private static readonly List<SemanticDebugHost> Hosts = new List<SemanticDebugHost>();
+
         private KhrCharacterSemanticDebug _core;
         private bool _sceneOn;
         private bool _openedForHubSwitch;
@@ -28,9 +32,24 @@ namespace Samples.Shared.SemanticDebug
         public KhrCharacterSemanticDebug Core => _core;
         private string SceneName => gameObject.scene.name;
 
+        private void OnEnable() => Hosts.Add(this);
+
+        private void OnDisable()
+        {
+            Hosts.Remove(this);
+            SyncTint();
+        }
+
+        private static void SyncTint()
+        {
+            bool any = false;
+            foreach (var host in Hosts) any |= host.Active;
+            if (DemoUiBuilder.DebugTint != any) DemoUiBuilder.DebugTint = any;
+        }
+
         private void Update()
         {
-            DemoUiBuilder.DebugTint = Active;
+            if (Hosts.Count > 0 && Hosts[0] == this) SyncTint();
             // The hub switch opens the panel once per scene; after that Tab decides.
             if (SemanticDebugMode.Enabled && !_openedForHubSwitch && SceneToolTable.HasPanel(SceneName))
             {
@@ -48,7 +67,7 @@ namespace Samples.Shared.SemanticDebug
 
         private void LateUpdate()
         {
-            if (_core != null) _core.HiddenByHost = DemoShortcuts.AllUiHidden;
+            if (_core != null) _core.HiddenByHost = DemoShortcuts.AllUiHidden || CameraControlPanel.OtherUiHidden;
             SyncSkeletonOverlay();
         }
 
@@ -73,18 +92,13 @@ namespace Samples.Shared.SemanticDebug
             }
         }
 
-        private void OnDestroy()
-        {
-            if (Active) DemoUiBuilder.DebugTint = false;
-        }
-
         /// <summary>Tab: the first press turns Debug mode on for this scene and opens the panel; later presses show or hide it.</summary>
         public void HandleTab()
         {
             if (!SceneToolTable.HasPanel(SceneName)) return;
             _sceneOn = true;
             _openedForHubSwitch = true;
-            DemoUiBuilder.DebugTint = true;
+            SyncTint();
             var core = EnsureCore();
             if (core.Panel == null) core.Show();
             else core.Toggle();
@@ -98,7 +112,7 @@ namespace Samples.Shared.SemanticDebug
             _core.ToggleHint = "Tab hides  ·  H hides all";
             foreach (DebugTool tool in System.Enum.GetValues(typeof(DebugTool)))
                 _core.SetAvailability(tool, SceneToolTable.Get(SceneName, tool), SceneToolTable.Note(SceneName, tool));
-            _core.HiddenByHost = DemoShortcuts.AllUiHidden;
+            _core.HiddenByHost = DemoShortcuts.AllUiHidden || CameraControlPanel.OtherUiHidden;
             return _core;
         }
     }

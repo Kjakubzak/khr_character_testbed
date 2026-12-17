@@ -22,12 +22,28 @@ namespace KhrCharacterTestbed.Tests
     {
         private readonly List<Object> _created = new List<Object>();
         private Scene _loaded;
+        private HashSet<UnityEngine.EventSystems.EventSystem> _eventSystemsBefore;
 
         [SetUp]
         public void SetUp()
         {
             SemanticDebugMode.ResetForPlaySession();
             DemoShortcuts.ResetHiddenState();
+            _eventSystemsBefore = new HashSet<UnityEngine.EventSystems.EventSystem>(KhrFind.All<UnityEngine.EventSystems.EventSystem>(true));
+        }
+
+        // Runs even when the test failed: the Debug canvas, its lines and any EventSystem the test added are root
+        // objects of the shared test scene, so they would leak into the next test.
+        [TearDown]
+        public void DestroyDebugObjects()
+        {
+            CameraControlPanel.OtherUiHidden = false;
+            LoadedSourceTag.FailAttachForTests = false;
+            foreach (var panel in KhrFind.All<KhrDebugPanel>(true)) Object.Destroy(panel.gameObject);
+            var lines = GameObject.Find(KhrDebugDraw.LineRootName);
+            if (lines != null) Object.Destroy(lines);
+            foreach (var es in KhrFind.All<UnityEngine.EventSystems.EventSystem>(true))
+                if (!_eventSystemsBefore.Contains(es)) Object.Destroy(es.gameObject);
         }
 
         [UnityTearDown]
@@ -331,14 +347,90 @@ namespace KhrCharacterTestbed.Tests
         {
             var load = SandboxTestUtil.LoadSynthetic("SC-Body.glb", _created);
             yield return load;
+            load.Current.GetComponent<LoadedSourceTag>().Credit = "Character: test credit, CC0";
             var host = Host();
             host.HandleTab();
-            yield return null;
-            yield return null;
+            host.Panel.SelectSubject(load.Current);
+            yield return new WaitForSecondsRealtime(1.1f);
             var texts = host.Panel.GetComponentsInChildren<Text>(true).Select(t => t.text).ToList();
             Assert.IsTrue(texts.Any(t => t.Contains("listing-only designation")), "U-D1 is on by default");
             Assert.IsTrue(texts.Any(t => t.Contains("SC-Body.glb")), "the subject is named by its file name");
             Assert.IsFalse(texts.Any(t => t.Contains(Path.DirectorySeparatorChar + "Synthetic")), "no paths on screen");
+            var footer = host.Panel.transform.Find("Panel/Footer");
+            Assert.IsNotNull(footer);
+            Assert.IsTrue(footer.GetComponentsInChildren<Text>(true).Any(t => t.text == "Character: test credit, CC0"),
+                "the footer carries the subject's credit");
+        }
+
+        [UnityTest]
+        public IEnumerator CameraPanelHideOtherUiAlsoHidesTheDebugCanvasAndOverlays()
+        {
+            var host = Host();
+            host.HandleTab();
+            yield return null;
+            var camera = new GameObject("CameraPanel").AddComponent<CameraControlPanel>();
+            _created.Add(camera.gameObject);
+            camera.HideOtherUi(true);
+            yield return null;
+            Assert.AreEqual(0f, host.Panel.Group.alpha);
+            Assert.IsFalse(host.Panel.Draw.Visible, "the 3D overlays hide too");
+            camera.HideOtherUi(false);
+            yield return null;
+            Assert.AreEqual(1f, host.Panel.Group.alpha);
+            Assert.IsTrue(host.Panel.Draw.Visible);
+        }
+
+        [UnityTest]
+        public IEnumerator WithTwoScenesOnlyOneHostDrivesTheTint()
+        {
+            var first = Host();
+            var other = SceneManager.CreateScene("SemanticDebugOther" + System.Guid.NewGuid().ToString("N"));
+            var second = SemanticDebugInstaller.EnsureHost(other);
+            first.HandleTab();
+            for (int i = 0; i < 3; i++)
+            {
+                yield return null;
+                Assert.IsTrue(DemoUiBuilder.DebugTint, "the inactive host must not switch the tint back off");
+            }
+            Assert.IsFalse(second.Active);
+            yield return SceneManager.UnloadSceneAsync(other);
+            yield return null;
+            Assert.IsTrue(DemoUiBuilder.DebugTint);
+        }
+
+        [UnityTest]
+        public IEnumerator ASourceTagFailureDoesNotFailTheLoad()
+        {
+            LoadedSourceTag.FailAttachForTests = true;
+            LogAssert.Expect(LogType.Warning, new System.Text.RegularExpressions.Regex("source tag"));
+            var bytes = File.ReadAllBytes(CharacterLoader.SyntheticPath("SC-Body.glb"));
+            var task = CharacterLoader.LoadFromBytesAsync(bytes, null);
+            yield return SandboxTestUtil.WaitFor(task, 30f);
+            var root = SandboxTestUtil.ResolveScene(task, _created);
+            Assert.IsNotNull(root, "the character still loads");
+            Assert.IsNull(root.GetComponent<LoadedSourceTag>());
+        }
+
+        [UnityTest]
+        public IEnumerator RestyledDemoPanelKeepsItsNamesAndResizes()
+        {
+            var demo = DemoUiBuilder.Create("Demo panel", new Vector2(300f, 300f));
+            _created.Add(demo.gameObject);
+            yield return null;
+            Assert.AreEqual("DemoUI", demo.gameObject.name);
+            Assert.AreSame(demo.Panel, demo.transform.Find("Panel"));
+            Assert.IsNotNull(demo.Panel.Find("ScrollView"));
+            var grip = demo.Panel.Find("ResizeGrip");
+            Assert.IsNotNull(grip);
+            var drag = grip.GetComponent<DemoPanelDrag>();
+            Assert.IsNotNull(drag, "the grip keeps the sample's drag component");
+
+            var before = demo.Panel.sizeDelta;
+            var p = demo.Panel.pivot;
+            var delta = new Vector2(p.x < 0.5f ? 40f : -40f, p.y < 0.5f ? 30f : -30f);
+            drag.OnDrag(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { delta = delta });
+            Assert.Greater(demo.Panel.sizeDelta.x, before.x);
+            Assert.Greater(demo.Panel.sizeDelta.y, before.y);
         }
     }
 }

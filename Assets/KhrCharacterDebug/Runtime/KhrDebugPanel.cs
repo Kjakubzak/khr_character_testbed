@@ -321,7 +321,8 @@ namespace KhrCharacterDebug
             var second = Row(PanelRect, "Legend2", 4f);
             foreach (var cls in new[] { DebugClass.Violation, DebugClass.Warning, DebugClass.Absent, DebugClass.Host })
                 KhrDebugTheme.Chip(second, cls);
-            // Glyph check: if these draw as boxes the ASCII tags (the default) carry the same meaning.
+            if (Owner == null || !Owner.ShowGlyphCheck) return;
+            // If these draw as boxes the ASCII tags (the default) carry the same meaning.
             var glyphs = KhrDebugTheme.Label(second, "glyph check: ✖ ⚠ ⊘ ▼ Σ ×", SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted);
             glyphs.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
         }

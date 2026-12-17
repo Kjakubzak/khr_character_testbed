@@ -213,6 +213,9 @@ namespace KhrCharacterDebug
             "Where the file marks points of interest, and what the Unity gaze adapter is doing. The two are not linked by the spec.";
         public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.Derived, DebugClass.Policy };
 
+        /// <summary>A scene note: show the file's markers only, without the gaze adapter.</summary>
+        public const string MarkerOnlyNote = "marker";
+
         private GameObject _subject;
         private GazeSolver _gaze;
         private GameObject _gazeSubject;
@@ -242,6 +245,7 @@ namespace KhrCharacterDebug
                 ClassRow(body, DebugClass.Absent, "No look-at markers in this subject");
             }
 
+            if (note == MarkerOnlyNote) return;
             _gaze = subject.GetComponentInChildren<GazeSolver>(true);
             _gazeSubject = subject;
             _controller = subject.GetComponentInChildren<ExpressionController>(true);
@@ -328,6 +332,7 @@ namespace KhrCharacterDebug
                     string name = file != null && i < file.LookAtMarkers.Count ? file.LookAtMarkers[i].NodeName : null;
                     draw.Label(point, "look-at marker (passive point)" + (name != null ? $" \"{name}\"" : string.Empty), DebugColors.File);
                 }
+            if (owner.GetNote(DebugTool.Gaze) == MarkerOnlyNote) return;
             if (_gaze == null || _gazeSubject != subject)
             {
                 _gaze = subject.GetComponentInChildren<GazeSolver>(true);
