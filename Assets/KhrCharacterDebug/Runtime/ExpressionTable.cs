@@ -8,8 +8,6 @@ namespace KhrCharacterDebug
     /// <summary>Helpers for the U-D2 expression table.</summary>
     public static class ExpressionTable
     {
-        public const int PageSize = 40;
-
         /// <summary>Indices matching <paramref name="query"/>: an exact index (<c>70</c> or <c>[70]</c>) first, then names containing it.</summary>
         public static List<int> Filter(IReadOnlyList<ExpressionFact> expressions, string query)
         {
@@ -31,14 +29,6 @@ namespace KhrCharacterDebug
                     expressions[i].Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
                     result.Add(i);
             return result;
-        }
-
-        public static (int Start, int End) Page(int count, int page)
-        {
-            if (count <= 0) return (0, 0);
-            int last = (count - 1) / PageSize;
-            page = Math.Max(0, Math.Min(page, last));
-            return (page * PageSize, Math.Min(count, (page + 1) * PageSize));
         }
 
         /// <summary>SPEC-CALC sample time <c>t = v·T</c>.</summary>

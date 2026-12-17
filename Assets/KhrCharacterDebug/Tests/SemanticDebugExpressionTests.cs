@@ -143,17 +143,68 @@ namespace KhrCharacterDebug.Tests
             Assert.AreEqual(188, ExpressionTable.Filter(facts.Expressions, null).Count);
         }
 
-        [TestCase(188, 0, 0, 40)]
-        [TestCase(188, 4, 160, 188)]
-        [TestCase(188, 9, 160, 188)]
-        [TestCase(188, -1, 0, 40)]
-        [TestCase(0, 0, 0, 0)]
-        public void PagesHoldAtMostFortyRows(int count, int page, int start, int end)
+        [Test]
+        public void TheWindowCoversTheViewportPlusABufferAndNeverExceedsTheCapacity()
         {
-            var (s, e) = ExpressionTable.Page(count, page);
-            Assert.AreEqual(start, s);
-            Assert.AreEqual(end, e);
-            Assert.LessOrEqual(e - s, ExpressionTable.PageSize);
+            var rows = new RowVirtualizer(40f, capacity: 40, buffer: 2);
+            rows.Reset(188);
+            Assert.AreEqual(188 * 40f, rows.ContentHeight);
+            Assert.AreEqual((0, 10), rows.Window(0f, 320f));
+            Assert.AreEqual((3, 15), rows.Window(200f, 320f), "rows 5-12 visible, two either side");
+            Assert.AreEqual((178, 188), rows.Window(188 * 40f - 320f, 320f));
+            Assert.AreEqual((0, 40), rows.Window(0f, 10000f), "capped at the pool size");
+            rows.Reset(0);
+            Assert.AreEqual((0, 0), rows.Window(0f, 320f));
+        }
+
+        [Test]
+        public void ScrollingThroughAllRowsRecyclesAFixedPool()
+        {
+            var rows = new RowVirtualizer(40f, capacity: 40, buffer: 2);
+            rows.Reset(188);
+            var first = rows.Scroll(0f, 320f);
+            Assert.AreEqual(10, first.Count, "every row in the first window is bound");
+            int created = rows.SlotsCreated;
+            var seen = new System.Collections.Generic.HashSet<int>(first.Select(b => b.Position));
+            for (float offset = 0f; offset <= 188 * 40f - 320f; offset += 13f)
+            {
+                foreach (var (position, slot) in rows.Scroll(offset, 320f))
+                {
+                    Assert.Less(slot, rows.SlotsCreated);
+                    seen.Add(position);
+                }
+                Assert.LessOrEqual(rows.Assigned.Count, 12 + 1);
+                Assert.AreEqual(rows.Assigned.Count, rows.Assigned.Values.Distinct().Count(), "one row object per position");
+            }
+            Assert.AreEqual(188, seen.Count, "every row is bound when it scrolls into view");
+            Assert.LessOrEqual(rows.SlotsCreated, created + 3, "scrolling reuses the pool instead of creating rows");
+            Assert.LessOrEqual(rows.SlotsCreated, 40);
+        }
+
+        [Test]
+        public void RowsThatStayVisibleAreNotRebound()
+        {
+            var rows = new RowVirtualizer(40f, capacity: 40, buffer: 0);
+            rows.Reset(100);
+            rows.Scroll(0f, 200f);
+            var bind = rows.Scroll(40f, 200f);
+            CollectionAssert.AreEqual(new[] { 5 }, bind.Select(b => b.Position).ToArray(), "only the row that came into view is bound");
+            Assert.AreEqual(rows.Assigned[5], bind[0].Slot);
+            Assert.IsFalse(rows.Assigned.ContainsKey(0), "row 0 left the window and gave its object back");
+        }
+
+        [Test]
+        public void AFilterChangeRebindsEveryVisibleRow()
+        {
+            var rows = new RowVirtualizer(40f, capacity: 40, buffer: 2);
+            rows.Reset(188);
+            rows.Scroll(2000f, 320f);
+            int created = rows.SlotsCreated;
+            rows.Reset(3);
+            var bind = rows.Scroll(0f, 320f);
+            CollectionAssert.AreEqual(new[] { 0, 1, 2 }, bind.Select(b => b.Position).ToArray());
+            Assert.AreEqual(created, rows.SlotsCreated, "the existing objects are reused");
+            Assert.AreEqual(3, rows.Assigned.Count);
         }
 
         [Test]
