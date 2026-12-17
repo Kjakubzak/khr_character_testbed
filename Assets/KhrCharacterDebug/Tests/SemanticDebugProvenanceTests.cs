@@ -243,5 +243,64 @@ namespace KhrCharacterDebug.Tests
             Assert.AreEqual("source JSON did not parse: not valid JSON (line 1)", row.Text);
             Assert.IsFalse(rows.Any(r => r.Text.StartsWith("No source JSON supplied")));
         }
+
+        private const string HealthFile =
+            "\"nodes\":[{\"name\":\"root\"},{\"name\":\"hips\"},{\"name\":\"cam\",\"extensions\":{\"KHR_node_camera_hint\":{\"role\":\"portrait\"}}}]," +
+            "\"extensionsUsed\":[\"KHR_character\",\"KHR_character_expression\",\"KHR_character_skeleton_mapping\",\"KHR_node_camera_hint\"]," +
+            "\"extensions\":{\"KHR_character_expression\":{\"expressions\":[{\"name\":\"aa\"},{\"name\":\"oh\"}]}," +
+            "\"KHR_character_skeleton_mapping\":{\"skeletalRigMappings\":{\"rig\":{\"hips\":{\"node\":1},\"spine\":{\"node\":9}}}}}";
+
+        [Test]
+        public void EveryCapabilityHasAWhyChainEndingInItsFileFact()
+        {
+            var file = SemanticDebugTestData.Json(HealthFile);
+            var unity = Hub(("Character", "Active"), ("Expression", "Active"), ("SkeletonMapping", "Degraded"),
+                ("CameraHint", "Inert"), ("ReferencePose", "Inert"));
+            unity.HasSkeletonMap = true;
+            unity.ResolvedBones = 1;
+            unity.MissingRequiredRoles.Add("Spine");
+            var chains = ProvenanceCard.WhyChains(file, unity);
+            CollectionAssert.AreEqual(new[] { "Character", "Expression", "SkeletonMapping", "CameraHint", "ReferencePose" },
+                chains.Select(c => c.Capability).ToArray());
+            foreach (var chain in chains)
+            {
+                Assert.AreEqual(CardColumn.Unity, chain.Steps[0].Column, chain.Capability + ": the status comes first");
+                Assert.AreEqual($"{chain.Capability}: {chain.Status}", chain.Steps[0].Text);
+                Assert.AreEqual(DebugClass.File, chain.Steps.Last().Class, chain.Capability + ": the chain ends at the file");
+                Assert.GreaterOrEqual(chain.Steps.Count, 3, chain.Capability + ": status, cause, file fact");
+            }
+            Assert.AreEqual("from the file: KHR_character_expression in extensionsUsed, 2 expression entries",
+                chains[1].Steps.Last().Text);
+            var skeleton = chains[2].Steps.Select(r => r.Text).ToList();
+            Assert.IsTrue(skeleton.Any(t => t.Contains("spine") && t.Contains("SK:63")), "the missing node is a cause");
+            Assert.IsTrue(skeleton.Any(t => t.Contains("needs Spine") && t.Contains("SK:68")));
+            Assert.AreEqual("from the file: KHR_character_skeleton_mapping in extensionsUsed, 1 set, 2 roles", skeleton.Last());
+            var camera = chains[3].Steps.Select(r => r.Text).ToList();
+            Assert.AreEqual("UnityGLTF built no CameraHintSet", camera[1]);
+            Assert.AreEqual("from the file: KHR_node_camera_hint in extensionsUsed, 1 hint", camera.Last());
+            Assert.AreEqual("from the file: KHR_character_reference_pose is not in extensionsUsed", chains[4].Steps.Last().Text);
+        }
+
+        [Test]
+        public void WithoutSourceJsonTheChainSaysTheFileFactIsUnknown()
+        {
+            var chains = ProvenanceCard.WhyChains(null, Hub(("Expression", "Active")));
+            Assert.AreEqual(DebugClass.Absent, chains.Single().Steps.Last().Class);
+            StringAssert.StartsWith("file fact unknown", chains.Single().Steps.Last().Text);
+        }
+
+        [Test]
+        public void MissingRolesListTheAdapterAndFileGaps()
+        {
+            var file = SemanticDebugTestData.Json(HealthFile);
+            var unity = Hub(("SkeletonMapping", "Degraded"));
+            unity.HasSkeletonMap = true;
+            unity.MissingRequiredRoles.Add("Spine");
+            var rows = ProvenanceCard.MissingRoles(file, unity);
+            Assert.IsTrue(rows.Any(r => r.Class == DebugClass.Warning && r.Text == "Unity Humanoid adapter needs Spine; the spec requires no role (SK:68)"));
+            Assert.IsTrue(rows.Any(r => r.Class == DebugClass.Violation && r.Text.Contains("'spine'")));
+            var clean = ProvenanceCard.MissingRoles(SemanticDebugTestData.Json(HealthFile.Replace("9}", "0}")), Hub(("SkeletonMapping", "Active")));
+            Assert.AreEqual("missing roles: none", clean.Single().Text);
+        }
     }
 }

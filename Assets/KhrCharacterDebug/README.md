@@ -66,7 +66,7 @@ an EventSystem with the matching input module only when the scene has none, acti
 | `KhrCharacterSemanticDebug.Show()`, `Hide()`, `Toggle()`, `Shown` | Panel visibility. Nothing is built before the first `Show()`; later it is hidden with a `CanvasGroup`, never deactivated |
 | `HandleKeys`, `ToggleKey`, `FrustaKey`, `GazeKey`, `RolesKey`, `FreezeKey`, `InputBlocked` | Built-in keys; set `HandleKeys = false` to forward your own |
 | `HiddenByHost` | Hide panel and overlays for a "hide all UI" action without losing their state |
-| `SetAvailability(DebugTool, ToolAvailability, note)` | Which tools are offered and which start open. Notes the views act on: `file-only` (D2 shows no live columns), `look rows` (D2 starts filtered to "look"), `marker` (D5 shows the file's markers without the gaze adapter), `missing roles` (D6 lists only roles the Humanoid adapter did not use); any other note is shown in the section title only |
+| `SetAvailability(DebugTool, ToolAvailability, note)` | Which tools are offered and which start open. Notes the views act on: `expanded` (D1 adds, per capability, status → cause → file fact, and the missing roles), `file-only` (D2 shows no live columns), `look rows` (D2 starts filtered to "look"), `marker` (D5 shows the file's markers without the gaze adapter), `missing roles` (D6 lists only roles the Humanoid adapter did not use); any other note is shown in the section title only |
 | `ShowGlyphCheck` | Adds a legend row of the Unicode glyphs, to check the font draws them |
 | `ToggleFrusta()`, `ToggleGaze()`, `ToggleRoles()`, `ToggleFreeze()`, `Frozen` | Overlay and readout switches |
 | `Panel` (`KhrDebugPanel`): `Group`, `Subject`, `SelectSubject()`, `SetOpen()` | The canvas once built |

@@ -35,6 +35,7 @@ namespace Samples.Shared.SemanticDebug
             { ("GazeAndCamera", DebugTool.ExpressionTable), "look rows" },
             { ("RigAndPose", DebugTool.ExpressionTable), "file-only" },
             { ("RigAndPose", DebugTool.Gaze), "marker" },
+            { ("Health", DebugTool.Provenance), "expanded" },
             { ("Health", DebugTool.ExpressionTable), "file-only" },
             { ("Health", DebugTool.SkeletonRoles), "missing roles" },
             { ("VisibilityHints", DebugTool.Provenance), "no KHR_character needed" },

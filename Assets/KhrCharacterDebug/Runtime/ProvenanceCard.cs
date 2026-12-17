@@ -46,6 +46,14 @@ namespace KhrCharacterDebug
         public bool HasExpressionController;
     }
 
+    /// <summary>One capability's status, the reasons for it and the file fact it comes from (expanded card).</summary>
+    public sealed class WhyChain
+    {
+        public string Capability;
+        public string Status;
+        public List<CardRow> Steps = new List<CardRow>();
+    }
+
     public enum DegradedCause { MissingNode, NoBonesResolved, HumanoidRoleMissing, ResolutionInvalid }
 
     public sealed class DegradedExplanation
@@ -193,6 +201,122 @@ namespace KhrCharacterDebug
                 rows.Add(new CardRow(CardColumn.Policy, DebugClass.Policy, "Imported from bytes in memory (no file on disk)"));
             rows.Add(new CardRow(CardColumn.Policy, DebugClass.Policy, "Avatar built: " + (unity.AvatarBuilt ? "yes" : "no")));
             return rows;
+        }
+
+        /// <summary>
+        /// The expanded card (Health): per capability, its status, the reason UnityGLTF gives it, and the file fact it
+        /// rests on, in that order.
+        /// </summary>
+        public static List<WhyChain> WhyChains(FileFacts file, RuntimeFacts unity)
+        {
+            var chains = new List<WhyChain>();
+            if (unity == null) return chains;
+            foreach (var (capability, status) in unity.Capabilities)
+            {
+                var chain = new WhyChain { Capability = capability, Status = status };
+                chain.Steps.Add(new CardRow(CardColumn.Unity, DebugClass.Derived, $"{capability}: {status}"));
+                foreach (var cause in Causes(capability, status, file, unity)) chain.Steps.Add(cause);
+                chain.Steps.Add(FileFact(capability, file));
+                chains.Add(chain);
+            }
+            return chains;
+        }
+
+        /// <summary>Roles the Unity Humanoid adapter lacks and file roles whose node does not exist.</summary>
+        public static List<CardRow> MissingRoles(FileFacts file, RuntimeFacts unity)
+        {
+            var rows = new List<CardRow>();
+            if (unity != null)
+                foreach (var role in unity.MissingRequiredRoles)
+                    rows.Add(new CardRow(CardColumn.Unity, DebugClass.Warning, $"Unity Humanoid adapter needs {role}; the spec requires no role (SK:68)"));
+            foreach (var cause in DegradedCauses.Explain(file, null))
+                rows.Add(new CardRow(CardColumn.File, cause.Class, cause.Text));
+            if (rows.Count == 0) rows.Add(new CardRow(CardColumn.Unity, DebugClass.Derived, "missing roles: none"));
+            return rows;
+        }
+
+        private static IEnumerable<CardRow> Causes(string capability, string status, FileFacts file, RuntimeFacts unity)
+        {
+            if (status == "Degraded" && capability == "SkeletonMapping")
+            {
+                foreach (var cause in DegradedCauses.Explain(file, unity))
+                    yield return new CardRow(cause.Class == DebugClass.Violation ? CardColumn.File : CardColumn.Unity, cause.Class, cause.Text);
+                yield break;
+            }
+            string component = ComponentOf(capability);
+            if (capability == "Character")
+                yield return new CardRow(CardColumn.Unity, DebugClass.Derived, "UnityGLTF reports the KhrCharacter hub as always Active");
+            else if (capability == "ReferencePose")
+                yield return new CardRow(CardColumn.Unity, DebugClass.Derived, status == "Active"
+                    ? "UnityGLTF found a usable reference pose in the SkeletonMap"
+                    : "UnityGLTF found no usable reference pose" + (unity.HasSkeletonMap ? " in the SkeletonMap" : " (no SkeletonMap)"));
+            else if (status == "Active" && capability == "SkeletonMapping")
+                yield return new CardRow(CardColumn.Unity, DebugClass.Derived, $"UnityGLTF built the SkeletonMap and resolved {unity.ResolvedBones} bone{(unity.ResolvedBones == 1 ? "" : "s")}");
+            else
+                yield return new CardRow(CardColumn.Unity, DebugClass.Derived, status == "Active"
+                    ? $"UnityGLTF built the {component}" : $"UnityGLTF built no {component}");
+        }
+
+        private static string ComponentOf(string capability)
+        {
+            switch (capability)
+            {
+                case "CameraHint": return "CameraHintSet";
+                case "LookAtTarget": return "LookAtTargetSet";
+                case "SkeletonMapping": return "SkeletonMap";
+                default: return "ExpressionResponseSet";
+            }
+        }
+
+        private static string ExtensionOf(string capability)
+        {
+            switch (capability)
+            {
+                case "Character": return "KHR_character";
+                case "Expression": return "KHR_character_expression";
+                case "Morphtarget": return "KHR_character_expression_morphtarget";
+                case "Joint": return "KHR_character_expression_joint";
+                case "TextureTransform": return "KHR_character_expression_texture_transform";
+                case "Suppression": return "KHR_character_expression_suppression";
+                case "Mapping": return "KHR_character_expression_mapping";
+                case "CameraHint": return "KHR_node_camera_hint";
+                case "LookAtTarget": return "KHR_node_lookat_target";
+                case "SkeletonMapping": return "KHR_character_skeleton_mapping";
+                case "ReferencePose": return "KHR_character_reference_pose";
+                default: return null;
+            }
+        }
+
+        private static CardRow FileFact(string capability, FileFacts file)
+        {
+            string extension = ExtensionOf(capability);
+            if (file == null)
+                return new CardRow(CardColumn.File, DebugClass.Absent, "file fact unknown: no source JSON supplied");
+            if (extension == null)
+                return new CardRow(CardColumn.File, DebugClass.Absent, $"file fact unknown: no extension known for {capability}");
+            if (!file.ExtensionsUsed.Contains(extension))
+                return new CardRow(CardColumn.File, DebugClass.File,
+                    capability == "Character" && file.LegacyObject
+                        ? "from the file: KHR_character is not in extensionsUsed; a legacy root object is present (CH:39)"
+                        : $"from the file: {extension} is not in extensionsUsed");
+            return new CardRow(CardColumn.File, DebugClass.File, $"from the file: {extension} in extensionsUsed{Detail(capability, extension, file)}");
+        }
+
+        private static string Detail(string capability, string extension, FileFacts file)
+        {
+            string Count(int n, string noun) => $", {n} {noun}{(n == 1 ? "" : "s")}";
+            switch (capability)
+            {
+                case "Character": return " (listing-only designation, CH:37)";
+                case "Expression": return Count(file.Expressions.Count, "expression entry").Replace("entrys", "entries");
+                case "Suppression": return Count(file.Expressions.Sum(e => e.Suppressions.Count), "suppression");
+                case "Mapping": return Count(file.MappingSetCount, "mapping set");
+                case "CameraHint": return Count(file.CameraHints.Count, "hint");
+                case "LookAtTarget": return Count(file.LookAtMarkers.Count, "marker");
+                case "SkeletonMapping": return Count(file.SkeletonSets.Count, "set") + Count(file.SkeletonSets.Sum(k => k.Roles.Count), "role");
+                case "ReferencePose": return Count(file.Animations.ReferencePose.Count, "reference pose animation");
+                default: return Count(file.ExtensionObjectCount(extension), "object");
+            }
         }
 
         public static string DescribeHostPolicy(string policy)

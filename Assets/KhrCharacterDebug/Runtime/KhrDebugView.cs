@@ -75,23 +75,43 @@ namespace KhrCharacterDebug
         public override string Title => "Provenance card";
         public override string WhatThisIs => ProvenanceCard.WhatThisIs;
 
+        /// <summary>A scene note: add the per-capability "why" chains and the missing roles.</summary>
+        public const string ExpandedNote = "expanded";
+
         private RectTransform _body;
         private GameObject _subject;
         private string _key;
+        private bool _expanded;
 
         public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
         {
             _body = body;
             _subject = subject;
-            Render(ProvenanceCard.Build(subject));
+            _expanded = note == ExpandedNote;
+            Render(Rows());
         }
 
         public override void SlowRefresh()
         {
             if (_body == null) return;
-            var rows = ProvenanceCard.Build(_subject);
+            var rows = Rows();
             if (Key(rows) != _key) Render(rows);
         }
+
+        // The expanded chains ride along in the change key, so they refresh with the card.
+        private List<CardRow> Rows()
+        {
+            var rows = ProvenanceCard.Build(_subject);
+            if (!_expanded) return rows;
+            var file = KhrSourceJson.FactsFor(_subject);
+            var unity = RuntimeFactsReader.From(_subject);
+            _chains = ProvenanceCard.WhyChains(file, unity);
+            _missing = ProvenanceCard.MissingRoles(file, unity);
+            return rows.Concat(_chains.SelectMany(c => c.Steps)).Concat(_missing).ToList();
+        }
+
+        private List<WhyChain> _chains = new List<WhyChain>();
+        private List<CardRow> _missing = new List<CardRow>();
 
         private static string Key(List<CardRow> rows) => string.Join("\n", rows.Select(r => (int)r.Class + r.Text));
 
@@ -99,9 +119,27 @@ namespace KhrCharacterDebug
         {
             _key = Key(rows);
             Clear(_body);
-            Section(rows, CardColumn.File, DebugClass.File, SemanticDebugStyle.LegendText(DebugClass.File));
-            Section(rows, CardColumn.Unity, DebugClass.Derived, SemanticDebugStyle.LegendText(DebugClass.Derived));
-            Section(rows, CardColumn.Policy, DebugClass.Policy, SemanticDebugStyle.LegendText(DebugClass.Policy));
+            var card = _expanded ? ProvenanceCard.Build(_subject) : rows;
+            Section(card, CardColumn.File, DebugClass.File, SemanticDebugStyle.LegendText(DebugClass.File));
+            Section(card, CardColumn.Unity, DebugClass.Derived, SemanticDebugStyle.LegendText(DebugClass.Derived));
+            Section(card, CardColumn.Policy, DebugClass.Policy, SemanticDebugStyle.LegendText(DebugClass.Policy));
+            if (!_expanded) return;
+            ColumnHeading(_body, DebugClass.Derived, "Why each capability has its status: status, cause, file fact");
+            if (_chains.Count == 0) ClassRow(_body, DebugClass.Absent, "No KhrCharacter capabilities on this subject");
+            foreach (var chain in _chains)
+            {
+                var block = KhrDebugPanel.Column(_body, "Why" + chain.Capability, 1f);
+                block.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(0, 0, 2, 4);
+                for (int i = 0; i < chain.Steps.Count; i++)
+                {
+                    var step = chain.Steps[i];
+                    var text = ClassRow(block, step.Class, step.Text);
+                    // Causes and the file fact sit under their status line.
+                    if (i > 0) text.transform.parent.GetComponent<HorizontalLayoutGroup>().padding.left = 16;
+                }
+            }
+            ColumnHeading(_body, DebugClass.Derived, "Missing roles");
+            foreach (var row in _missing) ClassRow(_body, row.Class, row.Text);
         }
 
         private void Section(List<CardRow> rows, CardColumn column, DebugClass heading, string legend)
