@@ -415,6 +415,34 @@ namespace KhrCharacterDebug.Tests
         }
 
         [UnityTest]
+        public IEnumerator EveryKeyTheStatusLineNamesWorksAndNoOtherIsListed()
+        {
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.SetAvailability(DebugTool.SkeletonRoles, ToolAvailability.NotOffered);
+            debug.Show();
+            yield return null;
+            string status = debug.Panel.StatusText;
+            StringAssert.DoesNotContain("roles", status, "D6 is not offered here, so L is not listed");
+            Assert.IsFalse(debug.HandleKey(debug.RolesKey));
+            Assert.IsFalse(debug.ShowRoles);
+
+            var keys = status.Split(new[] { "  ·  " }, System.StringSplitOptions.RemoveEmptyEntries)
+                .Select(part => (KeyCode)System.Enum.Parse(typeof(KeyCode), part.Split(' ')[0])).ToList();
+            CollectionAssert.AreEquivalent(new[] { debug.FrustaKey, debug.GazeKey, debug.FreezeKey }, keys);
+            foreach (var key in keys)
+            {
+                string before = debug.Panel.StatusText;
+                Assert.IsTrue(debug.HandleKey(key), key.ToString());
+                yield return null;
+                Assert.AreNotEqual(before, debug.Panel.StatusText, key + " changes what the status line says");
+            }
+
+            StringAssert.StartsWith(debug.ToggleKey.ToString(), debug.ToggleHint);
+            Assert.IsTrue(debug.HandleKey(debug.ToggleKey));
+            Assert.IsFalse(debug.Shown, "the title bar's key hides the panel");
+        }
+
+        [UnityTest]
         public IEnumerator FileStringsRenderAsPlainText()
         {
             var subject = new GameObject("Subject");

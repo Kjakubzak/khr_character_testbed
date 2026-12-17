@@ -157,7 +157,7 @@ namespace Samples.Shared
             GUILayout.Label("F: frame   R: reset view   T: head/full   Space: auto-rotate");
             GUILayout.Label("B: bounds   K: skeleton   M: wireframe");
             GUILayout.Label("I: inspect panel   H: hide all UI   ? : this help");
-            GUILayout.Label("Tab: semantic Debug panel   C/G/L: frusta, gaze, roles   Z: freeze");
+            GUILayout.Label("Tab: semantic Debug panel, then the keys its status line lists (C/G/L/Z: frusta, gaze, roles, freeze)");
             GUILayout.Label("(Camera keys pause during a hint view — press Free Look.)");
             GUILayout.EndArea();
         }
