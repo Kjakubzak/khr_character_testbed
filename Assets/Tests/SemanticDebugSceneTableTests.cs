@@ -86,10 +86,10 @@ namespace KhrCharacterTestbed.Tests
             Assert.AreEqual("marker", SceneToolTable.Note("RigAndPose", DebugTool.Gaze));
             Assert.AreEqual("look rows", SceneToolTable.Note("GazeAndCamera", DebugTool.ExpressionTable));
             Assert.AreEqual("missing roles", SceneToolTable.Note("Health", DebugTool.SkeletonRoles));
+            Assert.AreEqual("expanded", SceneToolTable.Note("Health", DebugTool.Provenance));
         }
 
         // Every note a view does not act on was removed, so a title never promises something the view does not do.
-        [TestCase("Health", DebugTool.Provenance)]
         [TestCase("RoundTrip", DebugTool.Provenance)]
         [TestCase("RoundTrip", DebugTool.SkeletonRoles)]
         [TestCase("GlbViewer", DebugTool.SuppressionGraph)]

@@ -112,6 +112,25 @@ namespace KhrCharacterDebug.Tests
         }
 
         [UnityTest]
+        public IEnumerator ExpandedCardShowsTheWhyChainAndMissingRoles()
+        {
+            var imported = new List<GameObject>();
+            yield return Import("SC-Degraded", imported);
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.SetAvailability(DebugTool.Provenance, ToolAvailability.OnByDefault, ProvenanceView.ExpandedNote);
+            debug.Show();
+            debug.Panel.SelectSubject(imported[0]);
+            yield return null;
+            var texts = Texts(debug);
+            Assert.IsTrue(texts.Any(t => t.StartsWith("Why each capability has its status")));
+            int status = texts.IndexOf("SkeletonMapping: Degraded", texts.IndexOf(texts.First(t => t.StartsWith("Why each capability"))));
+            Assert.Greater(status, 0, "the skeleton chain starts with its status");
+            Assert.IsTrue(texts.Skip(status).Take(6).Any(t => t.Contains("leftFoot") && t.Contains("SK:68")), "then its cause");
+            Assert.IsTrue(texts.Skip(status).Take(8).Any(t => t.StartsWith("from the file: KHR_character_skeleton_mapping in extensionsUsed")), "then the file fact");
+            Assert.IsTrue(texts.Any(t => t == "Missing roles"));
+        }
+
+        [UnityTest]
         public IEnumerator MissingHumanoidRolesAreToolWarnings()
         {
             var imported = new List<GameObject>();
