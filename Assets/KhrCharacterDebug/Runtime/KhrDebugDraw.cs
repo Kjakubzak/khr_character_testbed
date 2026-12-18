@@ -114,7 +114,8 @@ namespace KhrCharacterDebug
             PlaceLabels();
         }
 
-        // The nearest labels win; the rest stay hidden so a dense rig stays readable.
+        // The nearest labels win and none overlaps another (LabelLayout); a skipped label keeps its marker, so a
+        // dense rig stays readable.
         private void PlaceLabels()
         {
             var cam = Camera.main;
@@ -125,15 +126,26 @@ namespace KhrCharacterDebug
                 _pendingLabels.Sort((x, y) => (x.World - camPos).sqrMagnitude.CompareTo((y.World - camPos).sqrMagnitude));
                 var canvas = _labelRoot.GetComponentInParent<Canvas>();
                 float scale = canvas != null && canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
+                var measure = LabelAt(0).Item2;
+                var rects = new List<Rect>();
+                var visible = new List<(string Text, Color Color)>();
                 foreach (var label in _pendingLabels)
                 {
-                    if (shown >= MaxLabels) break;
                     var screen = cam.WorldToScreenPoint(label.World);
                     if (screen.z <= 0f) continue;
+                    measure.text = label.Text;
+                    var size = new Vector2(measure.preferredWidth + 10f, measure.preferredHeight + 2f);
+                    rects.Add(new Rect(new Vector2(screen.x + 6f, screen.y + 6f) / scale, size));
+                    visible.Add((label.Text, label.Color));
+                }
+                var placed = LabelLayout.Place(rects, MaxLabels);
+                for (int i = 0; i < placed.Length; i++)
+                {
+                    if (!placed[i]) continue;
                     var (go, text) = LabelAt(shown++);
-                    text.text = label.Text;
-                    text.color = label.Color;
-                    ((RectTransform)go.transform).anchoredPosition = new Vector2(screen.x + 6f, screen.y + 6f) / scale;
+                    text.text = visible[i].Text;
+                    text.color = visible[i].Color;
+                    ((RectTransform)go.transform).anchoredPosition = rects[i].position;
                     if (!go.activeSelf) go.SetActive(true);
                 }
             }

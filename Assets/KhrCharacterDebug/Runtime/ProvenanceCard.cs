@@ -164,6 +164,7 @@ namespace KhrCharacterDebug
                             $"PROHIBITED_EXTENSION_REQUIRED: {hint} is in extensionsRequired ({specRef})"));
                 foreach (var extension in file.ExtensionsUsed)
                 {
+                    if (extension == "KHR_character") continue;   // the designation row above states the listing
                     int n = file.ExtensionObjectCount(extension);
                     string required = file.ExtensionsRequired.Contains(extension) ? ", required" : string.Empty;
                     rows.Add(new CardRow(CardColumn.File, DebugClass.File,

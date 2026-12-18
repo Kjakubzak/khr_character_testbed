@@ -32,6 +32,15 @@ namespace KhrCharacterDebug.Tests
         }
 
         [Test]
+        public void TheListingIsNotCountedAsAnExtensionWithZeroObjects()
+        {
+            var file = SemanticDebugTestData.Json("\"extensionsUsed\":[\"KHR_character\",\"KHR_node_lookat_target\"]");
+            var rows = ProvenanceCard.Build(file, Hub(("Character", "Active")), Passive);
+            Assert.IsFalse(rows.Any(r => r.Text.StartsWith("KHR_character:")), "the designation row already states the listing");
+            Assert.IsTrue(rows.Any(r => r.Text.StartsWith("KHR_node_lookat_target: 0 objects")));
+        }
+
+        [Test]
         public void LegacyObjectIsASpecViolationAndUnityIsLenient()
         {
             var file = SemanticDebugTestData.Json("\"extensions\":{\"KHR_character\":{}}");

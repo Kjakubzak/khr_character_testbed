@@ -124,6 +124,27 @@ namespace KhrCharacterDebug.Tests
         }
 
         [UnityTest]
+        public IEnumerator TheOpenedToolIsScrolledIntoViewBelowTheCard()
+        {
+            var bytes = FixtureBytes("SC-Body");
+            var imported = new List<GameObject>();
+            yield return Import(bytes, imported);
+            imported[0].AddComponent<KhrSourceJson>().SetSourceBytes(bytes, "SC-Body.glb");
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.SetAvailability(DebugTool.SkeletonRoles, ToolAvailability.OnByDefault);
+            debug.Show();
+            debug.Panel.SelectSubject(imported[0]);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(debug.Panel.IsSectionTopInView(DebugTool.SkeletonRoles), "the scene's primary tool is in view on open");
+
+            debug.Panel.SetOpen(DebugTool.Writers, true);
+            yield return null;
+            yield return null;
+            Assert.IsTrue(debug.Panel.IsSectionTopInView(DebugTool.Writers), "a tool opened from the toolbar is in view");
+        }
+
+        [UnityTest]
         public IEnumerator WithoutSourceJsonTheFileColumnSaysSo()
         {
             var imported = new List<GameObject>();

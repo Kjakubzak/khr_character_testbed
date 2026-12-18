@@ -56,6 +56,17 @@ namespace KhrCharacterDebug.Tests
         }
 
         [Test]
+        public void SubjectPickerTextIsNotTruncatedAway()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            Assert.IsNotNull(panel);
+            var picker = panel.GetComponentsInChildren<Dropdown>(true).Single(d => d.name == "SubjectPicker");
+            Assert.AreEqual(VerticalWrapMode.Overflow, picker.captionText.verticalOverflow,
+                "a truncated caption in the 24 px row draws nothing");
+            Assert.AreEqual("(no subject yet)", picker.captionText.text);
+        }
+
+        [Test]
         public void PanelAndEveryViewBuildInEditMode()
         {
             var owner = Owner();
