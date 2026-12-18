@@ -9,6 +9,7 @@ using UnityGLTF.KhrCharacter;
 using UnityGLTF.VisibilityHints;
 using UnityGLTF.Loader;
 using UnityGLTF.Plugins;
+using Samples.Shared.SemanticDebug;
 
 namespace Samples.Shared
 {
@@ -557,6 +558,9 @@ namespace Samples.Shared
         /// Studios, CC BY-SA 4.0), listed in the pickers as <c>Characters: pubchar</c>.</summary>
         public const string FeaturedCharacterRelativePath = "pubchar/pubchar.glb";
 
+        /// <summary>Author of pubchar and pubchar_arkit (<c>Assets/SampleAssets/ATTRIBUTION.md</c>).</summary>
+        public const string PubcharAuthor = "Squarebit Studios";
+
         /// <summary>Characters listed first in every Character picker, in this order, under "Demo default": the
         /// featured character, then its ARKit-named variant. Paths are relative to <c>SampleAssets/Characters</c>.</summary>
         public static readonly string[] PinnedCharacterRelativePaths =
@@ -621,7 +625,7 @@ namespace Samples.Shared
         public static string DemoCharacterBlurb(bool usingHero, string fallbackName, bool sharedDefault = true)
         {
             if (sharedDefault && WouldLoadFeatured)
-                return "Character: pubchar by Squarebit Studios, CC BY-SA 4.0, modified.";
+                return $"Character: pubchar by {PubcharAuthor}, CC BY-SA 4.0, modified.";
             if (usingHero)
                 return "Character: hero khr-character-example (VRM-origin — consumed via KHR_character; VRMC_* ignored)." +
                        (HeroNeedsReexport ? $" Its expression data is pending re-export and does not import [{HeroCaveatId}]." : string.Empty);
@@ -689,6 +693,7 @@ namespace Samples.Shared
         {
             LastLoadedSourcePath = absolutePath;
             EnableImportPlugin(expressionPolicy: expressionPolicy);
+            var policyFacts = LoadedSourceTag.ReadPolicy(expressionPolicy, fromBytes: false);
 
             string directory = Path.GetDirectoryName(absolutePath);
             string fileName = Path.GetFileName(absolutePath);
@@ -727,6 +732,7 @@ namespace Samples.Shared
                 importer.Dispose();
                 if (tempHost != null) Object.Destroy(tempHost);
             }
+            if (scene != null) LoadedSourceTag.TryAttach(scene, absolutePath, null, expressionPolicy, policyFacts);
             return scene;
         }
 
@@ -762,6 +768,7 @@ namespace Samples.Shared
         {
             LastLoadedSourcePath = null; // in-memory re-import has no source file on disk
             EnableImportPlugin(expressionPolicy: expressionPolicy);
+            var policyFacts = LoadedSourceTag.ReadPolicy(expressionPolicy, fromBytes: true);
 
             GameObject tempHost = null;
             GameObject host = parent != null ? parent.gameObject : (tempHost = new GameObject("GltfImportHost"));
@@ -789,6 +796,7 @@ namespace Samples.Shared
                 importer.Dispose();
                 if (tempHost != null) Object.Destroy(tempHost);
             }
+            if (scene != null) LoadedSourceTag.TryAttach(scene, null, glb, expressionPolicy, policyFacts);
             return scene;
         }
 

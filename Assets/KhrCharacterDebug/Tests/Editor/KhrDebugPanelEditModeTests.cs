@@ -1,0 +1,251 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using UnityGLTF.KhrCharacter;
+using KhrCharacterDebug;
+
+namespace KhrCharacterDebug.Tests
+{
+    /// <summary>
+    /// Builds the Debug panel and every view in Edit mode, without entering Play mode, so a hierarchy error (for
+    /// example two layout groups on one object) fails here instead of on the first Tab.
+    /// </summary>
+    public class KhrDebugPanelEditModeTests
+    {
+        private const string Json =
+            "{\"asset\":{\"version\":\"2.0\"}," +
+            "\"extensionsUsed\":[\"KHR_character\",\"KHR_character_expression\",\"KHR_character_skeleton_mapping\",\"KHR_node_camera_hint\",\"KHR_node_lookat_target\"]," +
+            "\"cameras\":[{\"type\":\"perspective\",\"perspective\":{\"yfov\":0.5,\"znear\":0.1}}]," +
+            "\"nodes\":[{\"name\":\"root\"},{\"name\":\"cam\",\"extensions\":{\"KHR_node_camera_hint\":{\"role\":\"portrait\",\"camera\":0,\"targetNode\":0}}}," +
+            "{\"name\":\"eye_target\",\"extensions\":{\"KHR_node_lookat_target\":{}}}]," +
+            "\"animations\":[{\"name\":\"a\"},{\"name\":\"b\"}]," +
+            "\"extensions\":{\"KHR_character_expression\":{\"expressions\":[{\"name\":\"aa\",\"animation\":0}," +
+            "{\"name\":\"happy\",\"animation\":1,\"extensions\":{\"KHR_character_expression_suppression\":{\"suppressions\":[{\"target\":0}]}}}]}," +
+            "\"KHR_character_skeleton_mapping\":{\"skeletalRigMappings\":{\"rig\":{\"hips\":{\"node\":0}}}}}}";
+
+        private readonly List<Object> _created = new List<Object>();
+        private HashSet<EventSystem> _eventSystemsBefore;
+
+        [SetUp]
+        public void SetUp() => _eventSystemsBefore = new HashSet<EventSystem>(KhrFind.All<EventSystem>(true));
+
+        [TearDown]
+        public void TearDown()
+        {
+            KhrDebugPanel.FailBuildForTests = false;
+            foreach (var o in _created)
+                if (o != null) Object.DestroyImmediate(o);
+            _created.Clear();
+            foreach (var panel in KhrFind.All<KhrDebugPanel>(true)) Object.DestroyImmediate(panel.gameObject);
+            foreach (var es in KhrFind.All<EventSystem>(true))
+                if (!_eventSystemsBefore.Contains(es)) Object.DestroyImmediate(es.gameObject);
+            var lines = GameObject.Find(KhrDebugDraw.LineRootName);
+            if (lines != null) Object.DestroyImmediate(lines);
+        }
+
+        private KhrCharacterSemanticDebug Owner()
+        {
+            var owner = new GameObject("Owner").AddComponent<KhrCharacterSemanticDebug>();
+            _created.Add(owner.gameObject);
+            return owner;
+        }
+
+        [Test]
+        public void SubjectPickerTextIsNotTruncatedAway()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            Assert.IsNotNull(panel);
+            var picker = panel.GetComponentsInChildren<Dropdown>(true).Single(d => d.name == "SubjectPicker");
+            Assert.AreEqual(VerticalWrapMode.Overflow, picker.captionText.verticalOverflow,
+                "a truncated caption in the 24 px row draws nothing");
+            Assert.AreEqual("(no subject yet)", picker.captionText.text);
+        }
+
+        [Test]
+        public void PanelAndEveryViewBuildInEditMode()
+        {
+            var owner = Owner();
+            var subject = new GameObject("Subject");
+            _created.Add(subject);
+            subject.AddComponent<KhrCharacter>();
+            subject.AddComponent<KhrSourceJson>().SetSourceJson(Json, "edit.gltf");
+
+            var panel = KhrDebugPanel.Create(owner);
+            Assert.IsNotNull(panel, "the panel must build");
+            var tools = panel.transform.Find("Panel/Tools");
+            Assert.IsNotNull(tools);
+            Assert.IsNotNull(tools.GetComponent<GridLayoutGroup>(), "the toolbar is a grid");
+            Assert.IsNull(tools.GetComponent<HorizontalLayoutGroup>());
+            Assert.Greater(tools.childCount, 0, "one button per offered tool");
+
+            panel.SelectSubject(subject);
+            foreach (var tool in KhrDebugPanel.Views.Keys.ToList())
+            {
+                panel.SetOpen(tool, true);
+                Assert.IsTrue(panel.IsOpen(tool), tool.ToString());
+            }
+            panel.Tick();
+            foreach (var tool in KhrDebugPanel.Views.Keys.ToList()) panel.SetOpen(tool, false);
+            Assert.AreEqual(1, KhrFind.All<KhrDebugPanel>(true).Length);
+        }
+
+        private GameObject Subject(string json = Json)
+        {
+            var subject = new GameObject("Subject");
+            _created.Add(subject);
+            subject.AddComponent<KhrCharacter>();
+            subject.AddComponent<KhrSourceJson>().SetSourceJson(json, "edit.gltf");
+            return subject;
+        }
+
+        private KhrDebugPanel OpenEverything(out GameObject subject)
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            subject = Subject();
+            panel.SelectSubject(subject);
+            foreach (var tool in KhrDebugPanel.Views.Keys.ToList()) panel.SetOpen(tool, true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(panel.PanelRect);
+            return panel;
+        }
+
+        [Test]
+        public void NoLayoutObjectCarriesTwoLayoutDrivers()
+        {
+            var panel = OpenEverything(out _);
+            foreach (var t in panel.GetComponentsInChildren<RectTransform>(true))
+                Assert.LessOrEqual(t.GetComponents<LayoutGroup>().Length, 1, t.name);
+        }
+
+        [Test]
+        public void ChipsKeepTheirTextWidthBesideALongLabel()
+        {
+            var canvas = new GameObject("Canvas", typeof(Canvas));
+            _created.Add(canvas);
+            var column = KhrDebugPanel.Column(canvas.transform, "Column", 2f);
+            column.sizeDelta = new Vector2(428f, 400f);
+            var text = KhrDebugView.ClassRow(column, DebugClass.Violation, new string('x', 120));
+            var row = (RectTransform)text.transform.parent;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(column);
+            var chip = (RectTransform)row.Cast<Transform>().First(t => t.name == "Chip");
+            var chipText = chip.GetComponentInChildren<Text>();
+            Assert.GreaterOrEqual(chip.rect.width, chipText.preferredWidth, "the chip is never squeezed below its text");
+            Assert.LessOrEqual(((RectTransform)text.transform).rect.width + chip.rect.width, 428f + 0.5f, "the label takes the rest of the row");
+        }
+
+        [Test]
+        public void ExpressionRowContentFitsTheRowHeight()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            panel.SelectSubject(Subject());
+            panel.SetOpen(DebugTool.ExpressionTable, true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(panel.PanelRect);
+            var rows = panel.GetComponentsInChildren<RectTransform>().Where(t => t.name == "ExprRow").ToList();
+            Assert.IsNotEmpty(rows);
+            foreach (var row in rows)
+            {
+                LayoutRebuilder.ForceRebuildLayoutImmediate(row);
+                Assert.LessOrEqual(LayoutUtility.GetPreferredHeight(row), row.rect.height + 0.5f, "row content must fit the fixed row height");
+            }
+        }
+
+        [TestCase(220f)]
+        [TestCase(480f)]
+        public void ToolbarFitsThePanelWidth(float width)
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            panel.PanelRect.sizeDelta = new Vector2(width, 640f);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(panel.PanelRect);
+            var tools = (RectTransform)panel.transform.Find("Panel/Tools");
+            Assert.LessOrEqual(tools.rect.width, width);
+            var corners = new Vector3[4];
+            foreach (RectTransform button in tools)
+            {
+                button.GetWorldCorners(corners);
+                Vector2 min = tools.InverseTransformPoint(corners[0]), max = tools.InverseTransformPoint(corners[2]);
+                Assert.GreaterOrEqual(min.x, tools.rect.xMin - 0.5f, button.name);
+                Assert.LessOrEqual(max.x, tools.rect.xMax + 0.5f, button.name);
+            }
+        }
+
+        [Test]
+        public void VisibilityIsWrittenOnlyWhenItChanges()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            panel.SetVisible(true, true);
+            int writes = panel.VisibilityWrites;
+            panel.SetVisible(true, true);
+            panel.SetVisible(true, true);
+            Assert.AreEqual(writes, panel.VisibilityWrites);
+            panel.SetVisible(false, true);
+            Assert.AreEqual(writes + 1, panel.VisibilityWrites);
+        }
+
+        private sealed class ThrowingView : KhrDebugView
+        {
+            public static bool ThrowOnBuild = true;
+            public override DebugTool Tool => DebugTool.Writers;
+            public override string Title => "Throwing";
+            public override string WhatThisIs => string.Empty;
+            public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
+            {
+                if (ThrowOnBuild) throw new System.InvalidOperationException("view build failed");
+            }
+            public override void LiveRefresh() => throw new System.InvalidOperationException("view refresh failed");
+        }
+
+        [Test]
+        public void AViewThatThrowsShowsAWarningRowAndTheRestStillBuilds()
+        {
+            var original = KhrDebugPanel.Views[DebugTool.Writers];
+            try
+            {
+                KhrDebugPanel.Views[DebugTool.Writers] = () => new ThrowingView();
+                var owner = Owner();
+                owner.SetAvailability(DebugTool.Writers, ToolAvailability.OnByDefault);
+                Subject();
+                ThrowingView.ThrowOnBuild = true;
+                LogAssert.Expect(LogType.Exception, new Regex("view build failed"));
+                var panel = KhrDebugPanel.Create(owner);
+                Assert.IsNotNull(panel, "the panel still builds for the subject");
+                Assert.IsTrue(panel.IsOpen(DebugTool.Writers));
+                var texts = panel.GetComponentsInChildren<Text>(true).Select(t => t.text).ToList();
+                Assert.IsTrue(texts.Any(t => t.StartsWith("This view failed")), "the section says so");
+                Assert.IsTrue(texts.Any(t => t.Contains("listing-only designation")), "the card still shows");
+                int sections = panel.GetComponentsInChildren<RectTransform>(true).Count(t => t.name == "Section");
+                panel.SetOpen(DebugTool.Writers, false);
+                Assert.AreEqual(sections - 1, panel.GetComponentsInChildren<RectTransform>(true).Count(t => t.name == "Section"), "the failed section is tracked and closes");
+
+                ThrowingView.ThrowOnBuild = false;
+                LogAssert.Expect(LogType.Exception, new Regex("view refresh failed"));
+                panel.SetOpen(DebugTool.Writers, true);
+                panel.SetVisible(true, true);
+                panel.Tick();
+                panel.Tick();
+                LogAssert.NoUnexpectedReceived();
+            }
+            finally
+            {
+                KhrDebugPanel.Views[DebugTool.Writers] = original;
+                ThrowingView.ThrowOnBuild = true;
+            }
+        }
+
+        [Test]
+        public void AFailedBuildLeavesNothingBehindAndLogsOnce()
+        {
+            KhrDebugPanel.FailBuildForTests = true;
+            LogAssert.Expect(LogType.Error, new Regex("^The semantic Debug panel could not be built"));
+            Assert.IsNull(KhrDebugPanel.Create(Owner()));
+            Assert.IsNull(KhrDebugPanel.Create(Owner()));
+            Assert.AreEqual(0, KhrFind.All<KhrDebugPanel>(true).Length);
+            Assert.IsNull(GameObject.Find(KhrDebugPanel.CanvasName));
+            Assert.IsNull(GameObject.Find(KhrDebugDraw.LineRootName));
+            LogAssert.NoUnexpectedReceived();
+        }
+    }
+}

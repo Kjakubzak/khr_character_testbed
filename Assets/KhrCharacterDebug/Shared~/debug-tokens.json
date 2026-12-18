@@ -1,0 +1,43 @@
+{
+  "version": "khr-debug-tokens/1",
+  "specRevision": "d854c22f",
+  "note": "One visual vocabulary for every KHR_character debug view. Words carry the meaning; colour and shape are second cues. Okabe-Ito colour-blind-safe palette.",
+  "classes": {
+    "file":      { "legend": "In the file",                "badge": "FILE",         "fill": "#0072B2", "text": "#56B4E9", "textOnFill": "#FFFFFF", "shape": "circle",          "line": "solid",  "layer": "file" },
+    "specCalc":  { "legend": "Spec formula (inputs: ...)", "badge": "SPEC-CALC",    "fill": "#0072B2", "text": "#56B4E9", "textOnFill": "#FFFFFF", "shape": "dashed-circle",   "line": "dashed", "layer": "spec-calc", "italic": true, "fillStyle": "outline" },
+    "derived":   { "legend": "Made by {tool}",             "badge": "{TOOL}",       "fill": "#CC79A7", "text": "#CC79A7", "textOnFill": "#000000", "shape": "square",          "line": "solid",  "layer": "derived" },
+    "policy":    { "legend": "Chosen by this app",         "badge": "POLICY",       "fill": "#E69F00", "text": "#E69F00", "textOnFill": "#000000", "shape": "triangle",        "line": "solid",  "layer": "policy" },
+    "violation": { "legend": "Breaks a spec MUST",         "badge": "SPEC",         "fill": "#D55E00", "text": "#D55E00", "textOnFill": "#FFFFFF", "shape": "octagon",         "line": "solid",  "glyph": "✖", "asciiGlyph": "[X]" },
+    "warning":   { "legend": "{tool} says ...",            "badge": "{TOOL}",       "fill": "#CC79A7", "text": "#CC79A7", "textOnFill": "#000000", "shape": "outlined-square", "line": "solid",  "glyph": "⚠", "asciiGlyph": "[!]", "fillStyle": "outline" },
+    "absent":    { "legend": "not in file / ignored",      "badge": "n/a",          "fill": "#8C8C8C", "text": "#8C8C8C", "textOnFill": "#000000", "shape": "none",            "line": "dotted", "italic": true, "glyph": "—", "asciiGlyph": "-" },
+    "host":      { "legend": "Left to the host by {ref}",  "badge": "HOST-DEFINED", "fill": "#999999", "text": "#999999", "textOnFill": "#000000", "shape": "none",            "line": "dotted" },
+    "credit":    { "legend": "Credit",                     "badge": "CREDIT",       "fill": "#FFFFFF", "text": "#FFFFFF", "textOnFill": "#000000", "shape": "none",            "line": "none" }
+  },
+  "toolTags": { "unity": "UNITY", "three.js": "THREE.JS", "blender": "BLENDER", "converter": "CONVERTER", "validator": "VALIDATOR" },
+  "toolLegends": { "unity": "Made by Unity", "three.js": "Made by three.js", "blender": "Made by Blender", "converter": "Made by the converter" },
+  "policyLegends": { "unity": "Chosen by this sample", "three.js": "Chosen by this viewer", "blender": "Chosen by this exporter" },
+  "panel": {
+    "background": "#15171C", "backgroundAlpha": 0.92, "surface": "#1E2128", "surfaceRaised": "#272B34",
+    "border": "#343A46", "textPrimary": "#E8EAED", "textSecondary": "#C8C8C8", "textMuted": "#8C8C8C",
+    "accent": "#56B4E9", "radius": 8, "rowHeight": 22, "fontSize": 13, "fontSizeSmall": 11
+  },
+  "barLegend": "outline = u (host input), fill = v (after suppression)",
+  "diagnosticBanner": "Diagnostic view: showing content the hints would hide, on your request",
+  "rules": [
+    "Vermillion only for a broken spec MUST in file data, from a validator report or a check mapped to a cited spec line in a tested table.",
+    "Load failures, incomplete validation, Humanoid Degraded, unbound projections and importer free-text errors are tool warnings (purple), worded '<tool> says ...'.",
+    "Live values change brightness or thickness, never hue.",
+    "Shape means the class everywhere; the feature is carried by the text label.",
+    "Identity is the index; names are labels.",
+    "Display names follow the spec: camera hint label > node.name > role; node visibility hint label > node.name > roles; primitive visibility hint label > roles. Names come from the file.",
+    "Every SPEC-CALC value lists its inputs and who chose them.",
+    "Every section opens with one plain 'what this is / is not' line.",
+    "A diagnostic departure is announced by a banner.",
+    "No absolute paths on screen; file names only.",
+    "If a glyph does not render, use the ASCII tag with the same colour."
+  ],
+  "motionCredits": {
+    "CMU_": "Motion: CMU Graphics Lab Motion Capture Database (mocap.cs.cmu.edu)",
+    "Neutral_": "Motion: The 100STYLE Dataset - Ian Mason, CC BY 4.0 (trimmed, resampled, retargeted)"
+  }
+}
