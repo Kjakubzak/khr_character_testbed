@@ -477,6 +477,8 @@ namespace KhrCharacterDebug
                 t.fontSize = Panel.FontSize;
                 t.color = TextPrimary;
                 t.supportRichText = false;
+                // The default label rect is about 11 px tall in a 24 px row; truncation would draw no line at all.
+                t.verticalOverflow = VerticalWrapMode.Overflow;
             }
         }
 

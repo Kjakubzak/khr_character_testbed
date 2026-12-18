@@ -44,6 +44,8 @@ namespace KhrCharacterDebug
             new Dictionary<DebugTool, (KhrDebugView, RectTransform)>();
         private readonly Dictionary<DebugTool, Button> _toolButtons = new Dictionary<DebugTool, Button>();
         private RectTransform _content;
+        private ScrollRect _scroll;
+        private RectTransform _scrollTarget;
         private RectTransform _toolbar;
         private RectTransform _footer;
         private Dropdown _subjectPicker;
@@ -112,6 +114,7 @@ namespace KhrCharacterDebug
             if (open) TurnOnOverlay(tool);
             if (open) OpenSection(tool);
             else CloseSection(tool);
+            if (open && _built.TryGetValue(tool, out var opened)) _scrollTarget = opened.Section;
             RebuildToolbar();
         }
 
@@ -194,6 +197,7 @@ namespace KhrCharacterDebug
                 Refreshes++;
             }
             if (_visible) UpdateStatus();
+            if (_visible && _scrollTarget != null) ScrollIntoView();
 
             if (Draw == null) return;
             Draw.Begin();
@@ -203,6 +207,34 @@ namespace KhrCharacterDebug
                         SafeDraw(tool, ViewFor(tool));
             Draw.End();
             _drewLines = true;
+        }
+
+        // Puts the top of the last opened section at the top of the viewport, as far as the content allows.
+        private void ScrollIntoView()
+        {
+            var target = _scrollTarget;
+            _scrollTarget = null;
+            if (_scroll == null || _content == null || target == null || target.parent != _content) return;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
+            var viewport = _scroll.viewport != null ? _scroll.viewport : (RectTransform)_scroll.transform;
+            float top = -target.anchoredPosition.y - target.rect.height * (1f - target.pivot.y);
+            float max = Mathf.Max(0f, _content.rect.height - viewport.rect.height);
+            _scroll.StopMovement();
+            _content.anchoredPosition = new Vector2(_content.anchoredPosition.x, Mathf.Clamp(top - 4f, 0f, max));
+        }
+
+        /// <summary>True when the top of the tool's section is inside the scroll viewport; tests check an opened tool
+        /// is visible.</summary>
+        internal bool IsSectionTopInView(DebugTool tool)
+        {
+            if (!_built.TryGetValue(tool, out var built) || built.Section == null || _scroll == null) return false;
+            var viewport = _scroll.viewport != null ? _scroll.viewport : (RectTransform)_scroll.transform;
+            var v = new Vector3[4];
+            var s = new Vector3[4];
+            viewport.GetWorldCorners(v);
+            built.Section.GetWorldCorners(s);
+            float sectionTop = s[1].y;
+            return sectionTop <= v[1].y + 1f && sectionTop >= v[0].y + 1f;
         }
 
         // Overlays draw even while a tool's section is closed, so their views live outside the sections.
@@ -373,6 +405,7 @@ namespace KhrCharacterDebug
             le.flexibleWidth = 1f;
             le.flexibleHeight = 1f;
             var scroll = scrollGo.GetComponent<ScrollRect>();
+            _scroll = scroll;
             scroll.horizontal = false;
             KhrDebugTheme.StyleScrollView(scroll);
             _content = scroll.content;
@@ -429,6 +462,9 @@ namespace KhrCharacterDebug
             }
             foreach (var tool in Views.Keys.OrderBy(t => (int)t))
                 if (IsOpen(tool)) OpenSection(tool);
+            // The scene's primary tool opens below the card; bring it into view (the card is one scroll up).
+            var primary = _built.Keys.Where(t => t != DebugTool.Provenance).OrderBy(t => (int)t).Cast<DebugTool?>().FirstOrDefault();
+            _scrollTarget = primary.HasValue ? _built[primary.Value].Section : null;
         }
 
         private void OpenSection(DebugTool tool)
