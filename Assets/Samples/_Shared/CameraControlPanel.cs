@@ -26,6 +26,14 @@ namespace Samples.Shared
         private Slider _fov;
         private bool _headFraming;
 
+        /// <summary>True while this scene's "Hide other UI" is on; the semantic Debug host hides its canvas too.</summary>
+        public static bool OtherUiHidden { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetForPlaySession() => OtherUiHidden = false;
+
+        private void OnDestroy() => OtherUiHidden = false;
+
         private void Start()
         {
             var cam = Camera.main;
@@ -85,8 +93,9 @@ namespace Samples.Shared
 
         // Toggle every OTHER demo panel (the controller's control panel, expression panel, etc.) for a clean view,
         // keeping this camera panel visible. Includes inactive objects so re-showing works after hiding.
-        private void HideOtherUi(bool hide)
+        public void HideOtherUi(bool hide)
         {
+            OtherUiHidden = hide;
             foreach (var panel in Object.FindObjectsByType<DemoUiBuilder>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (panel != null && panel != _ui)
                     panel.gameObject.SetActive(!hide);
