@@ -170,7 +170,7 @@ namespace KhrCharacterDebug.Tests
         public IEnumerator AFailedBuildLeavesNoCanvasAndLogsOnce()
         {
             KhrDebugPanel.FailBuildForTests = true;
-            LogAssert.Expect(LogType.Exception, new System.Text.RegularExpressions.Regex("Debug panel"));
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("^The semantic Debug panel could not be built"));
             var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
             for (int i = 0; i < 3; i++)
             {

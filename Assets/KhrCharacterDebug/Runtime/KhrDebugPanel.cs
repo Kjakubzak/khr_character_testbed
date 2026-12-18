@@ -96,7 +96,8 @@ namespace KhrCharacterDebug
                 if (!_buildFailureLogged)
                 {
                     _buildFailureLogged = true;
-                    Debug.LogException(new InvalidOperationException("The semantic Debug panel could not be built; nothing was left behind.", e));
+                    // Our sentence leads: Unity would title a wrapped exception with the inner message.
+                    Debug.LogError("The semantic Debug panel could not be built; nothing was left behind.\n" + e);
                 }
                 return null;
             }

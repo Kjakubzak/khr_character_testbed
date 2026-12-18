@@ -228,7 +228,7 @@ namespace KhrCharacterDebug.Tests
         public void AFailedBuildLeavesNothingBehindAndLogsOnce()
         {
             KhrDebugPanel.FailBuildForTests = true;
-            LogAssert.Expect(LogType.Exception, new Regex("Debug panel"));
+            LogAssert.Expect(LogType.Error, new Regex("^The semantic Debug panel could not be built"));
             Assert.IsNull(KhrDebugPanel.Create(Owner()));
             Assert.IsNull(KhrDebugPanel.Create(Owner()));
             Assert.AreEqual(0, KhrFind.All<KhrDebugPanel>(true).Length);

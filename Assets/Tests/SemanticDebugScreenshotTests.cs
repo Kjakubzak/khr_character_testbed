@@ -79,8 +79,10 @@ namespace KhrCharacterTestbed.Tests
             CharacterPicker.Selected = null;
             SemanticDebugMode.Enabled = true;
 
-            var load = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Single);
-            while (!load.isDone) yield return null;
+            // The hub's own call. LoadSceneAsync unloads unused assets after the scene has started, which destroys
+            // meshes and materials UnityGLTF has made but not yet attached while a character is importing.
+            SceneManager.LoadScene(sceneName, LoadSceneMode.Single);
+            yield return null;
             var scene = SceneManager.GetSceneByName(sceneName);
             Assert.IsTrue(scene.IsValid() && scene.isLoaded, $"'{sceneName}' should load.");
 
