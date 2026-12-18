@@ -74,8 +74,11 @@ namespace KhrCharacterDebug.Tests
             Object.Destroy(host);
         }
 
+        // Panel text only: the roles overlay labels each node with the same text as its table row.
         private static List<string> Texts(KhrCharacterSemanticDebug debug) =>
-            debug.Panel.GetComponentsInChildren<Text>(true).Select(t => t.text).ToList();
+            debug.Panel.GetComponentsInChildren<Text>(true)
+                .Where(t => debug.Panel.WorldLabels == null || !t.transform.IsChildOf(debug.Panel.WorldLabels))
+                .Select(t => t.text).ToList();
 
         [UnityTest]
         public IEnumerator SkeletonRolesListTheFileRolesAndLabelTheNodes()

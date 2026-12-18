@@ -121,7 +121,7 @@ namespace KhrCharacterDebug.Tests
             yield return null;
             var texts = Texts(debug);
             Assert.IsTrue(texts.Any(t => t.Contains("FocusTarget")));
-            Assert.IsTrue(texts.Any(t => t.Contains("does not cause eye movement")));
+            Assert.IsTrue(texts.Any(t => t.Contains("does not move the eyes or the head (LA:25)")));
             Assert.IsTrue(texts.Any(t => t.StartsWith("No gaze adapter")));
             Assert.Greater(debug.Panel.Draw.LinesDrawn, 0, "marker circles");
         }
