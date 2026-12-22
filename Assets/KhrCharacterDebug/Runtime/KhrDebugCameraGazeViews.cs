@@ -119,11 +119,26 @@ namespace KhrCharacterDebug
             _sampleRow.text = CameraHintAudit.SampleProjection(_owner != null && _owner.AppliedFileProjection).Text;
             var cam = Camera.main;
             _mainLens.text = cam == null ? "No Main Camera in this scene"
-                : cam.orthographic ? $"Main Camera lens: orthographic, size {cam.orthographicSize.ToString("0.000", CultureInfo.InvariantCulture)}"
-                : $"Main Camera lens: perspective, fov {cam.fieldOfView.ToString("0.0", CultureInfo.InvariantCulture)}°";
+                : (cam.orthographic ? $"Main Camera lens: orthographic, size {cam.orthographicSize.ToString("0.000", CultureInfo.InvariantCulture)}"
+                    : $"Main Camera lens: perspective, fov {cam.fieldOfView.ToString("0.0", CultureInfo.InvariantCulture)}°") +
+                  (LookingThrough(cam) ? " (the view shows this camera, so its frustum is not drawn)" : string.Empty);
             _viewMatrixRow.text = cam != null && ViewMatrixOverridden(cam)
                 ? "Main Camera's view matrix is set directly, so aiming its Transform has no visible effect"
                 : "Main Camera follows its Transform";
+        }
+
+        private static Camera[] _cameras = new Camera[4];
+        private static readonly List<float> OtherDepths = new List<float>();
+
+        /// <summary>Whether the Game view shows this camera's image (no other screen camera draws over it).</summary>
+        public static bool LookingThrough(Camera cam)
+        {
+            if (_cameras.Length < Camera.allCamerasCount) _cameras = new Camera[Camera.allCamerasCount];
+            int count = Camera.GetAllCameras(_cameras);
+            OtherDepths.Clear();
+            for (int i = 0; i < count; i++)
+                if (_cameras[i] != null && _cameras[i] != cam && _cameras[i].targetTexture == null) OtherDepths.Add(_cameras[i].depth);
+            return FrustumMath.IsViewCamera(cam.depth, OtherDepths);
         }
 
         public static bool ViewMatrixOverridden(Camera cam)
@@ -185,7 +200,7 @@ namespace KhrCharacterDebug
                     }
                 }
             var main = Camera.main;
-            if (main != null)
+            if (main != null && !LookingThrough(main))
             {
                 var inverse = main.worldToCameraMatrix.inverse;
                 Vector3 origin = inverse.MultiplyPoint(Vector3.zero);

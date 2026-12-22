@@ -101,7 +101,9 @@ namespace KhrCharacterDebug.Tests
             Assert.IsTrue(texts.Any(t => t.Contains("subject point; does not orient the camera")));
             Assert.IsTrue(texts.Any(t => t.Contains("kept its own projection")));
             Assert.IsTrue(debug.ShowFrusta, "opening the tool turns its overlay on");
-            Assert.Greater(debug.Panel.Draw.LinesDrawn, 0, "hint ray, subject line and Main Camera frustum");
+            Assert.Greater(debug.Panel.Draw.LinesDrawn, 0, "hint ray and subject line");
+            Assert.IsTrue(texts.Any(t => t.Contains("the view shows this camera, so its frustum is not drawn")),
+                "the camera the view looks through gets no frustum, which would only outline the screen");
 
             debug.ToggleFrusta();
             yield return null;
