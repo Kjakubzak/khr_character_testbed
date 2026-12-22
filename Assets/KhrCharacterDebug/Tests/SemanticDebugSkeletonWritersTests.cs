@@ -36,7 +36,7 @@ namespace KhrCharacterDebug.Tests
             var hips = rows[0];
             Assert.AreEqual("hips · n1 · \"Hips\"", hips.FileText);
             Assert.IsTrue(hips.Selected);
-            Assert.AreEqual("selected by the Humanoid adapter · HumanBodyBones.Hips", hips.UnityText);
+            Assert.AreEqual("selected · HumanBodyBones.Hips", hips.UnityText);
             var neck = rows.Single(r => r.Role == "neck");
             Assert.IsFalse(neck.Selected);
             Assert.AreEqual("not resolved by UnityGLTF", neck.UnityText);
@@ -47,7 +47,25 @@ namespace KhrCharacterDebug.Tests
         {
             var set = new SkeletonSetFact { Set = "rig", Roles = { new RoleFact { Role = "hips", Node = 3, NodeName = "Hips" } } };
             var row = SkeletonRoles.Rows(set, "rig", new HashSet<string> { "hips" }, avatarBuilt: false).Single();
-            Assert.AreEqual("selected by the Humanoid adapter (no Avatar built)", row.UnityText);
+            Assert.AreEqual("selected", row.UnityText, "the set line says once that no Avatar was built");
+        }
+
+        [Test]
+        public void TheSetLineSaysOnceWhatTheAdapterDidWithTheSet()
+        {
+            var set = new SkeletonSetFact { Set = "rig", Roles = { new RoleFact { Role = "hips", Node = 3, NodeName = "Hips" } } };
+            Assert.AreEqual("Humanoid adapter: selected this set (no Avatar built)", SkeletonRoles.SetLine(set, "rig", avatarBuilt: false));
+            Assert.AreEqual("Humanoid adapter: selected this set (Avatar built)", SkeletonRoles.SetLine(set, "rig", avatarBuilt: true));
+            Assert.AreEqual("Humanoid adapter: set not selected", SkeletonRoles.SetLine(set, "other", avatarBuilt: true));
+        }
+
+        [Test]
+        public void RoleCellsAreShortEnoughForOneLine()
+        {
+            var facts = SemanticDebugTestData.Facts("SC-Body");
+            foreach (bool built in new[] { true, false })
+                foreach (var row in SkeletonRoles.Rows(facts.SkeletonSets[0], "unity_humanoid_v1", new HashSet<string> { "hips", "spine", "leftUpperArm" }, built))
+                    Assert.LessOrEqual(row.UnityText.Length, 44, row.UnityText);
         }
 
         [Test]
@@ -63,7 +81,7 @@ namespace KhrCharacterDebug.Tests
         public void RowsOfAnUnselectedSetSaySo()
         {
             var set = new SkeletonSetFact { Set = "other", Roles = { new RoleFact { Role = "hips", Node = 3, NodeName = "Hips" } } };
-            Assert.AreEqual("set not selected by the adapter", SkeletonRoles.Rows(set, "rig", new HashSet<string>(), true).Single().UnityText);
+            Assert.AreEqual("set not selected", SkeletonRoles.Rows(set, "rig", new HashSet<string>(), true).Single().UnityText);
         }
 
         [Test]

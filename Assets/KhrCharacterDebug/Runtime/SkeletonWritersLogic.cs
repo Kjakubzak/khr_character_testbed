@@ -44,6 +44,12 @@ namespace KhrCharacterDebug
         public static string SelectionLine(string selectedSet) =>
             string.IsNullOrEmpty(selectedSet) ? "no mapping set selected" : $"adapter selected '{selectedSet}' (most associations): UnityGLTF choice";
 
+        /// <summary>What the adapter did with a whole set, stated once above its rows.</summary>
+        public static string SetLine(SkeletonSetFact set, string selectedSet, bool avatarBuilt) =>
+            set == null || set.Set != selectedSet ? "Humanoid adapter: set not selected"
+            : avatarBuilt ? "Humanoid adapter: selected this set (Avatar built)"
+            : "Humanoid adapter: selected this set (no Avatar built)";
+
         public static string FileText(RoleFact role) =>
             $"{role.Role} · n{(role.Node.HasValue ? role.Node.Value.ToString() : "?")} · " +
             (role.NodeName != null ? $"\"{role.NodeName}\"" : "(unnamed)");
@@ -65,12 +71,12 @@ namespace KhrCharacterDebug
                     HumanoidBone = HumanoidBone(role.Role),
                     FileText = FileText(role),
                 };
-                if (!isSelected) row.UnityText = "set not selected by the adapter";
+                if (!isSelected) row.UnityText = "set not selected";
                 else if (row.Excluded) row.UnityText = (SemanticDebugStyle.UseUnicodeGlyphs ? "⊘ " : "[-] ") + "excluded from Unity Humanoid (UNITY choice)";
                 else if (!row.Selected) row.UnityText = "not resolved by UnityGLTF";
                 else if (row.HumanoidBone == null) row.UnityText = "resolved by UnityGLTF (no Humanoid bone)";
-                else if (!avatarBuilt) row.UnityText = "selected by the Humanoid adapter (no Avatar built)";
-                else row.UnityText = "selected by the Humanoid adapter · HumanBodyBones." + row.HumanoidBone;
+                else if (!avatarBuilt) row.UnityText = "selected";
+                else row.UnityText = "selected · HumanBodyBones." + row.HumanoidBone;
                 rows.Add(row);
             }
             return rows;
