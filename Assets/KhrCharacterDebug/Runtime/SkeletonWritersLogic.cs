@@ -107,8 +107,13 @@ namespace KhrCharacterDebug
     public static class WritersStrip
     {
         public const string Banner =
-            "UnityGLTF plays clip 0 by default (UNITY); this scene keeps it (POLICY). Ordinary playback is outside KHR_character. " +
+            "UnityGLTF plays clip 0 by default (UNITY); whether it plays is this scene's choice (POLICY). Ordinary playback is outside KHR_character. " +
             "Referencing an animation neither changes nor prevents its playback (EX:121); tagging a pose changes no playback (RP:115).";
+
+        public const string NotPlaying = "not playing: no clip is playing now";
+
+        /// <summary>The Stop action only makes sense while a clip plays.</summary>
+        public static bool OffersStop(WriterFacts f) => f.HasAnimation && f.PlayingClips.Count > 0;
 
         public static List<CardRow> Rows(WriterFacts f)
         {
@@ -120,12 +125,15 @@ namespace KhrCharacterDebug
                     : "Animation component without a default clip"));
                 rows.Add(new CardRow(CardColumn.Policy, DebugClass.Policy, f.PlayingClips.Count > 0
                     ? $"playing: {string.Join(", ", f.PlayingClips)} (this scene keeps it)"
-                    : "stopped"));
+                    : NotPlaying));
+                // The importer's suppression only touches clips that expressions or reference poses use.
                 if (f.SuppressAutoPlay == true && f.DefaultClip != null)
                     rows.Add(new CardRow(CardColumn.Policy, DebugClass.Policy, "auto-play suppression: on; " +
                         (f.NonPlaybackClips.Contains(f.DefaultClip)
                             ? $"clip 0 '{f.DefaultClip}' is an expression or pose clip, so it does not auto-play"
-                            : $"clip 0 '{f.DefaultClip}' is an ordinary animation, so it still plays")));
+                            : f.PlayingClips.Contains(f.DefaultClip)
+                                ? $"clip 0 '{f.DefaultClip}' is an ordinary animation, so it still plays"
+                                : $"clip 0 '{f.DefaultClip}' is an ordinary animation, which suppression leaves alone; it is not playing now")));
                 else if (f.SuppressAutoPlay == false)
                     rows.Add(new CardRow(CardColumn.Policy, DebugClass.Policy, "auto-play suppression: off"));
                 foreach (var credit in f.PlayingClips.Select(DebugCredits.MotionCreditFor).Where(c => c != null).Distinct())

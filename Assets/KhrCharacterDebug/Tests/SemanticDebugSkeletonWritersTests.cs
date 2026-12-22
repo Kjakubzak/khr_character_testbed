@@ -125,7 +125,37 @@ namespace KhrCharacterDebug.Tests
                 HasAnimation = true, DefaultClip = "brow", SuppressAutoPlay = true, NonPlaybackClips = { "brow" },
             });
             StringAssert.Contains("so it does not auto-play", rows.Single(r => r.Text.StartsWith("auto-play suppression: on")).Text);
-            Assert.IsTrue(rows.Any(r => r.Text == "stopped"));
+            Assert.IsTrue(rows.Any(r => r.Text == WritersStrip.NotPlaying));
+        }
+
+        [Test]
+        public void AnOrdinaryClipZeroThatIsNotPlayingIsNotSaidToPlay()
+        {
+            var facts = new WriterFacts
+            {
+                HasAnimation = true, DefaultClip = "face_expression", SuppressAutoPlay = true, NonPlaybackClips = { "brow_inner_L_locXneg" },
+            };
+            var rows = WritersStrip.Rows(facts);
+            var row = rows.Single(r => r.Text.StartsWith("auto-play suppression: on"));
+            StringAssert.DoesNotContain("still plays", row.Text);
+            StringAssert.Contains("clip 0 'face_expression' is an ordinary animation, which suppression leaves alone; it is not playing now", row.Text);
+            Assert.IsTrue(rows.Any(r => r.Class == DebugClass.Policy && r.Text == WritersStrip.NotPlaying));
+            Assert.IsFalse(rows.Any(r => r.Text == "stopped"));
+        }
+
+        [Test]
+        public void StopIsOfferedOnlyWhileAClipPlays()
+        {
+            Assert.IsTrue(WritersStrip.OffersStop(new WriterFacts { HasAnimation = true, PlayingClips = { "dance" } }));
+            Assert.IsFalse(WritersStrip.OffersStop(new WriterFacts { HasAnimation = true, DefaultClip = "dance" }));
+            Assert.IsFalse(WritersStrip.OffersStop(new WriterFacts()));
+        }
+
+        [Test]
+        public void TheBannerLeavesPlaybackToTheScene()
+        {
+            StringAssert.DoesNotContain("this scene keeps it", WritersStrip.Banner);
+            StringAssert.Contains("whether it plays is this scene's choice (POLICY)", WritersStrip.Banner);
         }
 
         [Test]

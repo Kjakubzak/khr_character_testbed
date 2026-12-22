@@ -144,6 +144,7 @@ namespace KhrCharacterDebug
 
         private GameObject _subject;
         private RectTransform _rows;
+        private GameObject _stop;
         private string _key;
 
         public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
@@ -155,7 +156,7 @@ namespace KhrCharacterDebug
             KhrDebugTheme.WrappingLabel(banner, WritersStrip.Banner, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextSecondary);
             _rows = KhrDebugPanel.Column(body, "Writers", 2f);
             if (subject.GetComponentInChildren<Animation>(true) != null)
-                CameraHintsView.ActionButton(body, "Stop auto-play (app action): Animation.Stop()", () =>
+                _stop = CameraHintsView.ActionButton(body, "Stop auto-play (app action): Animation.Stop()", () =>
                 {
                     var animation = _subject != null ? _subject.GetComponentInChildren<Animation>(true) : null;
                     if (animation != null) animation.Stop();
@@ -167,7 +168,10 @@ namespace KhrCharacterDebug
         public override void SlowRefresh()
         {
             if (_rows == null) return;
-            var rows = WritersStrip.Rows(Read(_subject));
+            var facts = Read(_subject);
+            bool offerStop = WritersStrip.OffersStop(facts);
+            if (_stop != null && _stop.activeSelf != offerStop) _stop.SetActive(offerStop);
+            var rows = WritersStrip.Rows(facts);
             string key = string.Join("\n", rows.Select(r => (int)r.Class + r.Text));
             if (key == _key) return;
             _key = key;
