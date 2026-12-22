@@ -493,6 +493,29 @@ namespace KhrCharacterDebug
                 // The default label rect is about 11 px tall in a 24 px row; truncation would draw no line at all.
                 t.verticalOverflow = VerticalWrapMode.Overflow;
             }
+            ClipCaption(dropdown);
+        }
+
+        // A long caption is cut at the box's text area instead of running under the arrow: the caption moves into a
+        // full-height RectMask2D with the caption's left and right insets. Dropdown keeps writing captionText.
+        private static void ClipCaption(Dropdown dropdown)
+        {
+            var caption = dropdown.captionText;
+            if (caption == null || caption.transform.parent != dropdown.transform) return;
+            var label = caption.rectTransform;
+            var clip = new GameObject("CaptionClip", typeof(RectTransform), typeof(RectMask2D)).GetComponent<RectTransform>();
+            clip.SetParent(dropdown.transform, false);
+            clip.SetSiblingIndex(label.GetSiblingIndex());
+            clip.anchorMin = Vector2.zero;
+            clip.anchorMax = Vector2.one;
+            clip.offsetMin = new Vector2(label.offsetMin.x, 0f);
+            clip.offsetMax = new Vector2(label.offsetMax.x, 0f);
+            float bottom = label.offsetMin.y, top = label.offsetMax.y;
+            label.SetParent(clip, false);
+            label.anchorMin = Vector2.zero;
+            label.anchorMax = Vector2.one;
+            label.offsetMin = new Vector2(0f, bottom);
+            label.offsetMax = new Vector2(0f, top);
         }
 
         public static void StyleScrollbar(Scrollbar scrollbar)
