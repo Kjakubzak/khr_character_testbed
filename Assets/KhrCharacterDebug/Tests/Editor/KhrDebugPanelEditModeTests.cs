@@ -56,6 +56,21 @@ namespace KhrCharacterDebug.Tests
         }
 
         [Test]
+        public void WithoutASubjectEveryOpenToolSaysSo()
+        {
+            var owner = Owner();
+            owner.SetAvailability(DebugTool.SkeletonRoles, ToolAvailability.OnByDefault);
+            var panel = KhrDebugPanel.Create(owner);
+            Assert.IsNotNull(panel);
+            if (panel.Subject != null) Assert.Ignore("The open scene already has a subject.");
+            panel.SetOpen(DebugTool.Writers, true);
+            var texts = panel.GetComponentsInChildren<Text>(true).Select(t => t.text).ToList();
+            Assert.IsTrue(texts.Contains("No subject"), "the card says why");
+            Assert.IsTrue(texts.Contains("Skeleton roles") && texts.Contains("Writers and auto-play"), "each open tool keeps its section");
+            Assert.AreEqual(2, texts.Count(t => t == KhrDebugPanel.NoSubjectLine), "one n/a line per open tool, not a blank section");
+        }
+
+        [Test]
         public void SubjectPickerTextIsNotTruncatedAway()
         {
             var panel = KhrDebugPanel.Create(Owner());

@@ -485,7 +485,9 @@ namespace KhrCharacterDebug
             if (Subject == null)
             {
                 var empty = Section("No subject", "Nothing in this scene carries a UnityGLTF KhrCharacter hub or hint set yet.", null);
-                _built[DebugTool.Provenance] = (new EmptyView(), empty);
+                _built[DebugTool.Provenance] = (new EmptyView(DebugTool.Provenance), empty);
+                foreach (var tool in Views.Keys.OrderBy(t => (int)t))
+                    if (tool != DebugTool.Provenance && IsOpen(tool)) OpenSection(tool);
                 return;
             }
             foreach (var tool in Views.Keys.OrderBy(t => (int)t))
@@ -497,9 +499,14 @@ namespace KhrCharacterDebug
 
         private void OpenSection(DebugTool tool)
         {
-            if (_content == null || Subject == null || _built.ContainsKey(tool) || !Views.ContainsKey(tool)) return;
+            if (_content == null || _built.ContainsKey(tool) || !Views.ContainsKey(tool)) return;
             if (Owner != null && Owner.GetAvailability(tool) == ToolAvailability.NotOffered) return;
             var view = Views[tool]();
+            if (Subject == null)
+            {
+                OpenNoSubjectSection(tool, view.Title);
+                return;
+            }
             string note = Owner != null ? Owner.GetNote(tool) : null;
             var section = Section(view.Title + (string.IsNullOrEmpty(note) ? "" : $"  ({note})"), view.WhatThisIs, view.Badges);
             section.SetSiblingIndex(_built.Keys.Count(t => t < tool));
@@ -516,6 +523,18 @@ namespace KhrCharacterDebug
                     $"This view failed to build ({e.GetType().Name}; details in the Console). The other views still work.");
             }
             _built[tool] = (view, section);
+        }
+
+        /// <summary>What an opened tool shows while the scene has no subject.</summary>
+        public const string NoSubjectLine = "No subject loaded — load a character first (e.g. Load character)";
+
+        private void OpenNoSubjectSection(DebugTool tool, string title)
+        {
+            if (tool == DebugTool.Provenance) return;
+            var section = Section(title, null, null);
+            section.SetSiblingIndex(_built.Keys.Count(t => t < tool));
+            KhrDebugView.ClassRow(Body(section), DebugClass.Absent, NoSubjectLine);
+            _built[tool] = (new EmptyView(tool), section);
         }
 
         // A view that throws stops being called; each failure is logged once per tool and phase.
@@ -693,7 +712,9 @@ namespace KhrCharacterDebug
 
         private sealed class EmptyView : KhrDebugView
         {
-            public override DebugTool Tool => DebugTool.Provenance;
+            private readonly DebugTool _tool;
+            public EmptyView(DebugTool tool) => _tool = tool;
+            public override DebugTool Tool => _tool;
             public override string Title => "No subject";
             public override string WhatThisIs => string.Empty;
             public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note) { }
