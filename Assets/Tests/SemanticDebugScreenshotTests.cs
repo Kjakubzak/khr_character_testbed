@@ -122,20 +122,22 @@ namespace KhrCharacterTestbed.Tests
                 $"'{sceneName}' logged {_exceptions} exception(s); see {sceneName}.log.txt in {OutputDir}.");
         }
 
-        // The card stays open (as it does for a user); every other tool and overlay is closed first.
+        // The card stays open (as it does for a user); every other tool is closed and only the tool's own overlay is
+        // on. The overlays are set outright: SetOpen turns an overlay on only when the tool was closed, and a scene's
+        // primary tool starts open.
         private static void ShowOnly(KhrDebugPanel panel, DebugTool tool)
         {
             for (var t = DebugTool.ExpressionTable; t <= DebugTool.Writers; t++)
                 if (t != tool) panel.SetOpen(t, false);
+            panel.SetOpen(DebugTool.Provenance, true);
+            panel.SetOpen(tool, true);
             var owner = panel.Owner;
             if (owner != null)
             {
-                owner.ShowFrusta = false;
-                owner.ShowGaze = false;
-                owner.ShowRoles = false;
+                owner.ShowFrusta = tool == DebugTool.CameraHints;
+                owner.ShowGaze = tool == DebugTool.Gaze;
+                owner.ShowRoles = tool == DebugTool.SkeletonRoles;
             }
-            panel.SetOpen(DebugTool.Provenance, true);
-            panel.SetOpen(tool, true);
         }
 
         private static IEnumerator Settle()
