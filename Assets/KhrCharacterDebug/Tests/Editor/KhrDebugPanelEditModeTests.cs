@@ -82,6 +82,23 @@ namespace KhrCharacterDebug.Tests
         }
 
         [Test]
+        public void ALongDropdownCaptionIsClippedBeforeTheArrow()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            Assert.IsNotNull(panel);
+            var picker = panel.GetComponentsInChildren<Dropdown>(true).Single(d => d.name == "SubjectPicker");
+            var clip = picker.captionText.transform.parent;
+            Assert.IsNotNull(clip.GetComponent<RectMask2D>(), "the caption sits in a clipping rect");
+            Assert.AreEqual(picker.transform, clip.parent);
+            var arrow = (RectTransform)picker.transform.Find("Arrow");
+            var clipCorners = new Vector3[4];
+            var arrowCorners = new Vector3[4];
+            ((RectTransform)clip).GetWorldCorners(clipCorners);
+            arrow.GetWorldCorners(arrowCorners);
+            Assert.LessOrEqual(clipCorners[2].x, arrowCorners[0].x, "the clip ends before the arrow starts");
+        }
+
+        [Test]
         public void PanelAndEveryViewBuildInEditMode()
         {
             var owner = Owner();
