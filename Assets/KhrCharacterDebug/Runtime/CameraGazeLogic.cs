@@ -104,6 +104,17 @@ namespace KhrCharacterDebug
     public static class FrustumMath
     {
         /// <summary>
+        /// Whether a camera is the one the Game view shows: no other screen camera draws after it (higher depth).
+        /// Its own frustum would only outline the screen, so it is not drawn.
+        /// </summary>
+        public static bool IsViewCamera(float depth, IEnumerable<float> otherScreenCameraDepths)
+        {
+            foreach (float other in otherScreenCameraDepths)
+                if (other > depth) return false;
+            return true;
+        }
+
+        /// <summary>
         /// The four corners of a camera's view at <paramref name="distance"/> along <paramref name="forward"/>:
         /// perspective from the vertical field of view and aspect, orthographic from the half extents ymag and xmag.
         /// </summary>

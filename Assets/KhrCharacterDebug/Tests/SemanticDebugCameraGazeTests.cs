@@ -90,6 +90,14 @@ namespace KhrCharacterDebug.Tests
         }
 
         [Test]
+        public void TheCameraWeLookThroughIsTheTopScreenCamera()
+        {
+            Assert.IsTrue(FrustumMath.IsViewCamera(0f, new float[0]), "the only camera renders the view");
+            Assert.IsTrue(FrustumMath.IsViewCamera(0f, new[] { -1f }), "a camera drawn before it is covered");
+            Assert.IsFalse(FrustumMath.IsViewCamera(0f, new[] { 1f }), "a later camera draws over it");
+        }
+
+        [Test]
         public void PerspectiveFrustumUsesYfovAndAspect()
         {
             var c = FrustumMath.Corners(Vector3.zero, Vector3.forward, Vector3.up, false, 27.0 * Mathf.Deg2Rad, 0, 0, 2f, 1f);
