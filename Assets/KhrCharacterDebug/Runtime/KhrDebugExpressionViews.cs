@@ -550,11 +550,14 @@ namespace KhrCharacterDebug
 
         public override void SlowRefresh() => LayoutEdges(SuppressionMath.Evaluate(_src?.UVector() ?? new double[0], _edges ?? new List<SuppressionEdge>()));
 
+        private float _labelsPlacedAt = -1f;
+
         private void LayoutEdges(Dictionary<int, SuppressionTarget> evaluated)
         {
             if (_graph == null) return;
             float width = _graph.rect.width;
             if (width <= 0f) return;
+            if (width != _labelsPlacedAt) PlaceEdgeLabels(width);
             foreach (var (edge, line, image, label) in _lines)
             {
                 if (!_sourceBoxes.TryGetValue(edge.Source, out var s) || !_targetBoxes.TryGetValue(edge.Target, out var t)) continue;
@@ -569,8 +572,42 @@ namespace KhrCharacterDebug
                 line.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
                 var color = SemanticDebugStyle.Fill(DebugClass.SpecCalc);
                 image.color = term > 0d ? Color.Lerp(color, Color.white, 0.25f) : new Color(color.r, color.g, color.b, 0.45f);
-                label.anchoredPosition = (a + b) * 0.5f + new Vector2(0f, 8f);
             }
+        }
+
+        // Each label takes the first free stop along its edge, clear of the other labels and the entry boxes; a label
+        // with no free stop is left out, and the target's term row below still names the edge.
+        private void PlaceEdgeLabels(float width)
+        {
+            _labelsPlacedAt = width;
+            var lift = new Vector2(0f, 8f);
+            var edges = new List<(Vector2, Vector2, Vector2)>();
+            var labels = new List<RectTransform>();
+            foreach (var (edge, _, _, label) in _lines)
+            {
+                if (!_sourceBoxes.TryGetValue(edge.Source, out var s) || !_targetBoxes.TryGetValue(edge.Target, out var t)) continue;
+                var a = new Vector2(width * 0.38f, s.anchoredPosition.y - (RowHeight - 4f) * 0.5f) + lift;
+                var b = new Vector2(width * 0.62f, t.anchoredPosition.y - (RowHeight - 4f) * 0.5f) + lift;
+                var text = label.GetComponent<Text>();
+                label.sizeDelta = new Vector2(Mathf.Ceil(text.preferredWidth) + 4f, 14f);
+                edges.Add((a, b, label.sizeDelta));
+                labels.Add(label);
+            }
+            var boxes = _sourceBoxes.Values.Concat(_targetBoxes.Values).Select(box => BoxRect(box, width)).ToList();
+            // The lift lets a top-row label rise a few pixels above the graph, as before.
+            var bounds = new Rect(0f, -_graph.rect.height, width, _graph.rect.height + lift.y);
+            var centres = LabelLayout.PlaceAlong(edges, boxes, bounds);
+            for (int i = 0; i < labels.Count; i++)
+            {
+                if (centres[i].HasValue) labels[i].anchoredPosition = centres[i].Value;
+                if (labels[i].gameObject.activeSelf != centres[i].HasValue) labels[i].gameObject.SetActive(centres[i].HasValue);
+            }
+        }
+
+        private static Rect BoxRect(RectTransform box, float width)
+        {
+            float height = RowHeight - 4f;
+            return new Rect(width * box.anchorMin.x, box.anchoredPosition.y - height, width * (box.anchorMax.x - box.anchorMin.x), height);
         }
     }
 }
