@@ -121,7 +121,7 @@ namespace KhrCharacterDebug.Tests
         {
             var file = SemanticDebugTestData.Json("\"extensionsUsed\":[\"KHR_character\"]");
             var rows = ProvenanceCard.Build(file, Hub(("Character", "Active")), Passive);
-            Assert.IsTrue(rows.Any(r => r.Column == CardColumn.Policy && r.Text.Contains("Passive: nothing writes the scene")));
+            Assert.IsTrue(rows.Any(r => r.Column == CardColumn.Policy && r.Text.Contains("Passive: no expression writer installed")));
         }
 
         [Test]

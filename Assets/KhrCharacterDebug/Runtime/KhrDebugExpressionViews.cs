@@ -179,7 +179,7 @@ namespace KhrCharacterDebug
             }
             else
             {
-                ClassRow(body, DebugClass.Policy, "Passive: nothing writes the scene, so only FILE and SPEC-CALC values are shown");
+                ClassRow(body, DebugClass.Policy, "Passive: no expression writer, so only FILE and SPEC-CALC values are shown");
             }
 
             var controls = KhrDebugPanel.Row(body, "Filter", 6f);

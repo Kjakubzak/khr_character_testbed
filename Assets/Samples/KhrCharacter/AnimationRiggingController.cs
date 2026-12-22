@@ -88,7 +88,7 @@ namespace Samples.Characters
             // Mixamo / custom rigs, not just SC-Body's PascalCase convention).
             AnimationBinder.Play(_animator, HumanoidClipFactory.BuildForCharacter("IdleSway", _character));
             _status.text = _rigBuilder != null
-                ? "Idle base + head aim active. Move the yellow target."
+                ? "Idle base + head aim active. Drag the cyan sphere."
                 : "Idle base playing; head aim disabled (no head bone found).";
 
             BuildClipButtons();
@@ -115,20 +115,31 @@ namespace Samples.Characters
             var sources = new WeightedTransformArray(0);
             sources.Add(new WeightedTransform(_aimTarget, 1f));
             data.sourceObjects = sources;
-            data.aimAxis = MultiAimConstraintData.Axis.Z;   // most humanoid faces point +Z
-            data.upAxis = MultiAimConstraintData.Axis.Y;
+            // glTF bone axes are free (pubchar's head bone faces -Y, with -X up), so pick the head's own axes that point
+            // along the character's forward and up.
+            data.aimAxis = AxisAlong(headBone, _character.transform.forward);
+            data.upAxis = AxisAlong(headBone, _character.transform.up);
             data.worldUpType = MultiAimConstraintData.WorldUpType.SceneUp;
             // Modest range so the head can turn but doesn't spin like an owl on aim targets that
             // stray far behind the character.
             data.limits = new Vector2(-70f, 70f);
             data.constrainedXAxis = true;
             data.constrainedYAxis = true;
-            data.constrainedZAxis = false;
+            data.constrainedZAxis = true;
             aim.data = data;
             aim.weight = 1f;
 
             _rigBuilder.layers.Add(new RigLayer(rig, true));
             _rigBuilder.Build();
+        }
+
+        private static MultiAimConstraintData.Axis AxisAlong(Transform bone, Vector3 worldDirection)
+        {
+            var d = bone.InverseTransformDirection(worldDirection);
+            float x = Mathf.Abs(d.x), y = Mathf.Abs(d.y), z = Mathf.Abs(d.z);
+            if (x >= y && x >= z) return d.x >= 0f ? MultiAimConstraintData.Axis.X : MultiAimConstraintData.Axis.X_NEG;
+            if (y >= z) return d.y >= 0f ? MultiAimConstraintData.Axis.Y : MultiAimConstraintData.Axis.Y_NEG;
+            return d.z >= 0f ? MultiAimConstraintData.Axis.Z : MultiAimConstraintData.Axis.Z_NEG;
         }
 
         // Resolve the head bone. Prefer the KHR skeleton_mapping (vocab key "head" → the source rig's head

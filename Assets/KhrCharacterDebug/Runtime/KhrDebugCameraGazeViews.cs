@@ -269,6 +269,8 @@ namespace KhrCharacterDebug
             if (_gaze == null)
             {
                 ClassRow(body, DebugClass.Absent, "No gaze adapter on this subject (the spec requires none)");
+                foreach (var constraint in WritersView.Read(subject).RigConstraints)
+                    ClassRow(body, DebugClass.Policy, constraint);
                 return;
             }
             var chips = KhrDebugPanel.Row(body, "GazeBadges", 4f);

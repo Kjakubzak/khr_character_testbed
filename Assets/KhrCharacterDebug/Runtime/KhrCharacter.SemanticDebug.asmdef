@@ -8,7 +8,8 @@
         "UnityGLTF.KhrCharacter.Schema",
         "UnityGLTF.VisibilityHints.Runtime",
         "UnityEngine.UI",
-        "Unity.InputSystem"
+        "Unity.InputSystem",
+        "Unity.Animation.Rigging"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
@@ -24,6 +25,11 @@
             "name": "com.unity.inputsystem",
             "expression": "1.0.0",
             "define": "KHR_DEBUG_INPUT_SYSTEM"
+        },
+        {
+            "name": "com.unity.animation.rigging",
+            "expression": "1.0.0",
+            "define": "KHR_DEBUG_ANIMATION_RIGGING"
         }
     ],
     "noEngineReferences": false
