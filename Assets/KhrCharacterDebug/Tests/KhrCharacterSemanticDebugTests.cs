@@ -142,6 +142,9 @@ namespace KhrCharacterDebug.Tests
             yield return null;
             yield return null;
             Assert.IsTrue(debug.Panel.IsSectionTopInView(DebugTool.Writers), "a tool opened from the toolbar is in view");
+            float offset = debug.Panel.SectionOffsetFromViewportTop(DebugTool.Writers);
+            Assert.That(offset, Is.InRange(0f, PanelScroll.Margin + 2f),
+                "the last section, shorter than the viewport, still reaches the top: no tail of the section above shows");
         }
 
         [UnityTest]

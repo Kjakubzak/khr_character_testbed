@@ -46,6 +46,7 @@ namespace KhrCharacterDebug
         private RectTransform _content;
         private ScrollRect _scroll;
         private RectTransform _scrollTarget;
+        private LayoutElement _tailPad;
         private RectTransform _toolbar;
         private RectTransform _footer;
         private Dropdown _subjectPicker;
@@ -209,18 +210,43 @@ namespace KhrCharacterDebug
             _drewLines = true;
         }
 
-        // Puts the top of the last opened section at the top of the viewport, as far as the content allows.
+        // Puts the top of the last opened section at the top of the viewport; the tail padding lets the last section
+        // get there too.
         private void ScrollIntoView()
         {
             var target = _scrollTarget;
             _scrollTarget = null;
             if (_scroll == null || _content == null || target == null || target.parent != _content) return;
             LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
-            var viewport = _scroll.viewport != null ? _scroll.viewport : (RectTransform)_scroll.transform;
-            float top = -target.anchoredPosition.y - target.rect.height * (1f - target.pivot.y);
-            float max = Mathf.Max(0f, _content.rect.height - viewport.rect.height);
+            var viewport = Viewport;
+            float top = SectionTop(target);
+            float pad = _tailPad != null ? _tailPad.minHeight : 0f;
+            float needed = PanelScroll.TailPadding(top, viewport.rect.height, _content.rect.height - pad);
+            if (_tailPad != null && !Mathf.Approximately(needed, pad))
+            {
+                _tailPad.minHeight = needed;
+                LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
+            }
             _scroll.StopMovement();
-            _content.anchoredPosition = new Vector2(_content.anchoredPosition.x, Mathf.Clamp(top - 4f, 0f, max));
+            _content.anchoredPosition = new Vector2(_content.anchoredPosition.x,
+                PanelScroll.ScrollTo(top, viewport.rect.height, _content.rect.height));
+        }
+
+        private RectTransform Viewport => _scroll.viewport != null ? _scroll.viewport : (RectTransform)_scroll.transform;
+
+        private static float SectionTop(RectTransform section) =>
+            -section.anchoredPosition.y - section.rect.height * (1f - section.pivot.y);
+
+        /// <summary>Pixels between the viewport's top and the tool section's top (positive: the section starts lower);
+        /// tests check an opened tool reaches the top even when it is the last section.</summary>
+        internal float SectionOffsetFromViewportTop(DebugTool tool)
+        {
+            if (!_built.TryGetValue(tool, out var built) || built.Section == null || _scroll == null) return float.NaN;
+            var v = new Vector3[4];
+            var s = new Vector3[4];
+            Viewport.GetWorldCorners(v);
+            built.Section.GetWorldCorners(s);
+            return v[1].y - s[1].y;
         }
 
         /// <summary>True when the top of the tool's section is inside the scroll viewport; tests check an opened tool
@@ -228,7 +254,7 @@ namespace KhrCharacterDebug
         internal bool IsSectionTopInView(DebugTool tool)
         {
             if (!_built.TryGetValue(tool, out var built) || built.Section == null || _scroll == null) return false;
-            var viewport = _scroll.viewport != null ? _scroll.viewport : (RectTransform)_scroll.transform;
+            var viewport = Viewport;
             var v = new Vector3[4];
             var s = new Vector3[4];
             viewport.GetWorldCorners(v);
@@ -419,6 +445,8 @@ namespace KhrCharacterDebug
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
             _content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            _tailPad = new GameObject("TailPad", typeof(RectTransform), typeof(LayoutElement)).GetComponent<LayoutElement>();
+            _tailPad.transform.SetParent(_content, false);
         }
 
         public void RebuildToolbar()
@@ -527,6 +555,7 @@ namespace KhrCharacterDebug
             _failedViews.Remove(entry.View);
             if (entry.Section != null) KhrFind.Discard(entry.Section.gameObject);
             _built.Remove(tool);
+            if (_tailPad != null) _tailPad.minHeight = 0f;
         }
 
         private void RefreshSubjects()
@@ -630,6 +659,7 @@ namespace KhrCharacterDebug
         private RectTransform Section(string title, string whatThisIs, DebugClass[] badges)
         {
             var section = Column(_content, "Section", 4f);
+            if (_tailPad != null) _tailPad.transform.SetAsLastSibling();
             var image = section.gameObject.AddComponent<Image>();
             KhrDebugTheme.Fill(image, new Color(KhrDebugTheme.Surface.r, KhrDebugTheme.Surface.g, KhrDebugTheme.Surface.b, 0.85f), 6);
             image.raycastTarget = false;
