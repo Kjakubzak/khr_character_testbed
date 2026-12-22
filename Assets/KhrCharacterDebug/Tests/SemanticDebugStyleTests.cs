@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using Newtonsoft.Json.Linq;
+using UnityEngine;
 using KhrCharacterDebug;
 
 namespace KhrCharacterDebug.Tests
@@ -122,6 +123,26 @@ namespace KhrCharacterDebug.Tests
             Assert.AreEqual(g, c.g, 1e-6f);
             Assert.AreEqual(b, c.b, 1e-6f);
             Assert.AreEqual(1f, c.a, 1e-6f);
+        }
+
+        private static double Luminance(Color c)
+        {
+            double Channel(float v) => v <= 0.03928 ? v / 12.92 : System.Math.Pow((v + 0.055) / 1.055, 2.4);
+            return 0.2126 * Channel(c.r) + 0.7152 * Channel(c.g) + 0.0722 * Channel(c.b);
+        }
+
+        private static double Contrast(Color a, Color b)
+        {
+            double la = Luminance(a), lb = Luminance(b);
+            return (System.Math.Max(la, lb) + 0.05) / (System.Math.Min(la, lb) + 0.05);
+        }
+
+        [Test]
+        public void HintTextIsReadableOnTheSectionSurfaceAndStaysBelowSecondaryText()
+        {
+            double hint = Contrast(KhrDebugTheme.TextMuted, KhrDebugTheme.Surface);
+            Assert.GreaterOrEqual(hint, 6.0, "small italic hint lines need more than the 4.8:1 of the n/a grey");
+            Assert.Less(hint, Contrast(KhrDebugTheme.TextSecondary, KhrDebugTheme.Surface), "hints stay a step below secondary text");
         }
     }
 }

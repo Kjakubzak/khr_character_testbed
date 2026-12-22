@@ -19,7 +19,9 @@ namespace KhrCharacterDebug
         public static Color Border => SemanticDebugStyle.ToColor(Panel.Border);
         public static Color TextPrimary => SemanticDebugStyle.ToColor(Panel.TextPrimary);
         public static Color TextSecondary => SemanticDebugStyle.ToColor(Panel.TextSecondary);
-        public static Color TextMuted => SemanticDebugStyle.ToColor(Panel.TextMuted);
+        /// <summary>Hint lines and italic descriptions: the token grey raised a notch toward secondary text, since
+        /// the 11 px italic lines read poorly at the token's 4.8:1 on the section surface.</summary>
+        public static Color TextMuted => Color.Lerp(SemanticDebugStyle.ToColor(Panel.TextMuted), TextSecondary, 0.45f);
         public static Color Accent => SemanticDebugStyle.ToColor(Panel.Accent);
         public static Color Hover => Color.Lerp(SurfaceRaised, TextPrimary, 0.08f);
         public static Color Pressed => Color.Lerp(SurfaceRaised, Accent, 0.25f);
