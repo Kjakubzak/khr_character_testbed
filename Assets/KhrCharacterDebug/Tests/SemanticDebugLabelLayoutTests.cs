@@ -41,5 +41,113 @@ namespace KhrCharacterDebug.Tests
             Assert.AreEqual(3, System.Array.FindAll(placed, p => p).Length);
             Assert.IsTrue(placed[0] && placed[10] && placed[11]);
         }
+
+        [Test]
+        public void ALabelOverAnOccupiedPanelIsSkipped()
+        {
+            var panel = new Rect(300, 0, 200, 400);
+            var rects = new List<Rect> { new Rect(250, 100, 100, 14), new Rect(100, 100, 100, 14) };
+            CollectionAssert.AreEqual(new[] { false, true }, LabelLayout.Place(rects, 24, new[] { panel }));
+        }
+
+        [Test]
+        public void ALabelBesideAPanelIsKept()
+        {
+            var panel = new Rect(300, 0, 200, 400);
+            var rects = new List<Rect> { new Rect(190, 100, 100, 14), new Rect(500, 100, 60, 14) };
+            CollectionAssert.AreEqual(new[] { true, true }, LabelLayout.Place(rects, 24, new[] { panel }));
+        }
+
+        [Test]
+        public void ASkippedLabelDoesNotBlockTheNextOne()
+        {
+            var panel = new Rect(300, 0, 200, 400);
+            var rects = new List<Rect> { new Rect(280, 100, 100, 14), new Rect(200, 100, 90, 14) };
+            CollectionAssert.AreEqual(new[] { false, true }, LabelLayout.Place(rects, 24, new[] { panel }));
+        }
+
+        [Test]
+        public void ALabelThatWouldLeaveTheScreenIsSkipped()
+        {
+            var screen = new Rect(0, 0, 800, 600);
+            var rects = new List<Rect>
+            {
+                new Rect(100, 590, 120, 14), // cut by the top edge
+                new Rect(750, 100, 120, 14), // cut by the right edge
+                new Rect(-5, 200, 120, 14), // cut by the left edge
+                new Rect(100, 300, 120, 14),
+            };
+            CollectionAssert.AreEqual(new[] { false, false, false, true }, LabelLayout.Place(rects, 24, null, screen));
+        }
+
+        [Test]
+        public void EdgeLabelsTakeTheMiddleWhenItIsFree()
+        {
+            var edges = new List<(Vector2, Vector2, Vector2)> { (new Vector2(0, 0), new Vector2(100, -100), new Vector2(40, 12)) };
+            var placed = LabelLayout.PlaceAlong(edges, null);
+            Assert.IsTrue(placed[0].HasValue);
+            Assert.AreEqual(50f, placed[0].Value.x, 1e-4f);
+            Assert.AreEqual(-50f, placed[0].Value.y, 1e-4f);
+        }
+
+        [Test]
+        public void CrossingEdgeLabelsMoveAlongTheirEdges()
+        {
+            // Two edges crossing at their midpoints: the second label slides to t = 0.35.
+            var size = new Vector2(40, 12);
+            var edges = new List<(Vector2, Vector2, Vector2)>
+            {
+                (new Vector2(0, 0), new Vector2(100, -100), size),
+                (new Vector2(0, -100), new Vector2(100, 0), size),
+            };
+            var placed = LabelLayout.PlaceAlong(edges, null);
+            Assert.AreEqual(new Vector2(50, -50), placed[0].Value);
+            Assert.AreEqual(35f, placed[1].Value.x, 1e-4f);
+            Assert.AreEqual(-65f, placed[1].Value.y, 1e-4f);
+        }
+
+        [Test]
+        public void ThreeLabelsAtOneCrossingAreNeverStacked()
+        {
+            var size = new Vector2(44, 12);
+            var edges = new List<(Vector2, Vector2, Vector2)>
+            {
+                (new Vector2(0, 0), new Vector2(100, -48), size),
+                (new Vector2(0, -48), new Vector2(100, 0), size),
+                (new Vector2(0, -24), new Vector2(100, -24), size),
+            };
+            var placed = LabelLayout.PlaceAlong(edges, null);
+            var rects = new List<Rect>();
+            for (int i = 0; i < placed.Length; i++)
+                if (placed[i].HasValue) rects.Add(new Rect(placed[i].Value - size * 0.5f, size));
+            for (int i = 0; i < rects.Count; i++)
+                for (int j = i + 1; j < rects.Count; j++)
+                    Assert.IsFalse(rects[i].Overlaps(rects[j]), $"labels {i} and {j} overlap");
+        }
+
+        [Test]
+        public void AnEdgeLabelWithNoFreeStopIsOmitted()
+        {
+            // Four labels on one line: t = 0.5, then 0.25 and 0.75 are free; nothing is left for the fourth.
+            var size = new Vector2(20, 12);
+            var edges = new List<(Vector2, Vector2, Vector2)>();
+            for (int i = 0; i < 4; i++) edges.Add((new Vector2(0, 0), new Vector2(100, 0), size));
+            var placed = LabelLayout.PlaceAlong(edges, null);
+            Assert.AreEqual(new Vector2(50, 0), placed[0].Value);
+            Assert.AreEqual(new Vector2(25, 0), placed[1].Value);
+            Assert.AreEqual(new Vector2(75, 0), placed[2].Value);
+            Assert.IsFalse(placed[3].HasValue);
+        }
+
+        [Test]
+        public void EdgeLabelsStayOffOccupiedBoxes()
+        {
+            var size = new Vector2(40, 12);
+            var box = new Rect(30, -60, 40, 20); // covers the midpoint (50, -50)
+            var edges = new List<(Vector2, Vector2, Vector2)> { (new Vector2(0, 0), new Vector2(100, -100), size) };
+            var placed = LabelLayout.PlaceAlong(edges, new[] { box });
+            Assert.IsTrue(placed[0].HasValue);
+            Assert.IsFalse(new Rect(placed[0].Value - size * 0.5f, size).Overlaps(box));
+        }
     }
 }

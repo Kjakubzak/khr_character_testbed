@@ -114,8 +114,8 @@ namespace KhrCharacterDebug
             PlaceLabels();
         }
 
-        // The nearest labels win and none overlaps another (LabelLayout); a skipped label keeps its marker, so a
-        // dense rig stays readable.
+        // The nearest labels win; none overlaps another, an on-screen panel or the screen edge (LabelLayout). A
+        // skipped label keeps its marker, so a dense rig stays readable.
         private void PlaceLabels()
         {
             var cam = Camera.main;
@@ -138,7 +138,8 @@ namespace KhrCharacterDebug
                     rects.Add(new Rect(new Vector2(screen.x + 6f, screen.y + 6f) / scale, size));
                     visible.Add((label.Text, label.Color));
                 }
-                var placed = LabelLayout.Place(rects, MaxLabels);
+                var bounds = new Rect(0f, 0f, Screen.width / scale, Screen.height / scale);
+                var placed = LabelLayout.Place(rects, MaxLabels, OccupiedRects(scale), bounds);
                 for (int i = 0; i < placed.Length; i++)
                 {
                     if (!placed[i]) continue;
@@ -151,6 +152,26 @@ namespace KhrCharacterDebug
             }
             for (int i = shown; i < _labels.Count; i++)
                 if (_labels[i].Go != null && _labels[i].Go.activeSelf) _labels[i].Go.SetActive(false);
+        }
+
+        private readonly List<Rect> _occupied = new List<Rect>();
+        private readonly Vector3[] _corners = new Vector3[4];
+
+        // The visible screen-space panels, in label-root units; a label that would sit under or over one is skipped.
+        private List<Rect> OccupiedRects(float scale)
+        {
+            _occupied.Clear();
+            foreach (var panel in KhrDebugTheme.Panels)
+            {
+                if (!panel.gameObject.activeInHierarchy) continue;
+                var canvas = panel.GetComponentInParent<Canvas>();
+                if (canvas == null || !canvas.enabled || canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay) continue;
+                var group = panel.GetComponentInParent<CanvasGroup>();
+                if (group != null && group.alpha <= 0f) continue;
+                panel.GetWorldCorners(_corners);
+                _occupied.Add(Rect.MinMaxRect(_corners[0].x / scale, _corners[0].y / scale, _corners[2].x / scale, _corners[2].y / scale));
+            }
+            return _occupied;
         }
 
         private (GameObject, Text) LabelAt(int index)
