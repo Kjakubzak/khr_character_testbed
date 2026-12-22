@@ -237,6 +237,7 @@ namespace KhrCharacterDebug
         private GameObject _gazeSubject;
         private ExpressionController _controller;
         private Text _angles;
+        private Text _levelWarning;
         private readonly List<(GazeWire Wire, Text Row)> _wires = new List<(GazeWire, Text)>();
 
         public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
@@ -275,6 +276,8 @@ namespace KhrCharacterDebug
             KhrDebugTheme.Chip(chips, DebugClass.Policy);
             KhrDebugTheme.WrappingLabel(chips, "UNITY adapter (GazeSolver), configured by this app; not spec", SemanticDebugStyle.Panel.FontSize, DebugColors.Unity);
             ClassRow(body, DebugClass.Policy, $"mode {_gaze.Mode}, weight {_gaze.Weight.ToString("0.00", CultureInfo.InvariantCulture)}, 90° saturation");
+            _levelWarning = ClassRow(body, DebugClass.Warning, string.Empty);
+            _levelWarning.transform.parent.gameObject.SetActive(false);
             _angles = ClassRow(body, DebugClass.Derived, string.Empty);
             var names = new List<string>();
             if (file != null) names.AddRange(file.Expressions.Select(e => e.Name));
@@ -313,7 +316,9 @@ namespace KhrCharacterDebug
         public override void LiveRefresh()
         {
             if (_gaze == null || _angles == null) return;
-            if (!TryFrame(out var frame, out var target))
+            bool hasTarget = TryFrame(out var frame, out var target);
+            ShowLevelWarning(frame);
+            if (!hasTarget)
             {
                 _angles.text = $"no target in mode {_gaze.Mode}: the adapter writes nothing";
                 return;
@@ -329,6 +334,18 @@ namespace KhrCharacterDebug
                     ? "  u " + SuppressionMath.F2(_controller.Snapshot.U[wire.Index]) : string.Empty;
                 row.text = $"{wire.Text}  output {SuppressionMath.F2(outputs[i])}{u}";
             }
+        }
+
+        // Refreshed with the readouts: a sample may set the adapter's reference frame after the panel is built.
+        private void ShowLevelWarning(Transform frame)
+        {
+            if (_levelWarning == null || frame == null || _subject == null) return;
+            bool level = GazeMath.FrameIsLevel(frame.rotation, _subject.transform.rotation);
+            var row = _levelWarning.transform.parent.gameObject;
+            if (row.activeSelf == level) row.SetActive(!level);
+            if (level) return;
+            string text = $"gaze frame \"{frame.name}\" is not level with the character: GazeSolver measures yaw and pitch on its own axes, so the look outputs do not follow the target direction";
+            if (_levelWarning.text != text) _levelWarning.text = text;
         }
 
         public override void DrawWorld(KhrDebugDraw draw, GameObject subject, KhrCharacterSemanticDebug owner)

@@ -90,6 +90,31 @@ namespace KhrCharacterDebug.Tests
         }
 
         [Test]
+        public void AFrameAlignedWithTheCharacterIsLevel()
+        {
+            Assert.IsTrue(GazeMath.FrameIsLevel(Quaternion.identity, Quaternion.identity));
+        }
+
+        [Test]
+        public void PubcharsHeadBoneIsNotALevelGazeFrame()
+        {
+            // The head bone's -Y points along the character's forward and its -X up, so its +Z points to the side.
+            var head = new Quaternion(-0.5f, 0.5f, -0.5f, 0.5f);
+            Assert.That((head * Vector3.forward - Vector3.right).magnitude, Is.LessThan(1e-4f));
+            Assert.That((head * Vector3.down - Vector3.forward).magnitude, Is.LessThan(1e-4f));
+            Assert.That((head * Vector3.left - Vector3.up).magnitude, Is.LessThan(1e-4f));
+            Assert.IsFalse(GazeMath.FrameIsLevel(head, Quaternion.identity));
+        }
+
+        [Test]
+        public void LevelnessIsMeasuredAgainstTheCharacterNotTheWorld()
+        {
+            var turned = new Quaternion(0f, 0.7071068f, 0f, 0.7071068f); // 90° about +Y
+            Assert.IsTrue(GazeMath.FrameIsLevel(turned, turned), "a frame turned with the character is level");
+            Assert.IsFalse(GazeMath.FrameIsLevel(Quaternion.identity, turned));
+        }
+
+        [Test]
         public void TheCameraWeLookThroughIsTheTopScreenCamera()
         {
             Assert.IsTrue(FrustumMath.IsViewCamera(0f, new float[0]), "the only camera renders the view");

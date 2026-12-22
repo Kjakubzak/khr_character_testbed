@@ -193,6 +193,7 @@ namespace Samples.Characters
             var gaze = hub.GetComponent<GazeSolver>();
             if (gaze == null) gaze = hub.gameObject.AddComponent<GazeSolver>();
             gaze.Bind(hub.Expressions, hub.Skeleton);
+            if (gaze.ReferenceFrame == null) gaze.ReferenceFrame = GazeTargetUtil.LevelHeadFrame(hub);
             return gaze;
         }
 
