@@ -300,7 +300,7 @@ namespace KhrCharacterDebug
             PanelRect.anchorMin = PanelRect.anchorMax = PanelRect.pivot = new Vector2(1f, 1f);
             PanelRect.anchoredPosition = new Vector2(-320f, -10f);
             PanelRect.sizeDelta = new Vector2(480f, 640f);
-            KhrDebugTheme.StylePanel(panel.GetComponent<Image>());
+            KhrDebugTheme.StylePanel(panel.GetComponent<Image>(), opaque: true);
             var layout = panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(6, 6, 6, 8);
             layout.spacing = 6f;

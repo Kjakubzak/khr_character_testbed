@@ -148,11 +148,24 @@ namespace KhrCharacterDebug
             return image;
         }
 
-        /// <summary>Dark translucent rounded panel with a subtle border.</summary>
-        public static void StylePanel(Image panel)
+        private static readonly List<RectTransform> PanelList = new List<RectTransform>();
+
+        /// <summary>Every live panel styled with <see cref="StylePanel"/>; overlay labels keep off them.</summary>
+        public static IReadOnlyList<RectTransform> Panels
         {
-            Fill(panel, Background, Panel.Radius);
+            get
+            {
+                PanelList.RemoveAll(p => p == null);
+                return PanelList;
+            }
+        }
+
+        /// <summary>Dark rounded panel with a subtle border: translucent, or opaque where text behind it would ghost through.</summary>
+        public static void StylePanel(Image panel, bool opaque = false)
+        {
+            Fill(panel, opaque ? SemanticDebugStyle.ToColor(Panel.Background) : Background, Panel.Radius);
             AddOutline((RectTransform)panel.transform, Border, Panel.Radius);
+            if (!PanelList.Contains(panel.rectTransform)) PanelList.Add(panel.rectTransform);
         }
 
         /// <summary>Title bar row: an accent dot and the bold title, on a raised strip the user drags to move the panel.</summary>
