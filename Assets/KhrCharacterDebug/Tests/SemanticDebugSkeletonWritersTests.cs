@@ -186,6 +186,17 @@ namespace KhrCharacterDebug.Tests
         }
 
         [Test]
+        public void AnimationRiggingConstraintsAreThisAppsWriters()
+        {
+            const string line = "Animation Rigging: MultiAimConstraint writes \"head\" (weight 1.00), added by this app";
+            var rows = WritersStrip.Rows(new WriterFacts { RigConstraints = { line } });
+            var row = rows.Single();
+            Assert.AreEqual(DebugClass.Policy, row.Class);
+            Assert.AreEqual(CardColumn.Policy, row.Column);
+            Assert.AreEqual(line, row.Text);
+        }
+
+        [Test]
         public void NoWritersMeansNothingWritesTheScene()
         {
             var row = WritersStrip.Rows(new WriterFacts()).Single();

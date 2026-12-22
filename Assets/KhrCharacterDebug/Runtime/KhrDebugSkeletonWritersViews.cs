@@ -221,7 +221,36 @@ namespace KhrCharacterDebug
             }
             var skeleton = subject.GetComponent<SkeletonMap>();
             f.HasReferencePose = skeleton != null && skeleton.ReferencePoses.Count > 0;
+            ReadRigConstraints(subject, f.RigConstraints);
             return f;
+        }
+
+        // Optional package: the asmdef defines KHR_DEBUG_ANIMATION_RIGGING only when com.unity.animation.rigging is installed.
+        private static void ReadRigConstraints(GameObject subject, List<string> rows)
+        {
+#if KHR_DEBUG_ANIMATION_RIGGING
+            foreach (var builder in subject.GetComponentsInChildren<UnityEngine.Animations.Rigging.RigBuilder>(true))
+                foreach (var layer in builder.layers)
+                {
+                    if (layer?.rig == null) continue;
+                    bool live = builder.isActiveAndEnabled && layer.active;
+                    foreach (var constraint in layer.rig.GetComponentsInChildren<UnityEngine.Animations.Rigging.IRigConstraint>(true))
+                    {
+                        var bone = ConstrainedBone(constraint.data);
+                        rows.Add($"Animation Rigging: {constraint.GetType().Name} writes \"{(bone != null ? bone.name : "?")}\" " +
+                                 $"(weight {SuppressionMath.F2(constraint.weight * layer.rig.weight)}{(live ? string.Empty : ", layer off")}), added by this app");
+                    }
+                }
+#endif
+        }
+
+        // Each constraint's data names its driven transform; most call it constrainedObject, the IK ones tip.
+        private static Transform ConstrainedBone(object data)
+        {
+            if (data == null) return null;
+            foreach (var name in new[] { "constrainedObject", "tip" })
+                if (data.GetType().GetProperty(name)?.GetValue(data) is Transform t) return t;
+            return null;
         }
     }
 }

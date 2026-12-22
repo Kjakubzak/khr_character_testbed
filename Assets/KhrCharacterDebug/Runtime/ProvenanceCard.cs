@@ -363,7 +363,7 @@ namespace KhrCharacterDebug
         {
             switch (policy)
             {
-                case "Passive": return "Passive: nothing writes the scene";
+                case "Passive": return "Passive: no expression writer installed (other writers: D7)";
                 case "LegacyController": return "LegacyController: the Unity ExpressionController writes the scene";
                 case "LegacyControllerWithAutoPlaySuppression":
                     return "LegacyControllerWithAutoPlaySuppression: the controller writes the scene and the importer stops expression and pose clips auto-playing";

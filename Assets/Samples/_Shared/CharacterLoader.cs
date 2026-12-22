@@ -16,7 +16,7 @@ namespace Samples.Shared
     /// <summary>How a sample import hosts <c>KHR_character_expression</c> data.</summary>
     public enum CharacterExpressionHostPolicy
     {
-        /// <summary>Only the passive <see cref="ExpressionResponseSet"/>; nothing writes the scene.</summary>
+        /// <summary>Only the passive <see cref="ExpressionResponseSet"/>; no expression writer is installed.</summary>
         Passive,
         /// <summary>Also the optional Unity <see cref="ExpressionController"/> applicator.</summary>
         LegacyController,

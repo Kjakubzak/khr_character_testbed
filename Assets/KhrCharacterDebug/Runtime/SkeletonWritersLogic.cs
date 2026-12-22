@@ -101,6 +101,8 @@ namespace KhrCharacterDebug
         public bool AnimatorHasController;
         public bool AnimatorHuman;
         public bool HasReferencePose;
+        /// <summary>One line per Unity Animation Rigging constraint the app added, naming the bone it writes.</summary>
+        public List<string> RigConstraints = new List<string>();
     }
 
     /// <summary>U-D7: one row per writer, each saying who chose it.</summary>
@@ -148,6 +150,8 @@ namespace KhrCharacterDebug
             if (f.HasAnimator)
                 rows.Add(new CardRow(CardColumn.Unity, DebugClass.Derived,
                     $"Animator: {(f.AnimatorHasController ? "controller" : "no controller")}, {(f.AnimatorHuman ? "humanoid Avatar" : "no humanoid Avatar")}"));
+            foreach (var constraint in f.RigConstraints)
+                rows.Add(new CardRow(CardColumn.Policy, DebugClass.Policy, constraint));
             if (f.HasReferencePose)
                 rows.Add(new CardRow(CardColumn.Policy, DebugClass.Policy, "Reference pose: written only when this app applies it"));
             if (rows.Count == 0) rows.Add(new CardRow(CardColumn.Unity, DebugClass.Absent, "No writer: nothing animates this subject"));
