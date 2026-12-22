@@ -20,6 +20,13 @@ namespace KhrCharacterTestbed.Tests
             Assert.AreEqual("Character: goblin by Meta, CC BY-SA 4.0, modified", SampleCredits.CharacterCredit("goblin.glb"));
         }
 
+        [TestCase("khr-character-example.glb", "khr-character-example")]
+        [TestCase("khr-character-example-first-person.glb", "khr-character-example-first-person")]
+        public void HeroFilesCredit0b5vr(string file, string stem)
+        {
+            Assert.AreEqual($"Character: {stem} by 0b5vr, VRM 1.0 licence (personal/non-profit), modified", SampleCredits.CharacterCredit(file));
+        }
+
         [TestCase(null)]
         [TestCase("SC-Body.glb")]
         [TestCase("proxy.glb")]

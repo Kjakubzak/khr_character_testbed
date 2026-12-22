@@ -14,6 +14,9 @@ namespace Samples.Shared.SemanticDebug
         {
             if (string.IsNullOrEmpty(fileName)) return null;
             string stem = Path.GetFileNameWithoutExtension(fileName);
+            // VRM 1.0 meta: creditNotation "unnecessary", personal/non-profit use; ATTRIBUTION.md credits 0b5vr anyway.
+            if (stem.StartsWith("khr-character-example", StringComparison.OrdinalIgnoreCase))
+                return $"Character: {stem} by 0b5vr, VRM 1.0 licence (personal/non-profit), modified";
             string author = null;
             if (stem.StartsWith("pubchar", StringComparison.OrdinalIgnoreCase)) author = CharacterLoader.PubcharAuthor;
             else if (stem.StartsWith("goblin", StringComparison.OrdinalIgnoreCase)) author = "Meta";

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using KhrCharacterDebug;
 using UnityEngine.UI;
 using UnityGLTF.KhrCharacter;
 
@@ -38,7 +39,7 @@ namespace Samples.Shared
         private void Update()
         {
             // Bind on first appearance / swap; data rows fill in on readiness.
-            var hub = Object.FindFirstObjectByType<KhrCharacter>();
+            var hub = FindInspectedHub();
             if (hub != _hub)
             {
                 _hub = hub;
@@ -54,6 +55,25 @@ namespace Samples.Shared
                 if (_skeletonToggle != null) _skeletonToggle.SetIsOnWithoutNotify(_viz.ShowSkeleton);
                 if (_wireToggle != null) _wireToggle.SetIsOnWithoutNotify(_viz.Wireframe);
             }
+        }
+
+        // A scene can hold several hubs: Gaze & Camera loads SC-Body (bones and camera hints only) beside the face,
+        // and the first-found hub is then SC-Body. Inspect the one with expression data, else any.
+        private static KhrCharacter FindInspectedHub()
+        {
+            foreach (var hub in KhrFind.All<KhrCharacter>())
+                if (hub.ExpressionResponses != null || hub.Expressions != null) return hub;
+            return Object.FindFirstObjectByType<KhrCharacter>();
+        }
+
+        // The inspected hub's own source, not the scene's last load.
+        private List<string> SourceExtensionsUsed()
+        {
+            var source = _hub != null ? _hub.GetComponent<KhrSourceJson>() : null;
+            var facts = source != null ? source.Facts : null;
+            return facts?.ExtensionsUsed != null
+                ? new List<string>(facts.ExtensionsUsed)
+                : CharacterLoader.ReadSourceExtensionsUsed(CharacterLoader.LastLoadedSourcePath);
         }
 
         private void OnReady(KhrCharacter hub)
@@ -158,7 +178,7 @@ namespace Samples.Shared
         // The expression types the source declares in extensionsUsed, and whether this importer animates their channels.
         private void AddDerivedExpressionTypes()
         {
-            var used = CharacterLoader.ReadSourceExtensionsUsed(CharacterLoader.LastLoadedSourcePath);
+            var used = SourceExtensionsUsed();
             var types = new List<string>();
             foreach (var extension in used)
             {
@@ -253,7 +273,7 @@ namespace Samples.Shared
         private void AddExtensionsSection()
         {
             _ui.AddLabel("[Extensions (source)]");
-            var used = CharacterLoader.ReadSourceExtensionsUsed(CharacterLoader.LastLoadedSourcePath);
+            var used = SourceExtensionsUsed();
             _ui.AddLabel(used != null && used.Count > 0 ? $"used: {string.Join(", ", used)}" : "used: -");
         }
 
