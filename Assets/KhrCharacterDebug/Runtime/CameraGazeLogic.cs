@@ -171,6 +171,14 @@ namespace KhrCharacterDebug
             return (Mathf.Atan2(d.x, d.z), Mathf.Atan2(d.y, Mathf.Sqrt(d.x * d.x + d.z * d.z)));
         }
 
+        /// <summary>
+        /// True when the gaze frame's +Z and +Y lie within about 25° of the character's forward and up. glTF bone axes
+        /// are free, so a head bone used as the frame can measure "straight ahead" as a large yaw or pitch.
+        /// </summary>
+        public static bool FrameIsLevel(Quaternion frame, Quaternion character) =>
+            Vector3.Dot(frame * Vector3.forward, character * Vector3.forward) >= 0.9f &&
+            Vector3.Dot(frame * Vector3.up, character * Vector3.up) >= 0.9f;
+
         public static GazeOutputs Outputs(float yaw, float pitch, float weight)
         {
             const float half = Mathf.PI * 0.5f;

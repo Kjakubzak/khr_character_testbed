@@ -41,5 +41,18 @@ namespace Samples.Shared
 
             return hub.transform.position;
         }
+
+        /// <summary>
+        /// A gaze frame at the head that is level with the character root (+Z forward, +Y up after import). glTF bone
+        /// axes are free (pubchar's head bone faces -Y), so the head bone itself is not a usable frame.
+        /// </summary>
+        public static Transform LevelHeadFrame(KhrCharacter hub)
+        {
+            if (hub == null) return null;
+            var frame = new GameObject("GazeReferenceFrame").transform;
+            frame.SetParent(hub.transform, false);
+            frame.position = ResolveHeadPosition(hub);
+            return frame;
+        }
     }
 }
