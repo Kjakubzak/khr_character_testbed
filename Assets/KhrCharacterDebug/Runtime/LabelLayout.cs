@@ -50,6 +50,25 @@ namespace KhrCharacterDebug
             return centres;
         }
 
+        /// <summary>
+        /// The text as is when it fits <paramref name="maxWidth"/>, else its longest prefix that fits with " ..."
+        /// appended (uGUI Text has no ellipsis of its own).
+        /// </summary>
+        public static string Ellipsize(string text, float maxWidth, System.Func<string, float> measure)
+        {
+            if (string.IsNullOrEmpty(text) || measure(text) <= maxWidth) return text;
+            int lo = 1, hi = text.Length - 1, best = 0;
+            while (lo <= hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (measure(Cut(text, mid)) <= maxWidth) { best = mid; lo = mid + 1; }
+                else hi = mid - 1;
+            }
+            return best == 0 ? "..." : Cut(text, best);
+        }
+
+        private static string Cut(string text, int length) => text.Substring(0, length).TrimEnd() + " ...";
+
         private static bool Free(Rect rect, List<Rect> taken, IList<Rect> occupied, Rect? bounds)
         {
             if (bounds.HasValue)

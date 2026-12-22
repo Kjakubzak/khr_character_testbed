@@ -149,5 +149,26 @@ namespace KhrCharacterDebug.Tests
             Assert.IsTrue(placed[0].HasValue);
             Assert.IsFalse(new Rect(placed[0].Value - size * 0.5f, size).Overlaps(box));
         }
+
+        [Test]
+        public void TextThatFitsIsKept()
+        {
+            Assert.AreEqual("hips · n1", LabelLayout.Ellipsize("hips · n1", 100f, t => t.Length * 7f));
+        }
+
+        [Test]
+        public void LongTextIsCutWithAnEllipsisInsideTheWidth()
+        {
+            System.Func<string, float> measure = t => t.Length * 7f;
+            string cut = LabelLayout.Ellipsize("upperChest · n12 · \"J_Bip_C_UpperChest\"", 140f, measure);
+            Assert.AreEqual("upperChest · n12 ...", cut);
+            Assert.LessOrEqual(measure(cut), 140f);
+        }
+
+        [Test]
+        public void NoRoomLeavesOnlyTheEllipsis()
+        {
+            Assert.AreEqual("...", LabelLayout.Ellipsize("abcdef", 10f, t => t.Length * 7f));
+        }
     }
 }

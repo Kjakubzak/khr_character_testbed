@@ -52,6 +52,8 @@ namespace KhrCharacterDebug
             "Which node the file gives each role, and which of them Unity's optional Humanoid adapter uses. The spec requires no role.";
         public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.Derived };
 
+        private const float RoleColumnWidth = 200f;
+
         public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
         {
             var file = KhrSourceJson.FactsFor(subject);
@@ -78,6 +80,7 @@ namespace KhrCharacterDebug
             foreach (var set in file.SkeletonSets)
             {
                 ClassRow(body, DebugClass.File, $"set '{set.Set}': {set.Roles.Count} roles");
+                ClassRow(body, DebugClass.Derived, SkeletonRoles.SetLine(set, result?.SelectedRig, unity.AvatarBuilt));
                 var rows = SkeletonRoles.Rows(set, result?.SelectedRig, Resolved(result), unity.AvatarBuilt);
                 if (missingOnly)
                 {
@@ -88,7 +91,10 @@ namespace KhrCharacterDebug
                 {
                     var line = KhrDebugPanel.Row(body, "Role", 8f);
                     var left = KhrDebugTheme.Label(line, row.FileText, SemanticDebugStyle.Panel.FontSizeSmall, SemanticDebugStyle.TextColor(DebugClass.File));
-                    left.gameObject.AddComponent<LayoutElement>().preferredWidth = 200f;
+                    var leftLayout = left.gameObject.AddComponent<LayoutElement>();
+                    leftLayout.minWidth = leftLayout.preferredWidth = RoleColumnWidth;
+                    leftLayout.flexibleWidth = 0f;
+                    left.text = LabelLayout.Ellipsize(row.FileText, RoleColumnWidth, t => { left.text = t; return left.preferredWidth; });
                     var cls = row.Selected || row.Excluded ? DebugClass.Derived : DebugClass.Absent;
                     var right = KhrDebugTheme.Label(line, row.UnityText, SemanticDebugStyle.Panel.FontSizeSmall, SemanticDebugStyle.TextColor(cls));
                     right.horizontalOverflow = HorizontalWrapMode.Wrap;
