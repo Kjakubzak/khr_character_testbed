@@ -178,7 +178,8 @@ namespace KhrCharacterDebug.Tests
             Assert.IsFalse(animation.isPlaying);
             float until = Time.realtimeSinceStartup + 1.3f;
             while (Time.realtimeSinceStartup < until) yield return null;
-            Assert.IsTrue(Texts(debug).Any(t => t == "stopped"));
+            Assert.IsTrue(Texts(debug).Any(t => t == WritersStrip.NotPlaying));
+            Assert.IsFalse(stop.gameObject.activeSelf, "nothing is playing, so there is nothing to stop");
         }
     }
 }

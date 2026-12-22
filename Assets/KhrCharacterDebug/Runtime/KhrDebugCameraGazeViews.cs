@@ -86,7 +86,7 @@ namespace KhrCharacterDebug
             SlowRefresh();
         }
 
-        public static void ActionButton(Transform parent, string label, UnityEngine.Events.UnityAction onClick)
+        public static GameObject ActionButton(Transform parent, string label, UnityEngine.Events.UnityAction onClick)
         {
             var go = DefaultControls.CreateButton(new DefaultControls.Resources());
             go.transform.SetParent(parent, false);
@@ -98,6 +98,7 @@ namespace KhrCharacterDebug
                 Color.Lerp(DebugColors.Policy, KhrDebugTheme.Background, 0.3f), DebugColors.Policy);
             foreach (var t in go.GetComponentsInChildren<Text>(true)) t.fontSize = SemanticDebugStyle.Panel.FontSizeSmall;
             button.onClick.AddListener(onClick);
+            return go;
         }
 
         private static void ApplyProjection(CameraFact camera, KhrCharacterSemanticDebug owner)
