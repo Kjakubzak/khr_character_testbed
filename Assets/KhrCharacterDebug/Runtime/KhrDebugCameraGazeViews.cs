@@ -274,8 +274,8 @@ namespace KhrCharacterDebug
             if (_gaze == null)
             {
                 ClassRow(body, DebugClass.Absent, "No gaze adapter on this subject (the spec requires none)");
-                foreach (var constraint in WritersView.Read(subject).RigConstraints)
-                    ClassRow(body, DebugClass.Policy, constraint);
+                _rigRows = KhrDebugPanel.Column(body, "RigConstraints", 2f);
+                SlowRefresh();
                 return;
             }
             var chips = KhrDebugPanel.Row(body, "GazeBadges", 4f);
@@ -342,6 +342,23 @@ namespace KhrCharacterDebug
                 row.text = $"{wire.Text}  output {SuppressionMath.F2(outputs[i])}{u}";
             }
         }
+
+        // The app may add or remove its rig constraints after the panel is built.
+        public override void SlowRefresh()
+        {
+            if (_rigRows == null || _subject == null) return;
+            _rigLines.Clear();
+            WritersView.ReadRigConstraints(_subject, _rigLines);
+            string key = string.Join("\n", _rigLines);
+            if (key == _rigKey) return;
+            _rigKey = key;
+            Clear(_rigRows);
+            foreach (var line in _rigLines) ClassRow(_rigRows, DebugClass.Policy, line);
+        }
+
+        private RectTransform _rigRows;
+        private readonly List<string> _rigLines = new List<string>();
+        private string _rigKey;
 
         // Only the raw head bone is checked, once, as first seen (the bind pose): a dedicated reference frame is the
         // app's choice, and a clip that turns the head would otherwise raise the warning. Refreshed with the readouts,

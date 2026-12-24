@@ -226,7 +226,8 @@ namespace KhrCharacterDebug
         }
 
         // Optional package: the asmdef defines KHR_DEBUG_ANIMATION_RIGGING only when com.unity.animation.rigging is installed.
-        private static void ReadRigConstraints(GameObject subject, List<string> rows)
+        /// <summary>One row per Animation Rigging constraint under the subject's RigBuilders; none without the package.</summary>
+        public static void ReadRigConstraints(GameObject subject, List<string> rows)
         {
 #if KHR_DEBUG_ANIMATION_RIGGING
             foreach (var builder in subject.GetComponentsInChildren<UnityEngine.Animations.Rigging.RigBuilder>(true))
