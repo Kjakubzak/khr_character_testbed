@@ -145,6 +145,14 @@ namespace KhrCharacterDebug.Tests
             Assert.Less(hint, Contrast(KhrDebugTheme.TextSecondary, KhrDebugTheme.Surface), "hints stay a step below secondary text");
         }
 
+        [TestCase(null, "No subject loaded")]
+        [TestCase("", "No subject loaded")]
+        [TestCase("click Load character", "No subject loaded — click Load character")]
+        public void TheNoSubjectLineTakesTheHostsHint(string hint, string expected)
+        {
+            Assert.AreEqual(expected, DebugText.NoSubject(hint));
+        }
+
         [Test]
         public void TheSharedMutedGreyStaysOnTheToken()
         {

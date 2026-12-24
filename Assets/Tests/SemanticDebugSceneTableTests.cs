@@ -27,6 +27,14 @@ namespace KhrCharacterTestbed.Tests
             Assert.AreEqual(ToolAvailability.OnByDefault, SceneToolTable.Get(scene, DebugTool.Provenance));
         }
 
+        [Test]
+        public void TheAnimationSandboxNamesItsLoadButtonWhenNothingIsLoaded()
+        {
+            Assert.AreEqual("click Load character", SceneToolTable.NoSubjectHint("AnimationSandbox"));
+            Assert.IsNull(SceneToolTable.NoSubjectHint("GlbViewer"));
+            Assert.IsNull(SceneToolTable.NoSubjectHint(null));
+        }
+
         [TestCase("GlbViewer")]
         [TestCase("RoundTrip")]
         [TestCase("VisibilityHints")]

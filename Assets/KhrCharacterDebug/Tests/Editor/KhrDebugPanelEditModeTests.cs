@@ -59,6 +59,7 @@ namespace KhrCharacterDebug.Tests
         public void WithoutASubjectEveryOpenToolSaysSo()
         {
             var owner = Owner();
+            owner.NoSubjectHint = "click Load character";
             owner.SetAvailability(DebugTool.SkeletonRoles, ToolAvailability.OnByDefault);
             var panel = KhrDebugPanel.Create(owner);
             Assert.IsNotNull(panel);
@@ -67,7 +68,33 @@ namespace KhrCharacterDebug.Tests
             var texts = panel.GetComponentsInChildren<Text>(true).Select(t => t.text).ToList();
             Assert.IsTrue(texts.Contains("No subject"), "the card says why");
             Assert.IsTrue(texts.Contains("Skeleton roles") && texts.Contains("Writers and auto-play"), "each open tool keeps its section");
-            Assert.AreEqual(2, texts.Count(t => t == KhrDebugPanel.NoSubjectLine), "one n/a line per open tool, not a blank section");
+            Assert.AreEqual(2, texts.Count(t => t == "No subject loaded — click Load character"),
+                "one n/a line per open tool, with the host's hint, not a blank section");
+        }
+
+        [Test]
+        public void WithoutASubjectTheCardComesBackWhenReopened()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            Assert.IsNotNull(panel);
+            if (panel.Subject != null) Assert.Ignore("The open scene already has a subject.");
+            panel.SetOpen(DebugTool.Provenance, false);
+            Assert.IsFalse(Texts(panel).Contains("No subject"));
+            panel.SetOpen(DebugTool.Provenance, true);
+            Assert.AreEqual(1, Texts(panel).Count(t => t == "No subject"), "D1 off and on again rebuilds the card");
+        }
+
+        private static List<string> Texts(KhrDebugPanel panel) =>
+            panel.GetComponentsInChildren<Text>(true).Select(t => t.text).ToList();
+
+        [Test]
+        public void TheTailPaddingTakesNoSpaceUntilItIsNeeded()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            Assert.IsNotNull(panel);
+            var pad = panel.GetComponentsInChildren<LayoutElement>(true).Single(e => e.name == "TailPad");
+            Assert.IsTrue(pad.ignoreLayout, "a zero padding adds no layout spacing either");
+            Assert.AreEqual(0f, pad.minHeight);
         }
 
         [Test]
