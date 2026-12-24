@@ -219,9 +219,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7eb63ca21f7e52d41875e7aea7f61e14, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  LightEuler: {x: 50, y: -30, z: 0}
-  AmbientColor: {r: 0.42, g: 0.44, b: 0.5, a: 1}
-  LightIntensity: 1.1
+  LightEuler: {x: 35, y: -35, z: 0}
+  AmbientColor: {r: 0.5, g: 0.51, b: 0.55, a: 1}
+  LightIntensity: 0.3
 --- !u!4 &740496581
 Transform:
   m_ObjectHideFlags: 0

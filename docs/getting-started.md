@@ -52,8 +52,9 @@ Use **Back to Hub** to return and try the other demos.
 ## Inspect passive-expression export safety
 
 This repo ships VRM-origin examples under `Assets/SampleAssets/VRM_KHR_Examples/` (by **0b5vr**, VRoid Studio,
-[VRM 1.0](https://vrm.dev/licenses/1.0/), committed via Git LFS). Most character demos use the hero when present;
-Round Trip deliberately defaults to `SC-Body`, whose non-expression data has a lossless Unity export source.
+[VRM 1.0](https://vrm.dev/licenses/1.0/), committed via Git LFS). Most character demos use the sample character
+`Characters/pubchar` when present, else the hero; Round Trip deliberately defaults to `SC-Body`, whose
+non-expression data has a lossless Unity export source.
 The committed hero wire is normalized to the current draft and imports its expressions, including shared eye
 rotations. Synthetic fallbacks keep the demos usable when the optional hero is absent.
 
