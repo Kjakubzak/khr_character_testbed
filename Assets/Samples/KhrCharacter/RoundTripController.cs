@@ -50,7 +50,7 @@ namespace Samples.Characters
             CharacterPicker.AddReloadingPicker(_ui, GlbPath, pickNotice);
             _ui.AddLabel(CharacterPicker.Blurb(GlbPath, usingHero, fallbackDisplay, sharedDefault: false));
             if (string.IsNullOrEmpty(GlbPath))
-                _ui.AddLabel("SC-Body is bones only (no mesh): the dots are its joints.");
+                _ui.AddLabel("SC-Body is bones only (no mesh).");
             _ui.AddButton("Export A (in memory)", ExportA);
             _ui.AddButton("Re-import as B", () => { _ = ReimportB(); });
             _ui.AddButton("Save GLB + open web viewer [N6]", SaveAndOpenViewer);

@@ -18,6 +18,25 @@ namespace KhrCharacterDebug
 
         public static T Any<T>() where T : Object => Object.FindAnyObjectByType<T>();
 
+        /// <summary>
+        /// Keeps <paramref name="current"/> while it is alive and qualifies, without scanning. Otherwise scans and
+        /// returns the first live candidate that qualifies, else <paramref name="current"/> if alive, else the first
+        /// live candidate. Keeping the current pick means two qualifying candidates never alternate.
+        /// </summary>
+        public static T Prefer<T>(T current, System.Func<System.Collections.Generic.IReadOnlyList<T>> scan, System.Func<T, bool> qualifies, System.Func<T, bool> alive) where T : class
+        {
+            bool currentAlive = current != null && alive(current);
+            if (currentAlive && qualifies(current)) return current;
+            T first = null;
+            foreach (var candidate in scan())
+            {
+                if (candidate == null || !alive(candidate)) continue;
+                if (qualifies(candidate)) return candidate;
+                if (first == null) first = candidate;
+            }
+            return currentAlive ? current : first;
+        }
+
         /// <summary>Destroy that also works in Edit mode, where <see cref="Object.Destroy(Object)"/> is an error.</summary>
         public static void Destroy(Object o)
         {

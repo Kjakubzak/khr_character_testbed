@@ -78,7 +78,7 @@ namespace Samples.Shared
         {
             // Re-bind when the character first appears or is swapped (e.g. the GLB viewer's Load button). The root
             // is set on discovery (bounds need only its renderers); the skeleton (re)builds on readiness.
-            var hub = Object.FindFirstObjectByType<KhrCharacter>();
+            var hub = InspectedHub.Current;
             if (hub == _hub) return;
             _hub = hub;
             _characterRoot = hub != null ? hub.gameObject : null;
