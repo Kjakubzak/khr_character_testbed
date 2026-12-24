@@ -41,6 +41,15 @@ namespace Samples.Shared.SemanticDebug
             { ("VisibilityHints", DebugTool.Provenance), "no KHR_character needed" },
         };
 
+        private static readonly Dictionary<string, string> NoSubjectHints = new Dictionary<string, string>
+        {
+            { "AnimationSandbox", "click Load character" },
+        };
+
+        /// <summary>What the Debug panel tells the user to do while the scene has no character, or null.</summary>
+        public static string NoSubjectHint(string scene) =>
+            scene != null && NoSubjectHints.TryGetValue(scene, out var hint) ? hint : null;
+
         public static ToolAvailability Get(string scene, DebugTool tool)
         {
             string row = scene != null && Rows.TryGetValue(scene, out var r) ? r : DefaultRow;

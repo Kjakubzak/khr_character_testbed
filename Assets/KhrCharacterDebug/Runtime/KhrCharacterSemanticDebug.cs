@@ -44,6 +44,9 @@ namespace KhrCharacterDebug
         /// <summary>The key hint printed in the title bar.</summary>
         public string ToggleHint = "Tab hides";
 
+        /// <summary>How to get a subject in this app, added to the "No subject loaded" line (for example "click Load character").</summary>
+        public string NoSubjectHint;
+
         public KhrDebugPanel Panel { get; private set; }
 
         /// <summary>The suppression target the graph highlights; per host, cleared when the subject changes.</summary>

@@ -115,6 +115,7 @@ namespace Samples.Shared.SemanticDebug
             _core = gameObject.AddComponent<KhrCharacterSemanticDebug>();
             _core.HandleKeys = false;
             _core.ToggleHint = "Tab hides  ·  H hides all";
+            _core.NoSubjectHint = SceneToolTable.NoSubjectHint(SceneName);
             foreach (DebugTool tool in System.Enum.GetValues(typeof(DebugTool)))
                 _core.SetAvailability(tool, SceneToolTable.Get(SceneName, tool), SceneToolTable.Note(SceneName, tool));
             _core.HiddenByHost = DemoShortcuts.AllUiHidden || CameraControlPanel.OtherUiHidden;

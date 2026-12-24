@@ -224,13 +224,23 @@ namespace KhrCharacterDebug
             float needed = PanelScroll.TailPadding(top, viewport.rect.height, _content.rect.height - pad);
             if (_tailPad != null && !Mathf.Approximately(needed, pad))
             {
-                _tailPad.minHeight = needed;
+                SetTailPad(needed);
                 LayoutRebuilder.ForceRebuildLayoutImmediate(_content);
             }
             _scroll.StopMovement();
             _content.anchoredPosition = new Vector2(_content.anchoredPosition.x,
                 PanelScroll.ScrollTo(top, viewport.rect.height, _content.rect.height));
         }
+
+        // At zero the padding is out of the layout, so the content's spacing does not add a gap for it.
+        private void SetTailPad(float height)
+        {
+            if (_tailPad == null) return;
+            _tailPad.minHeight = height;
+            _tailPad.ignoreLayout = height <= 0f;
+        }
+
+        private void ResetTailPad() => SetTailPad(0f);
 
         private RectTransform Viewport => _scroll.viewport != null ? _scroll.viewport : (RectTransform)_scroll.transform;
 
@@ -448,6 +458,7 @@ namespace KhrCharacterDebug
             _content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             _tailPad = new GameObject("TailPad", typeof(RectTransform), typeof(LayoutElement)).GetComponent<LayoutElement>();
             _tailPad.transform.SetParent(_content, false);
+            _tailPad.ignoreLayout = true;
         }
 
         public void RebuildToolbar()
@@ -483,10 +494,10 @@ namespace KhrCharacterDebug
                 if (entry.Section != null) KhrFind.Discard(entry.Section.gameObject);
             }
             _built.Clear();
+            ResetTailPad();
             if (Subject == null)
             {
-                var empty = Section("No subject", "Nothing in this scene carries a UnityGLTF KhrCharacter hub or hint set yet.", null);
-                _built[DebugTool.Provenance] = (new EmptyView(DebugTool.Provenance), empty);
+                OpenNoSubjectSection(DebugTool.Provenance, null);
                 foreach (var tool in Views.Keys.OrderBy(t => (int)t))
                     if (tool != DebugTool.Provenance && IsOpen(tool)) OpenSection(tool);
                 return;
@@ -526,15 +537,15 @@ namespace KhrCharacterDebug
             _built[tool] = (view, section);
         }
 
-        /// <summary>What an opened tool shows while the scene has no subject.</summary>
-        public const string NoSubjectLine = "No subject loaded — load a character first (e.g. Load character)";
-
+        // The card slot explains the empty scene; every other open tool says it has nothing to show.
         private void OpenNoSubjectSection(DebugTool tool, string title)
         {
-            if (tool == DebugTool.Provenance) return;
-            var section = Section(title, null, null);
+            var section = tool == DebugTool.Provenance
+                ? Section("No subject", "Nothing in this scene carries a UnityGLTF KhrCharacter hub or hint set yet.", null)
+                : Section(title, null, null);
             section.SetSiblingIndex(_built.Keys.Count(t => t < tool));
-            KhrDebugView.ClassRow(Body(section), DebugClass.Absent, NoSubjectLine);
+            if (tool != DebugTool.Provenance)
+                KhrDebugView.ClassRow(Body(section), DebugClass.Absent, DebugText.NoSubject(Owner != null ? Owner.NoSubjectHint : null));
             _built[tool] = (new EmptyView(tool), section);
         }
 
@@ -575,7 +586,7 @@ namespace KhrCharacterDebug
             _failedViews.Remove(entry.View);
             if (entry.Section != null) KhrFind.Discard(entry.Section.gameObject);
             _built.Remove(tool);
-            if (_tailPad != null) _tailPad.minHeight = 0f;
+            ResetTailPad();
         }
 
         private void RefreshSubjects()
