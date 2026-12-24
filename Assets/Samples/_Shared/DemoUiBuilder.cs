@@ -1,6 +1,7 @@
+using System.Collections.Generic;
+using KhrCharacterDebug;
 using UnityEngine;
 using UnityEngine.Events;
-using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace Samples.Shared
@@ -8,8 +9,9 @@ namespace Samples.Shared
     /// <summary>
     /// Builds a Screen-Space-Overlay uGUI control panel entirely in code (no prefabs needed). Controls are created
     /// with <see cref="DefaultControls"/> so their internal hierarchies (slider fill/handle, dropdown template,
-    /// scroll view viewport) are always correctly wired, then appended as rows to a scrollable column. The overlay
-    /// canvas renders identically on Built-in, URP, and HDRP.
+    /// scroll view viewport) are always correctly wired, then appended as rows to a scrollable column and styled with
+    /// the shared <see cref="KhrDebugTheme"/> (the same look as the semantic Debug panel). The overlay canvas renders
+    /// identically on Built-in, URP, and HDRP.
     /// </summary>
     public class DemoUiBuilder : MonoBehaviour
     {
@@ -21,15 +23,40 @@ namespace Samples.Shared
 
         private DefaultControls.Resources _res;
 
-        private static readonly Color PanelColor = new Color(0f, 0f, 0f, 0.55f);
-        private static readonly Color TextColor = Color.white;
-        private static readonly Color GripColor = new Color(1f, 1f, 1f, 0.35f);
-        private const int FontSize = 14;
-        private const float RowHeight = 26f;
+        private const int FontSize = SemanticDebugStyle.Panel.FontSize;
+        private const float RowHeight = KhrDebugTheme.ControlHeight;
         private const float LabelWidth = 120f;
         private const float ControlWidth = 150f;
 
-        private static Font _font;
+        // Labels created in the plain label colour; Debug mode re-tints only these, never a caller's own colour.
+        private readonly List<Text> _plainLabels = new List<Text>();
+        private static bool _debugTint;
+
+        /// <summary>
+        /// While the semantic Debug mode is on, ordinary labels turn light grey so white never reads as file data.
+        /// Setting it re-tints every panel's plain labels.
+        /// </summary>
+        public static bool DebugTint
+        {
+            get => _debugTint;
+            set
+            {
+                if (_debugTint == value) return;
+                var from = PlainLabelColor;
+                _debugTint = value;
+                var to = PlainLabelColor;
+                foreach (var builder in KhrFind.All<DemoUiBuilder>(includeInactive: true))
+                    if (builder != null) builder.Retint(from, to);
+            }
+        }
+
+        public static Color PlainLabelColor => _debugTint ? KhrDebugTheme.TextSecondary : KhrDebugTheme.TextPrimary;
+
+        private void Retint(Color from, Color to)
+        {
+            foreach (var label in _plainLabels)
+                if (label != null && label.color == from) label.color = to;
+        }
 
         /// <summary>Create a panel on a fresh GameObject with a title and a scrollable body.</summary>
         public static DemoUiBuilder Create(string title, Vector2 panelSize = default)
@@ -43,7 +70,7 @@ namespace Samples.Shared
         /// <summary>Build the canvas, panel, title, and scroll body. Called once by <see cref="Create"/>.</summary>
         public void Build(string title, Vector2 panelSize)
         {
-            EnsureEventSystem();
+            KhrDebugTheme.EnsureEventSystem();
 
             var canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -60,34 +87,22 @@ namespace Samples.Shared
             panelRt.pivot = new Vector2(0f, 1f);
             panelRt.anchoredPosition = new Vector2(10f, -10f);
             panelRt.sizeDelta = panelSize;
-            panel.GetComponent<Image>().color = PanelColor;
+            KhrDebugTheme.StylePanel(panel.GetComponent<Image>());
             Panel = panelRt;
 
             var panelLayout = panel.AddComponent<VerticalLayoutGroup>();
-            panelLayout.padding = new RectOffset(8, 8, 8, 8);
+            panelLayout.padding = new RectOffset(6, 6, 6, 8);
             panelLayout.spacing = 6f;
             panelLayout.childControlWidth = true;
             panelLayout.childControlHeight = true;
             panelLayout.childForceExpandWidth = true;
             panelLayout.childForceExpandHeight = false;
 
-            // Title row.
-            var titleText = MakeText(panelRt, string.IsNullOrEmpty(title) ? "Panel" : title);
-            titleText.fontStyle = FontStyle.Bold;
-            titleText.fontSize = FontSize + 3;
-            var titleLe = titleText.gameObject.AddComponent<LayoutElement>();
-            titleLe.minHeight = 22f;
-            titleLe.flexibleWidth = 1f;
-            // Drag the title to move the panel; drag the corner grip to resize it.
-            titleText.raycastTarget = true;
-            titleText.gameObject.AddComponent<DemoPanelDrag>().Init(panelRt, DemoPanelDrag.DragMode.Move);
-            var grip = new GameObject("ResizeGrip", typeof(RectTransform), typeof(Image));
-            var gripRt = (RectTransform)grip.transform;
-            gripRt.SetParent(panelRt, false);
-            gripRt.sizeDelta = new Vector2(16f, 16f);
-            grip.AddComponent<LayoutElement>().ignoreLayout = true;
-            grip.GetComponent<Image>().color = GripColor;
-            grip.AddComponent<DemoPanelDrag>().Init(panelRt, DemoPanelDrag.DragMode.Resize);
+            // Drag the title bar to move the panel; drag the corner grip to resize it.
+            var titleBar = KhrDebugTheme.TitleBar(panelRt, string.IsNullOrEmpty(title) ? "Panel" : title, out _);
+            titleBar.gameObject.AddComponent<DemoPanelDrag>().Init(panelRt, DemoPanelDrag.DragMode.Move);
+            var grip = KhrDebugTheme.Grip(panelRt);
+            grip.gameObject.AddComponent<DemoPanelDrag>().Init(panelRt, DemoPanelDrag.DragMode.Resize);
 
             // Scroll body fills the remaining height.
             var scrollGo = DefaultControls.CreateScrollView(_res);
@@ -101,6 +116,7 @@ namespace Samples.Shared
             var scrollRect = scrollGo.GetComponent<ScrollRect>();
             scrollRect.horizontal = false;
             scrollRect.vertical = true;
+            KhrDebugTheme.StyleScrollView(scrollRect);
 
             Content = scrollRect.content;
             Content.anchorMin = new Vector2(0f, 1f);
@@ -108,8 +124,8 @@ namespace Samples.Shared
             Content.pivot = new Vector2(0.5f, 1f);
 
             var contentLayout = Content.gameObject.AddComponent<VerticalLayoutGroup>();
-            contentLayout.padding = new RectOffset(6, 6, 6, 6);
-            contentLayout.spacing = 4f;
+            contentLayout.padding = new RectOffset(6, 8, 4, 6);
+            contentLayout.spacing = 5f;
             contentLayout.childControlWidth = true;
             contentLayout.childControlHeight = true;
             contentLayout.childForceExpandWidth = true;
@@ -143,7 +159,25 @@ namespace Samples.Shared
             le.flexibleWidth = 1f;
             le.minHeight = RowHeight - 6f; // floor only; the row grows to the wrapped text's preferred height
             ApplyFont(t.gameObject);
+            _plainLabels.Add(t);
             return t;
+        }
+
+        /// <summary>Append a section header (small accent caps over a divider).</summary>
+        public RectTransform AddSection(string title)
+        {
+            var header = KhrDebugTheme.SectionHeader(Content, title);
+            ApplyFont(header.gameObject);
+            return header;
+        }
+
+        /// <summary>Append a row of class chips, for example the Debug-mode legend.</summary>
+        public RectTransform AddChipRow(IEnumerable<DebugClass> classes)
+        {
+            var row = NewRow("ChipRow");
+            row.GetComponent<HorizontalLayoutGroup>().spacing = 4f;
+            foreach (var cls in classes) KhrDebugTheme.Chip(row, cls);
+            return row;
         }
 
         /// <summary>Append a full-width button.</summary>
@@ -158,9 +192,10 @@ namespace Samples.Shared
             le.minHeight = RowHeight;
 
             var caption = go.GetComponentInChildren<Text>(true);
-            if (caption != null) { caption.text = label; caption.color = Color.black; }
+            if (caption != null) caption.text = label;
 
             var button = go.GetComponent<Button>();
+            KhrDebugTheme.StyleButton(button);
             if (onClick != null) button.onClick.AddListener(onClick);
 
             ApplyFont(go);
@@ -181,6 +216,7 @@ namespace Samples.Shared
             le.minHeight = 18f;
 
             var slider = go.GetComponent<Slider>();
+            KhrDebugTheme.StyleSlider(slider);
             slider.minValue = min;
             slider.maxValue = max;
             slider.SetValueWithoutNotify(Mathf.Clamp(value, min, max));
@@ -208,10 +244,9 @@ namespace Samples.Shared
             if (inner != null) inner.text = string.Empty;
 
             var toggle = go.GetComponent<Toggle>();
-            // DefaultControls builds the toggle from an unpopulated Resources, so its checkmark is a null-sprite white
-            // quad on a null-sprite white background - the checked state is invisible even though isOn does flip.
-            // Tint the checkmark dark so ticking/un-ticking is actually visible.
-            if (toggle.graphic is Image checkmark) checkmark.color = new Color(0.2f, 0.2f, 0.2f, 1f);
+            // DefaultControls builds the toggle from an unpopulated Resources (white quads); the theme gives it a
+            // rounded box and an accent check so the checked state is visible.
+            KhrDebugTheme.StyleToggle(toggle);
             toggle.SetIsOnWithoutNotify(value);
             if (onChanged != null) toggle.onValueChanged.AddListener(onChanged);
 
@@ -258,14 +293,14 @@ namespace Samples.Shared
                     if (t.gameObject.name == "Item Label") { dropdown.itemText = t; break; }
             }
 
-            // Every dropdown Text (caption + the inactive popup item template) must render dark,
-            // with a valid font, and WITHOUT horizontal clipping — the default template wraps and
-            // truncates, which on a narrow control shows blank/clipped text. Force overflow so the
-            // full "Source: filename" entry stays legible.
+            // Every dropdown Text (caption + the inactive popup item template) needs a valid font and
+            // NO horizontal clipping — the default template wraps and truncates, which on a narrow
+            // control shows blank/clipped text. Force overflow so the full "Source: filename" entry
+            // stays legible. The theme gives them the light panel text colour.
+            KhrDebugTheme.StyleDropdown(dropdown);
             foreach (var t in go.GetComponentsInChildren<Text>(true))
             {
                 t.font = UiFont();
-                t.color = Color.black;
                 t.horizontalOverflow = HorizontalWrapMode.Overflow;
                 t.verticalOverflow = VerticalWrapMode.Overflow;
                 t.alignment = TextAnchor.MiddleLeft;
@@ -295,6 +330,7 @@ namespace Samples.Shared
             le.minHeight = 22f;
 
             var field = go.GetComponent<InputField>();
+            KhrDebugTheme.StyleInput(field);
             field.text = value ?? string.Empty;
             if (onEndEdit != null) field.onEndEdit.AddListener(onEndEdit);
 
@@ -330,6 +366,7 @@ namespace Samples.Shared
             le.preferredWidth = LabelWidth;
             le.flexibleWidth = 1f;
             le.minHeight = RowHeight - 6f;
+            _plainLabels.Add(t);
         }
 
         private Text MakeText(Transform parent, string text)
@@ -339,7 +376,7 @@ namespace Samples.Shared
             ((RectTransform)go.transform).SetParent(parent, false);
             var t = go.GetComponent<Text>();
             t.text = text ?? string.Empty;
-            t.color = TextColor;
+            t.color = PlainLabelColor;
             t.fontSize = FontSize;
             t.alignment = TextAnchor.MiddleLeft;
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -347,20 +384,7 @@ namespace Samples.Shared
             return t;
         }
 
-        private static void EnsureEventSystem()
-        {
-            if (Object.FindFirstObjectByType<EventSystem>() != null) return;
-            new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
-        }
-
-        private static Font UiFont()
-        {
-            if (_font != null) return _font;
-            _font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (_font == null) _font = Resources.GetBuiltinResource<Font>("Arial.ttf");
-            if (_font == null) _font = Font.CreateDynamicFontFromOSFont("Arial", FontSize);
-            return _font;
-        }
+        private static Font UiFont() => KhrDebugTheme.Font != null ? KhrDebugTheme.Font : Font.CreateDynamicFontFromOSFont("Arial", FontSize);
 
         private static void ApplyFont(GameObject root)
         {

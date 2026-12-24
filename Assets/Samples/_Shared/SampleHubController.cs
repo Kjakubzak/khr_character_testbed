@@ -1,3 +1,5 @@
+using KhrCharacterDebug;
+using Samples.Shared.SemanticDebug;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -27,6 +29,13 @@ namespace Samples.Shared
             CharacterPicker.AddPicker(ui, CharacterPicker.Selected, null);
             ui.AddLabel($"Demos load the picked character instead of their own; \"{CharacterPicker.DefaultLabel}\" restores theirs.");
 
+            ui.AddSection("Semantic debug");
+            ui.AddToggle("Semantic debug tools", on => SemanticDebugMode.Enabled = on, SemanticDebugMode.Enabled);
+            ui.AddChipRow(new[] { DebugClass.File, DebugClass.SpecCalc, DebugClass.Derived, DebugClass.Policy, DebugClass.Violation });
+            ui.AddLabel("In the file · spec formula · made by Unity · chosen by this sample · breaks a spec MUST. " +
+                        "Tab opens the Debug panel in a demo even with the switch off; H hides it with the rest of the UI.");
+
+            ui.AddSection("Demos");
             foreach (var demo in DemoCatalog.HubDemos)
             {
                 string sceneName = demo.SceneName;
