@@ -104,13 +104,17 @@ namespace KhrCharacterDebug
     public static class FrustumMath
     {
         /// <summary>
-        /// Whether a camera is the one the Game view shows: no other screen camera draws after it (higher depth).
-        /// Its own frustum would only outline the screen, so it is not drawn.
+        /// Whether a camera is the one the Game view shows: no other enabled screen camera that covers the whole
+        /// screen and clears it draws after it (higher depth). Its own frustum would only outline the screen, so it is
+        /// not drawn. A viewport is in normalised screen coordinates.
         /// </summary>
-        public static bool IsViewCamera(float depth, IEnumerable<float> otherScreenCameraDepths)
+        public static bool IsViewCamera(float depth, IEnumerable<(float Depth, Rect Viewport, bool ClearsScreen)> otherScreenCameras)
         {
-            foreach (float other in otherScreenCameraDepths)
-                if (other > depth) return false;
+            foreach (var (otherDepth, viewport, clears) in otherScreenCameras)
+            {
+                bool full = viewport.xMin <= 0f && viewport.yMin <= 0f && viewport.xMax >= 1f && viewport.yMax >= 1f;
+                if (otherDepth > depth && full && clears) return false;
+            }
             return true;
         }
 
