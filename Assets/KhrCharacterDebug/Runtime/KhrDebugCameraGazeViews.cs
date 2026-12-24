@@ -343,17 +343,28 @@ namespace KhrCharacterDebug
             }
         }
 
-        // Refreshed with the readouts: a sample may set the adapter's reference frame after the panel is built.
+        // Only the raw head bone is checked, once, as first seen (the bind pose): a dedicated reference frame is the
+        // app's choice, and a clip that turns the head would otherwise raise the warning. Refreshed with the readouts,
+        // since a sample may set the reference frame after the panel is built.
         private void ShowLevelWarning(Transform frame)
         {
-            if (_levelWarning == null || frame == null || _subject == null) return;
-            bool level = GazeMath.FrameIsLevel(frame.rotation, _subject.transform.rotation);
+            if (_levelWarning == null || _subject == null) return;
+            bool rawHead = frame != null && _gaze.ReferenceFrame == null && frame != _gaze.transform;
+            if (rawHead && _checkedHead != frame)
+            {
+                _checkedHead = frame;
+                _headLevelAtBind = GazeMath.FrameIsLevel(frame.rotation, _subject.transform.rotation);
+            }
+            bool warn = rawHead && !_headLevelAtBind;
             var row = _levelWarning.transform.parent.gameObject;
-            if (row.activeSelf == level) row.SetActive(!level);
-            if (level) return;
-            string text = $"gaze frame \"{frame.name}\" is not level with the character: GazeSolver measures yaw and pitch on its own axes, so the look outputs do not follow the target direction";
+            if (row.activeSelf != warn) row.SetActive(warn);
+            if (!warn) return;
+            string text = $"gaze frame is the head bone \"{frame.name}\", which is not level with the character: GazeSolver measures yaw and pitch on its axes, so the look outputs do not follow the target direction";
             if (_levelWarning.text != text) _levelWarning.text = text;
         }
+
+        private Transform _checkedHead;
+        private bool _headLevelAtBind = true;
 
         public override void DrawWorld(KhrDebugDraw draw, GameObject subject, KhrCharacterSemanticDebug owner)
         {
