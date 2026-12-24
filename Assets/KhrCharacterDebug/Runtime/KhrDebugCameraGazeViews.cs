@@ -128,17 +128,22 @@ namespace KhrCharacterDebug
         }
 
         private static Camera[] _cameras = new Camera[4];
-        private static readonly List<float> OtherDepths = new List<float>();
+        private static readonly List<(float, Rect, bool)> OtherCameras = new List<(float, Rect, bool)>();
 
         /// <summary>Whether the Game view shows this camera's image (no other screen camera draws over it).</summary>
         public static bool LookingThrough(Camera cam)
         {
             if (_cameras.Length < Camera.allCamerasCount) _cameras = new Camera[Camera.allCamerasCount];
             int count = Camera.GetAllCameras(_cameras);
-            OtherDepths.Clear();
+            OtherCameras.Clear();
             for (int i = 0; i < count; i++)
-                if (_cameras[i] != null && _cameras[i] != cam && _cameras[i].targetTexture == null) OtherDepths.Add(_cameras[i].depth);
-            return FrustumMath.IsViewCamera(cam.depth, OtherDepths);
+            {
+                var other = _cameras[i];
+                if (other == null || other == cam || !other.isActiveAndEnabled || other.targetTexture != null) continue;
+                bool clears = other.clearFlags != CameraClearFlags.Depth && other.clearFlags != CameraClearFlags.Nothing;
+                OtherCameras.Add((other.depth, other.rect, clears));
+            }
+            return FrustumMath.IsViewCamera(cam.depth, OtherCameras);
         }
 
         public static bool ViewMatrixOverridden(Camera cam)

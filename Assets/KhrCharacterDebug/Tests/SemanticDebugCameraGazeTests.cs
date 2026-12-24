@@ -117,9 +117,17 @@ namespace KhrCharacterDebug.Tests
         [Test]
         public void TheCameraWeLookThroughIsTheTopScreenCamera()
         {
-            Assert.IsTrue(FrustumMath.IsViewCamera(0f, new float[0]), "the only camera renders the view");
-            Assert.IsTrue(FrustumMath.IsViewCamera(0f, new[] { -1f }), "a camera drawn before it is covered");
-            Assert.IsFalse(FrustumMath.IsViewCamera(0f, new[] { 1f }), "a later camera draws over it");
+            var full = new Rect(0f, 0f, 1f, 1f);
+            Assert.IsTrue(FrustumMath.IsViewCamera(0f, new (float, Rect, bool)[0]), "the only camera renders the view");
+            Assert.IsTrue(FrustumMath.IsViewCamera(0f, new[] { (-1f, full, true) }), "a camera drawn before it is covered");
+            Assert.IsFalse(FrustumMath.IsViewCamera(0f, new[] { (1f, full, true) }), "a later full-screen camera draws over it");
+        }
+
+        [Test]
+        public void ACameraThatDoesNotCoverTheScreenLeavesTheViewToTheMainCamera()
+        {
+            Assert.IsTrue(FrustumMath.IsViewCamera(0f, new[] { (1f, new Rect(0.7f, 0.7f, 0.3f, 0.3f), true) }), "a picture-in-picture camera");
+            Assert.IsTrue(FrustumMath.IsViewCamera(0f, new[] { (1f, new Rect(0f, 0f, 1f, 1f), false) }), "a depth-only or no-clear overlay camera");
         }
 
         [Test]
