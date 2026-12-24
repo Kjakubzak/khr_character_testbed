@@ -161,8 +161,10 @@ namespace KhrCharacterDebug
         private List<Rect> OccupiedRects(float scale)
         {
             _occupied.Clear();
-            foreach (var panel in KhrDebugTheme.Panels)
+            var panels = KhrDebugTheme.Panels;
+            for (int i = 0; i < panels.Count; i++)
             {
+                var panel = panels[i];
                 if (!panel.gameObject.activeInHierarchy) continue;
                 var canvas = panel.GetComponentInParent<Canvas>();
                 if (canvas == null || !canvas.enabled || canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay) continue;

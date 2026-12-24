@@ -64,8 +64,13 @@ namespace KhrCharacterDebug.Tests
         {
             var facts = SemanticDebugTestData.Facts("SC-Body");
             foreach (bool built in new[] { true, false })
+            {
                 foreach (var row in SkeletonRoles.Rows(facts.SkeletonSets[0], "unity_humanoid_v1", new HashSet<string> { "hips", "spine", "leftUpperArm" }, built))
                     Assert.LessOrEqual(row.UnityText.Length, 44, row.UnityText);
+                var eyes = new SkeletonSetFact { Set = "rig", Roles = { new RoleFact { Role = "jaw", Node = 7 }, new RoleFact { Role = "leftEye", Node = 8 } } };
+                foreach (var row in SkeletonRoles.Rows(eyes, "rig", new HashSet<string> { "jaw", "leftEye" }, built))
+                    Assert.LessOrEqual(row.UnityText.Length, 44, row.UnityText);
+            }
         }
 
         [Test]
@@ -74,7 +79,7 @@ namespace KhrCharacterDebug.Tests
             var set = new SkeletonSetFact { Set = "rig", Roles = { new RoleFact { Role = "jaw", Node = 7, NodeName = "Jaw" } } };
             var row = SkeletonRoles.Rows(set, "rig", new HashSet<string> { "jaw" }, avatarBuilt: true).Single();
             Assert.IsTrue(row.Excluded);
-            StringAssert.Contains("excluded from Unity Humanoid (UNITY choice)", row.UnityText);
+            StringAssert.Contains("excluded (UNITY choice)", row.UnityText);
         }
 
         [Test]
