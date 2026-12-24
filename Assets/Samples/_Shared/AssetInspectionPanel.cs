@@ -39,7 +39,7 @@ namespace Samples.Shared
         private void Update()
         {
             // Bind on first appearance / swap; data rows fill in on readiness.
-            var hub = FindInspectedHub();
+            var hub = InspectedHub.Current;
             if (hub != _hub)
             {
                 _hub = hub;
@@ -57,23 +57,13 @@ namespace Samples.Shared
             }
         }
 
-        // A scene can hold several hubs: Gaze & Camera loads SC-Body (bones and camera hints only) beside the face,
-        // and the first-found hub is then SC-Body. Inspect the one with expression data, else any.
-        private static KhrCharacter FindInspectedHub()
-        {
-            foreach (var hub in KhrFind.All<KhrCharacter>())
-                if (hub.ExpressionResponses != null || hub.Expressions != null) return hub;
-            return Object.FindFirstObjectByType<KhrCharacter>();
-        }
-
-        // The inspected hub's own source, not the scene's last load.
+        // The inspected hub's own source, not the scene's last load; a hub whose source could not be read lists none.
         private List<string> SourceExtensionsUsed()
         {
             var source = _hub != null ? _hub.GetComponent<KhrSourceJson>() : null;
-            var facts = source != null ? source.Facts : null;
-            return facts?.ExtensionsUsed != null
-                ? new List<string>(facts.ExtensionsUsed)
-                : CharacterLoader.ReadSourceExtensionsUsed(CharacterLoader.LastLoadedSourcePath);
+            if (source == null) return CharacterLoader.ReadSourceExtensionsUsed(CharacterLoader.LastLoadedSourcePath);
+            var used = source.Facts?.ExtensionsUsed;
+            return used != null ? new List<string>(used) : new List<string>();
         }
 
         private void OnReady(KhrCharacter hub)
