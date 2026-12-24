@@ -72,7 +72,7 @@ namespace KhrCharacterDebug
                     FileText = FileText(role),
                 };
                 if (!isSelected) row.UnityText = "set not selected";
-                else if (row.Excluded) row.UnityText = (SemanticDebugStyle.UseUnicodeGlyphs ? "⊘ " : "[-] ") + "excluded from Unity Humanoid (UNITY choice)";
+                else if (row.Excluded) row.UnityText = (SemanticDebugStyle.UseUnicodeGlyphs ? "⊘ " : "[-] ") + "excluded (UNITY choice)";
                 else if (!row.Selected) row.UnityText = "not resolved by UnityGLTF";
                 else if (row.HumanoidBone == null) row.UnityText = "resolved by UnityGLTF (no Humanoid bone)";
                 else if (!avatarBuilt) row.UnityText = "selected";
