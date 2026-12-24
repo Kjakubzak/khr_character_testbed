@@ -60,7 +60,7 @@ namespace KhrCharacterDebug
         }
 
         public static Text Note(Transform parent, string text) =>
-            KhrDebugTheme.WrappingLabel(parent, text, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted, FontStyle.Italic);
+            KhrDebugTheme.WrappingLabel(parent, text, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.HintText, FontStyle.Italic);
 
         internal static void ClearBody(Transform parent) => Clear(parent);
 

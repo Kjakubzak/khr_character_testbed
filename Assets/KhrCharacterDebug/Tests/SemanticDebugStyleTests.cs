@@ -140,9 +140,16 @@ namespace KhrCharacterDebug.Tests
         [Test]
         public void HintTextIsReadableOnTheSectionSurfaceAndStaysBelowSecondaryText()
         {
-            double hint = Contrast(KhrDebugTheme.TextMuted, KhrDebugTheme.Surface);
+            double hint = Contrast(KhrDebugTheme.HintText, KhrDebugTheme.Surface);
             Assert.GreaterOrEqual(hint, 6.0, "small italic hint lines need more than the 4.8:1 of the n/a grey");
             Assert.Less(hint, Contrast(KhrDebugTheme.TextSecondary, KhrDebugTheme.Surface), "hints stay a step below secondary text");
+        }
+
+        [Test]
+        public void TheSharedMutedGreyStaysOnTheToken()
+        {
+            var token = SemanticDebugStyle.ToColor(SemanticDebugStyle.Panel.TextMuted);
+            Assert.AreEqual(token, KhrDebugTheme.TextMuted, "the sample panels' grip and placeholders do not change with the Debug panel's hint grey");
         }
     }
 }

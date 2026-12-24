@@ -82,7 +82,7 @@ namespace KhrCharacterDebug.Tests
         }
 
         [Test]
-        public void ALongDropdownCaptionIsClippedBeforeTheArrow()
+        public void TheSubjectCaptionIsClippedBeforeTheArrow()
         {
             var panel = KhrDebugPanel.Create(Owner());
             Assert.IsNotNull(panel);
@@ -96,6 +96,16 @@ namespace KhrCharacterDebug.Tests
             ((RectTransform)clip).GetWorldCorners(clipCorners);
             arrow.GetWorldCorners(arrowCorners);
             Assert.LessOrEqual(clipCorners[2].x, arrowCorners[0].x, "the clip ends before the arrow starts");
+        }
+
+        [Test]
+        public void TheSharedDropdownStyleLeavesTheCaptionInPlace()
+        {
+            var go = DefaultControls.CreateDropdown(new DefaultControls.Resources());
+            _created.Add(go);
+            var dropdown = go.GetComponent<Dropdown>();
+            KhrDebugTheme.StyleDropdown(dropdown);
+            Assert.AreEqual(go.transform, dropdown.captionText.transform.parent, "sample panels keep their dropdowns as they were");
         }
 
         [Test]

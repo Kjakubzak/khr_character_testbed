@@ -197,7 +197,7 @@ namespace KhrCharacterDebug
                 _query = "look";
             }
             input.onValueChanged.AddListener(q => { _query = q; Rebuild(); });
-            _countText = KhrDebugTheme.Label(controls, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted);
+            _countText = KhrDebugTheme.Label(controls, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.HintText);
             _countText.gameObject.AddComponent<LayoutElement>().minWidth = 78f;
 
             _live = _src.Controller != null && !_fileOnly;
