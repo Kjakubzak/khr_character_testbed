@@ -27,8 +27,9 @@ namespace KhrCharacterDebug
         }
 
         /// <summary>
-        /// The centre of each edge's label, or null when none of the <see cref="EdgeStops"/> is free. Edges are placed
-        /// in order, each against the labels already placed and the occupied rectangles.
+        /// The centre of each edge's label, or null when no candidate is free: first the <see cref="EdgeStops"/> on
+        /// the line, then the same stops one label height (plus gaps) to either side of it. Edges are placed in order,
+        /// each against the labels already placed and the occupied rectangles.
         /// </summary>
         public static Vector2?[] PlaceAlong(IList<(Vector2 A, Vector2 B, Vector2 Size)> edges, IList<Rect> occupied, Rect? bounds = null)
         {
@@ -37,14 +38,20 @@ namespace KhrCharacterDebug
             for (int i = 0; i < edges.Count; i++)
             {
                 var (a, b, size) = edges[i];
-                foreach (float t in EdgeStops)
+                var along = b - a;
+                var side = along.sqrMagnitude > 0f ? new Vector2(-along.y, along.x).normalized * (size.y + 2 * Gap) : Vector2.zero;
+                foreach (var offset in new[] { Vector2.zero, side, -side })
                 {
-                    var centre = Vector2.Lerp(a, b, t);
-                    var rect = new Rect(centre - size * 0.5f, size);
-                    if (!Free(rect, taken, occupied, bounds)) continue;
-                    taken.Add(rect);
-                    centres[i] = centre;
-                    break;
+                    foreach (float t in EdgeStops)
+                    {
+                        var centre = Vector2.Lerp(a, b, t) + offset;
+                        var rect = new Rect(centre - size * 0.5f, size);
+                        if (!Free(rect, taken, occupied, bounds)) continue;
+                        taken.Add(rect);
+                        centres[i] = centre;
+                        break;
+                    }
+                    if (centres[i].HasValue) break;
                 }
             }
             return centres;

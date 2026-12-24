@@ -594,7 +594,7 @@ namespace KhrCharacterDebug
                 labels.Add(label);
             }
             var boxes = _sourceBoxes.Values.Concat(_targetBoxes.Values).Select(box => BoxRect(box, width)).ToList();
-            // The lift lets a top-row label rise a few pixels above the graph, as before.
+            // The lift lets a top-row label rise a few pixels above the graph.
             var bounds = new Rect(0f, -_graph.rect.height, width, _graph.rect.height + lift.y);
             var centres = LabelLayout.PlaceAlong(edges, boxes, bounds);
             for (int i = 0; i < labels.Count; i++)
