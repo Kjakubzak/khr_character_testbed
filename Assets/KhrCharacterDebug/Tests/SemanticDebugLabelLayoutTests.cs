@@ -117,6 +117,7 @@ namespace KhrCharacterDebug.Tests
                 (new Vector2(0, -24), new Vector2(100, -24), size),
             };
             var placed = LabelLayout.PlaceAlong(edges, null);
+            Assert.AreEqual(3, System.Array.FindAll(placed, p => p.HasValue).Length, "beside the line there is room for all three");
             var rects = new List<Rect>();
             for (int i = 0; i < placed.Length; i++)
                 if (placed[i].HasValue) rects.Add(new Rect(placed[i].Value - size * 0.5f, size));
@@ -126,13 +127,31 @@ namespace KhrCharacterDebug.Tests
         }
 
         [Test]
+        public void ALabelSteppedOffItsLineStaysBesideIt()
+        {
+            var size = new Vector2(40, 12);
+            var edges = new List<(Vector2, Vector2, Vector2)>
+            {
+                (new Vector2(0, 0), new Vector2(100, 0), size),
+                (new Vector2(0, 0), new Vector2(100, 0), size),
+                (new Vector2(0, 0), new Vector2(100, 0), size),
+            };
+            var placed = LabelLayout.PlaceAlong(edges, null);
+            Assert.AreEqual(new Vector2(50, 0), placed[0].Value);
+            Assert.AreEqual(50f, placed[1].Value.x, 1e-4f);
+            Assert.AreEqual(size.y + 2 * LabelLayout.Gap, Mathf.Abs(placed[1].Value.y), 1e-4f, "one step to the side of the line");
+            Assert.AreEqual(-placed[1].Value.y, placed[2].Value.y, 1e-4f, "then the other side");
+        }
+
+        [Test]
         public void AnEdgeLabelWithNoFreeStopIsOmitted()
         {
-            // Four labels on one line: t = 0.5, then 0.25 and 0.75 are free; nothing is left for the fourth.
+            // Four labels on one line, kept to the line's band: t = 0.5, then 0.25 and 0.75; nothing is left for the
+            // fourth.
             var size = new Vector2(20, 12);
             var edges = new List<(Vector2, Vector2, Vector2)>();
             for (int i = 0; i < 4; i++) edges.Add((new Vector2(0, 0), new Vector2(100, 0), size));
-            var placed = LabelLayout.PlaceAlong(edges, null);
+            var placed = LabelLayout.PlaceAlong(edges, null, new Rect(0, -7, 100, 14));
             Assert.AreEqual(new Vector2(50, 0), placed[0].Value);
             Assert.AreEqual(new Vector2(25, 0), placed[1].Value);
             Assert.AreEqual(new Vector2(75, 0), placed[2].Value);
