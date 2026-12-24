@@ -19,9 +19,11 @@ namespace KhrCharacterDebug
         public static Color Border => SemanticDebugStyle.ToColor(Panel.Border);
         public static Color TextPrimary => SemanticDebugStyle.ToColor(Panel.TextPrimary);
         public static Color TextSecondary => SemanticDebugStyle.ToColor(Panel.TextSecondary);
-        /// <summary>Hint lines and italic descriptions: the token grey raised a notch toward secondary text, since
-        /// the 11 px italic lines read poorly at the token's 4.8:1 on the section surface.</summary>
-        public static Color TextMuted => Color.Lerp(SemanticDebugStyle.ToColor(Panel.TextMuted), TextSecondary, 0.45f);
+        public static Color TextMuted => SemanticDebugStyle.ToColor(Panel.TextMuted);
+
+        /// <summary>The Debug panel's hint lines and italic descriptions: the muted grey raised a notch toward secondary
+        /// text, since 11 px italic lines read poorly at its 4.8:1 on the section surface. Sample panels keep TextMuted.</summary>
+        public static Color HintText => Color.Lerp(TextMuted, TextSecondary, 0.45f);
         public static Color Accent => SemanticDebugStyle.ToColor(Panel.Accent);
         public static Color Hover => Color.Lerp(SurfaceRaised, TextPrimary, 0.08f);
         public static Color Pressed => Color.Lerp(SurfaceRaised, Accent, 0.25f);
@@ -495,12 +497,13 @@ namespace KhrCharacterDebug
                 // The default label rect is about 11 px tall in a 24 px row; truncation would draw no line at all.
                 t.verticalOverflow = VerticalWrapMode.Overflow;
             }
-            ClipCaption(dropdown);
         }
 
-        // A long caption is cut at the box's text area instead of running under the arrow: the caption moves into a
-        // full-height RectMask2D with the caption's left and right insets. Dropdown keeps writing captionText.
-        private static void ClipCaption(Dropdown dropdown)
+        /// <summary>
+        /// Cuts a long caption at the box's text area instead of letting it run under the arrow: the caption moves into
+        /// a full-height RectMask2D with its left and right insets. Dropdown keeps writing captionText.
+        /// </summary>
+        public static void ClipCaption(Dropdown dropdown)
         {
             var caption = dropdown.captionText;
             if (caption == null || caption.transform.parent != dropdown.transform) return;

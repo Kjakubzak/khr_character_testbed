@@ -337,7 +337,7 @@ namespace KhrCharacterDebug
             var title = KhrDebugTheme.TitleBar(PanelRect, "Semantic debug", out _);
             title.gameObject.AddComponent<KhrPanelDrag>().Init(PanelRect, KhrPanelDrag.DragMode.Move);
             var hint = KhrDebugTheme.Label(title, Owner != null ? Owner.ToggleHint : string.Empty,
-                SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted);
+                SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.HintText);
             hint.alignment = TextAnchor.MiddleRight;
 
             BuildLegend();
@@ -363,7 +363,7 @@ namespace KhrCharacterDebug
             footerLayout.childControlWidth = footerLayout.childControlHeight = true;
             footerLayout.childForceExpandWidth = true;
             footerLayout.childForceExpandHeight = false;
-            _status = KhrDebugTheme.Label(PanelRect, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted);
+            _status = KhrDebugTheme.Label(PanelRect, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.HintText);
             _status.gameObject.AddComponent<LayoutElement>().minHeight = 14f;
 
             var grip = KhrDebugTheme.Grip(PanelRect);
@@ -389,14 +389,14 @@ namespace KhrCharacterDebug
             var first = Row(PanelRect, "Legend", 4f);
             foreach (var cls in new[] { DebugClass.File, DebugClass.SpecCalc, DebugClass.Derived, DebugClass.Policy })
                 KhrDebugTheme.Chip(first, cls);
-            var meaning = KhrDebugTheme.Label(first, "file · spec formula · Unity · this app", SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted);
+            var meaning = KhrDebugTheme.Label(first, "file · spec formula · Unity · this app", SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.HintText);
             meaning.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
             var second = Row(PanelRect, "Legend2", 4f);
             foreach (var cls in new[] { DebugClass.Violation, DebugClass.Warning, DebugClass.Absent, DebugClass.Host })
                 KhrDebugTheme.Chip(second, cls);
             if (Owner == null || !Owner.ShowGlyphCheck) return;
             // If these draw as boxes the ASCII tags (the default) carry the same meaning.
-            var glyphs = KhrDebugTheme.Label(second, "glyph check: ✖ ⚠ ⊘ ▼ Σ ×", SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted);
+            var glyphs = KhrDebugTheme.Label(second, "glyph check: ✖ ⚠ ⊘ ▼ Σ ×", SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.HintText);
             glyphs.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
         }
 
@@ -416,6 +416,7 @@ namespace KhrCharacterDebug
             if (_subjectPicker.itemText == null)
                 _subjectPicker.itemText = go.GetComponentsInChildren<Text>(true).FirstOrDefault(t => t.name == "Item Label");
             KhrDebugTheme.StyleDropdown(_subjectPicker);
+            KhrDebugTheme.ClipCaption(_subjectPicker);
             _subjectPicker.onValueChanged.AddListener(i =>
             {
                 if (i >= 0 && i < _subjects.Count) SelectSubject(_subjects[i]);
@@ -689,7 +690,7 @@ namespace KhrCharacterDebug
             if (badges != null)
                 foreach (var badge in badges) KhrDebugTheme.Chip(header, badge);
             if (!string.IsNullOrEmpty(whatThisIs))
-                KhrDebugTheme.WrappingLabel(section, whatThisIs, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextMuted, FontStyle.Italic);
+                KhrDebugTheme.WrappingLabel(section, whatThisIs, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.HintText, FontStyle.Italic);
             KhrDebugTheme.Divider(section);
             Column(section, "Body", 3f);
             return section;
