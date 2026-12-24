@@ -55,6 +55,55 @@ namespace KhrCharacterDebug.Tests
             return owner;
         }
 
+#if KHR_DEBUG_ANIMATION_RIGGING
+        [Test]
+        public void WritersNameTheBonesEachRigConstraintWrites()
+        {
+            var subject = new GameObject("Subject");
+            _created.Add(subject);
+            var head = new GameObject("Head").transform;
+            head.SetParent(subject.transform, false);
+            var arm = new GameObject("UpperArm").transform;
+            arm.SetParent(subject.transform, false);
+            var forearm = new GameObject("Forearm").transform;
+            forearm.SetParent(arm, false);
+            var hand = new GameObject("Hand").transform;
+            hand.SetParent(forearm, false);
+            var target = new GameObject("Target").transform;
+            target.SetParent(subject.transform, false);
+
+            var builder = subject.AddComponent<UnityEngine.Animations.Rigging.RigBuilder>();
+            var rigGo = new GameObject("Rig");
+            rigGo.transform.SetParent(subject.transform, false);
+            var rig = rigGo.AddComponent<UnityEngine.Animations.Rigging.Rig>();
+
+            var aimGo = new GameObject("HeadAim");
+            aimGo.transform.SetParent(rigGo.transform, false);
+            var aim = aimGo.AddComponent<UnityEngine.Animations.Rigging.MultiAimConstraint>();
+            var aimData = aim.data;
+            aimData.constrainedObject = head;
+            aim.data = aimData;
+
+            var ikGo = new GameObject("ArmIK");
+            ikGo.transform.SetParent(rigGo.transform, false);
+            var ik = ikGo.AddComponent<UnityEngine.Animations.Rigging.TwoBoneIKConstraint>();
+            var ikData = ik.data;
+            ikData.root = arm;
+            ikData.mid = forearm;
+            ikData.tip = hand;
+            ikData.target = target;
+            ik.data = ikData;
+
+            builder.layers.Add(new UnityEngine.Animations.Rigging.RigLayer(rig, true));
+
+            var rows = WritersView.Read(subject).RigConstraints;
+            Assert.AreEqual(2, rows.Count);
+            Assert.IsTrue(rows.Any(r => r.StartsWith("Animation Rigging: MultiAimConstraint writes \"Head\"")), string.Join("\n", rows));
+            Assert.IsTrue(rows.Any(r => r.StartsWith("Animation Rigging: TwoBoneIKConstraint writes \"Hand\"")), string.Join("\n", rows));
+            Assert.IsTrue(rows.All(r => r.EndsWith("added by this app")));
+        }
+#endif
+
         [Test]
         public void WithoutASubjectEveryOpenToolSaysSo()
         {

@@ -115,10 +115,10 @@ namespace Samples.Characters
             var sources = new WeightedTransformArray(0);
             sources.Add(new WeightedTransform(_aimTarget, 1f));
             data.sourceObjects = sources;
-            // glTF bone axes are free (pubchar's head bone faces -Y, with -X up), so pick the head's own axes that point
-            // along the character's forward and up.
-            data.aimAxis = AxisAlong(headBone, _character.transform.forward);
-            data.upAxis = AxisAlong(headBone, _character.transform.up);
+            var (aimAxis, upAxis) = BoneAxes.AimAndUp(headBone.InverseTransformDirection(_character.transform.forward),
+                headBone.InverseTransformDirection(_character.transform.up));
+            data.aimAxis = ToRigAxis(aimAxis);
+            data.upAxis = ToRigAxis(upAxis);
             data.worldUpType = MultiAimConstraintData.WorldUpType.SceneUp;
             // Modest range so the head can turn but doesn't spin like an owl on aim targets that
             // stray far behind the character.
@@ -133,13 +133,17 @@ namespace Samples.Characters
             _rigBuilder.Build();
         }
 
-        private static MultiAimConstraintData.Axis AxisAlong(Transform bone, Vector3 worldDirection)
+        private static MultiAimConstraintData.Axis ToRigAxis(BoneAxis axis)
         {
-            var d = bone.InverseTransformDirection(worldDirection);
-            float x = Mathf.Abs(d.x), y = Mathf.Abs(d.y), z = Mathf.Abs(d.z);
-            if (x >= y && x >= z) return d.x >= 0f ? MultiAimConstraintData.Axis.X : MultiAimConstraintData.Axis.X_NEG;
-            if (y >= z) return d.y >= 0f ? MultiAimConstraintData.Axis.Y : MultiAimConstraintData.Axis.Y_NEG;
-            return d.z >= 0f ? MultiAimConstraintData.Axis.Z : MultiAimConstraintData.Axis.Z_NEG;
+            switch (axis)
+            {
+                case BoneAxis.X: return MultiAimConstraintData.Axis.X;
+                case BoneAxis.XNeg: return MultiAimConstraintData.Axis.X_NEG;
+                case BoneAxis.Y: return MultiAimConstraintData.Axis.Y;
+                case BoneAxis.YNeg: return MultiAimConstraintData.Axis.Y_NEG;
+                case BoneAxis.Z: return MultiAimConstraintData.Axis.Z;
+                default: return MultiAimConstraintData.Axis.Z_NEG;
+            }
         }
 
         // Resolve the head bone. Prefer the KHR skeleton_mapping (vocab key "head" → the source rig's head

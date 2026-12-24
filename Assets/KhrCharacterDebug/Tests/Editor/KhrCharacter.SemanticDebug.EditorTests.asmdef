@@ -6,6 +6,7 @@
         "UnityGLTFScripts",
         "UnityGLTF.KhrCharacter.Runtime",
         "UnityEngine.UI",
+        "Unity.Animation.Rigging",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],
@@ -22,6 +23,12 @@
     "defineConstraints": [
         "UNITY_INCLUDE_TESTS"
     ],
-    "versionDefines": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.animation.rigging",
+            "expression": "1.0.0",
+            "define": "KHR_DEBUG_ANIMATION_RIGGING"
+        }
+    ],
     "noEngineReferences": false
 }

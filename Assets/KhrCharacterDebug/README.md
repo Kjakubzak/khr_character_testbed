@@ -44,7 +44,7 @@ Subjects are found by component: anything with a UnityGLTF `KhrCharacter` hub, `
 | D4 Cameras | Camera hints | File lens and projection audit per hint; frusta at the hint node's initial pose, subject point, the app's camera |
 | D5 Gaze | Look-at and gaze | Passive file markers beside the GazeSolver adapter: yaw, pitch, name wiring |
 | D6 Skeleton | Skeleton roles | File role → node beside the Humanoid adapter's selection; role labels in 3D |
-| D7 Writers | Writers and auto-play | Legacy Animation, ExpressionController, GazeSolver, Animator; motion credits; a Stop action |
+| D7 Writers | Writers and auto-play | Legacy Animation, ExpressionController, GazeSolver, Animator, Animation Rigging constraints; motion credits; a Stop action |
 
 The app chooses which views a scene offers and which open first (`SetAvailability`); by default the card opens and
 the rest are one click away.
