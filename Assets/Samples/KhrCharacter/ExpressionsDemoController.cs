@@ -73,8 +73,9 @@ namespace Samples.Characters
             {
                 CharacterPicker.AddReloadingPicker(panel.Ui, GlbPath, _pickNotice);
                 panel.Ui.AddLabel(CharacterPicker.Blurb(GlbPath, usingHero, fallbackDisplay));
+                CharacterClipPicker.Add(panel.Ui, scene, CharacterLoader.LastLoadedSourcePath);
             }
-            Caveats.Render(panel.Ui, Caveats.WithHeroStatus(Caveat.Draft, Caveat.HostDefinedWriterMix));
+            Caveats.Render(panel.Ui, Caveats.WithHeroStatusFor(GlbPath, Caveat.Draft, Caveat.HostDefinedWriterMix));
 
             // Guarantee a way back even when the character has no expression controller (A18):
             if (panel.Ui != null) panel.Ui.AddButton("Back to Hub", back.GoToHub);

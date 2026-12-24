@@ -194,10 +194,25 @@ namespace Samples.Shared
             return line;
         }
 
-        // One shared material instance for every line; RenderPipelineUtil keeps it pipeline-correct (never magenta).
+        // One shared material instance for every line. Unity's built-in line shader is unlit, takes the line's vertex
+        // colour and can skip the depth test, so bones inside the body draw on top of it in their own colour; a lit
+        // shader ignored the colour (light white) and let the mesh hide them. RenderPipelineUtil's lit shader is the
+        // fallback when the built-in one is stripped from a player build (never magenta).
         private Material LineMaterial()
         {
             if (_lineMaterial != null) return _lineMaterial;
+            var overlay = Shader.Find("Hidden/Internal-Colored");
+            if (overlay != null)
+            {
+                _lineMaterial = new Material(overlay) { hideFlags = HideFlags.HideAndDontSave };
+                _lineMaterial.SetInt("_ZTest", (int)CompareFunction.Always);
+                _lineMaterial.SetInt("_ZWrite", 0);
+                _lineMaterial.SetInt("_Cull", (int)CullMode.Off);
+                _lineMaterial.SetInt("_SrcBlend", (int)BlendMode.SrcAlpha);
+                _lineMaterial.SetInt("_DstBlend", (int)BlendMode.OneMinusSrcAlpha);
+                _lineMaterial.renderQueue = (int)RenderQueue.Overlay;
+                return _lineMaterial;
+            }
             var shader = RenderPipelineUtil.LitShader();
             _lineMaterial = shader != null ? new Material(shader) : null;
             return _lineMaterial;

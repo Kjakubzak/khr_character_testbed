@@ -548,18 +548,53 @@ namespace Samples.Shared
         }
 
         /// <summary>
-        /// When true, <see cref="LoadDemoCharacterAsync"/> skips the (large) hero and always loads the synthetic
-        /// fallback. Smoke tests set this so demo scenes boot fast and deterministically without the ~10 MB hero import.
+        /// When true, <see cref="LoadDemoCharacterAsync"/> skips the (large) featured and hero characters and always
+        /// loads the synthetic fallback. Smoke tests set this so demo scenes boot fast and deterministically.
         /// </summary>
         public static bool ForceSyntheticForTests = false;
 
+        /// <summary>Path, relative to <c>SampleAssets/Characters</c>, of the featured demo character, pubchar (Squarebit
+        /// Studios, CC BY-SA 4.0), listed in the pickers as <c>Characters: pubchar</c>.</summary>
+        public const string FeaturedCharacterRelativePath = "pubchar/pubchar.glb";
+
+        /// <summary>Characters listed first in every Character picker, in this order, under "Demo default": the
+        /// featured character, then its ARKit-named variant. Paths are relative to <c>SampleAssets/Characters</c>.</summary>
+        public static readonly string[] PinnedCharacterRelativePaths =
+        {
+            FeaturedCharacterRelativePath,
+            "pubchar_arkit/pubchar_arkit.glb",
+        };
+
+        /// <summary>Absolute path of the featured character, under the same root as the Characters picker source.</summary>
+        public static string FeaturedAbsolutePath => Path.Combine(DefaultCharactersDirectory, FeaturedCharacterRelativePath);
+
+        /// <summary>Absolute path of a character under the Characters picker source's root (see
+        /// <see cref="PinnedCharacterRelativePaths"/>).</summary>
+        public static string CharacterAbsolutePath(string relativePath) => Path.Combine(DefaultCharactersDirectory, relativePath);
+
         /// <summary>
-        /// Load the demo's character: the local hero (VRM-origin, consumed via KHR_character) when present, else the
-        /// scene-appropriate committed synthetic fallback (e.g. "SC-Face.glb"). Returns the scene root, or null on
-        /// failure. Read <see cref="WouldLoadHeroFor"/> with the same <paramref name="expressionFeatures"/> to label
-        /// which one loaded; show a "Loading…" hint while awaiting (the hero is a ~10 MB GLB).
-        /// TODO: if runtime-loading the hero per scene proves slow at validation, switch this to instantiate the
-        /// editor-imported prefab in the editor; keep this runtime LoadAsync path for player builds / fresh clones.
+        /// True when <see cref="LoadDemoCharacterAsync"/> loads the featured character: tests aren't forcing synthetic
+        /// and the Characters picker source lists it (a real, LFS-smudged GLB that <c>KHR_CHARACTERS</c> doesn't
+        /// filter out). It comes before the hero, whose label logic stays as it was.
+        /// </summary>
+        public static bool WouldLoadFeatured => !ForceSyntheticForTests && FeaturedIsListed();
+
+        private static bool FeaturedIsListed()
+        {
+            string featured = Path.GetFullPath(FeaturedAbsolutePath);
+            foreach (var path in CharacterGlbPaths(DefaultCharactersDirectory))
+                if (string.Equals(Path.GetFullPath(path), featured, System.StringComparison.Ordinal))
+                    return true;
+            return false;
+        }
+
+        /// <summary>
+        /// Load the demo's character: the featured character (pubchar) when present, else the local hero (VRM-origin, consumed via
+        /// KHR_character), else the scene-appropriate committed synthetic fallback (e.g. "SC-Face.glb"). Returns the
+        /// scene root, or null on failure. <see cref="DemoCharacterBlurb"/> labels which one loaded; show a "Loading…"
+        /// hint while awaiting (pubchar is a 34 MB GLB).
+        /// TODO: if runtime-loading the featured character per scene stays slow, instantiate the editor-imported
+        /// prefab in the editor; keep this runtime LoadAsync path for player builds / fresh clones.
         /// </summary>
         /// <param name="expressionFeatures">
         /// True for a demo that shows expression data; it takes the fallback while <see cref="HeroNeedsReexport"/>.
@@ -570,16 +605,23 @@ namespace Samples.Shared
             CharacterExpressionHostPolicy expressionPolicy = CharacterExpressionHostPolicy.Passive,
             bool expressionFeatures = false)
         {
-            string path = WouldLoadHeroFor(expressionFeatures) ? HeroAbsolutePath : SyntheticPath(fallbackSyntheticFileName);
+            string path = WouldLoadFeatured
+                ? FeaturedAbsolutePath
+                : WouldLoadHeroFor(expressionFeatures) ? HeroAbsolutePath : SyntheticPath(fallbackSyntheticFileName);
             return LoadAsync(path, parent, expressionPolicy);
         }
 
         /// <summary>
-        /// A short header noting which demo character loaded (hero vs synthetic fallback) + the VRM caveat, and, while
-        /// <see cref="HeroNeedsReexport"/>, that the hero's expression data is not imported (caveat C10).
+        /// A short header noting which demo character loaded (featured pubchar, hero or synthetic fallback) + the VRM
+        /// caveat, and, while <see cref="HeroNeedsReexport"/>, that the hero's expression data is not imported (caveat
+        /// C10). <paramref name="usingHero"/> only matters when the featured character is absent.
+        /// <paramref name="sharedDefault"/> is false for a demo whose default load bypasses
+        /// <see cref="LoadDemoCharacterAsync"/> (Round Trip loads SC-Body), so it is never credited with the featured one.
         /// </summary>
-        public static string DemoCharacterBlurb(bool usingHero, string fallbackName)
+        public static string DemoCharacterBlurb(bool usingHero, string fallbackName, bool sharedDefault = true)
         {
+            if (sharedDefault && WouldLoadFeatured)
+                return "Character: pubchar by Squarebit Studios, CC BY-SA 4.0, modified.";
             if (usingHero)
                 return "Character: hero khr-character-example (VRM-origin — consumed via KHR_character; VRMC_* ignored)." +
                        (HeroNeedsReexport ? $" Its expression data is pending re-export and does not import [{HeroCaveatId}]." : string.Empty);
@@ -621,6 +663,21 @@ namespace Samples.Shared
             }
         }
 
+        /// <summary>Import time UnityGLTF may spend per frame before yielding (see <see cref="LoadAsync"/>). Larger values
+        /// finish sooner in fewer, longer frames; <c>float.MaxValue</c> imports in one go, freezing the editor until done.</summary>
+        public static float LoadBudgetPerFrameSeconds = 0.5f;
+
+        // UnityGLTF yields to the next frame whenever the helper's budget runs out, and in the editor it never imports
+        // on worker threads. Its 10 ms default spreads a large character over hundreds of frames, which shows it
+        // arriving mesh by mesh; a larger budget finishes in a few long frames while the demo shows "Loading ...".
+        private static AsyncCoroutineHelper ImportHelper(GameObject host)
+        {
+            var helper = host.GetComponent<AsyncCoroutineHelper>();
+            if (helper == null) helper = host.AddComponent<AsyncCoroutineHelper>();
+            helper.BudgetPerFrameInSeconds = Mathf.Max(helper.BudgetPerFrameInSeconds, LoadBudgetPerFrameSeconds);
+            return helper;
+        }
+
         /// <summary>
         /// Load a GLB/glTF by absolute path, parenting the result under <paramref name="parent"/> (null = scene
         /// root). Returns the scene root GameObject, or null on failure.
@@ -639,8 +696,7 @@ namespace Samples.Shared
             // The async importer needs a MonoBehaviour host for its coroutine helper.
             GameObject tempHost = null;
             GameObject host = parent != null ? parent.gameObject : (tempHost = new GameObject("GltfImportHost"));
-            var helper = host.GetComponent<AsyncCoroutineHelper>();
-            if (helper == null) helper = host.AddComponent<AsyncCoroutineHelper>();
+            var helper = ImportHelper(host);
 
             // ImportContext is intentionally left at its default (built from GetOrCreateSettings()), which is how an
             // external assembly enables import plugins without the package-internal context constructor.
@@ -709,8 +765,7 @@ namespace Samples.Shared
 
             GameObject tempHost = null;
             GameObject host = parent != null ? parent.gameObject : (tempHost = new GameObject("GltfImportHost"));
-            var helper = host.GetComponent<AsyncCoroutineHelper>();
-            if (helper == null) helper = host.AddComponent<AsyncCoroutineHelper>();
+            var helper = ImportHelper(host);
 
             var options = new ImportOptions { AsyncCoroutineHelper = helper };
             var importer = new GLTFSceneImporter(new MemoryStream(glb), options);

@@ -9,9 +9,9 @@ namespace Samples.Characters
 {
     /// <summary>
     /// Character Showcase — drives a single character through every KHR_character capability in ONE combined,
-    /// capability-gated panel. Loads the hero (the LFS-committed VRoid <c>khr-character-example.glb</c>) when
-    /// present and its expression data imports, else falls back to the committed synthetic <c>SC-FacePlus.glb</c> (so a
-    /// fresh public clone works, and so does a checkout whose hero is pending re-export; see caveat C10).
+    /// capability-gated panel. Loads the demo default through <see cref="CharacterLoader.LoadDemoCharacterAsync"/>:
+    /// pubchar when present, else the hero (the LFS-committed VRoid <c>khr-character-example.glb</c>) when its
+    /// expression data imports, else the committed synthetic <c>SC-FacePlus.glb</c> (so a fresh public clone works).
     /// Each section is null-checked against the hub's sub-controllers, so a character missing a capability simply
     /// omits that section. A VRM-origin hero is consumed purely via KHR_character; its VRMC_* extensions are ignored.
     ///
@@ -21,7 +21,7 @@ namespace Samples.Characters
     /// </summary>
     public class CharacterShowcaseController : DemoControllerBase
     {
-        [Tooltip("Optional explicit character path. If empty, uses the hero VRoid when it can drive expressions, else SC-FacePlus.")]
+        [Tooltip("Optional explicit character path. If empty, uses the demo default: pubchar, else the hero VRoid, else SC-FacePlus.")]
         public string HeroGlbPath;
 
         private Vector3 _targetAnchor = new Vector3(0f, 1.4f, GazeTargetUtil.DefaultDistance);
@@ -54,7 +54,7 @@ namespace Samples.Characters
             string fallbackDisplay = DemoCatalog.FallbackDisplayFor(sceneName, "SC-FacePlus");
             CharacterPicker.AddReloadingPicker(_ui, HeroGlbPath, pickNotice);
             _ui.AddLabel(CharacterPicker.Blurb(HeroGlbPath, usingHero, fallbackDisplay));
-            Caveats.Render(_ui, Caveats.WithHeroStatus(Caveat.Draft, Caveat.HostDefinedWriterMix,
+            Caveats.Render(_ui, Caveats.WithHeroStatusFor(HeroGlbPath, Caveat.Draft, Caveat.HostDefinedWriterMix,
                 Caveat.CameraProjectionOffWire, Caveat.SkeletonGracefulDegrade, Caveat.HeroNonCommercial));
 
             var content = new GameObject("LoadedContent");
@@ -77,6 +77,8 @@ namespace Samples.Characters
             catch (System.Exception e) { Debug.LogException(e); _ui.AddLabel("Load failed: " + e.Message); AddBack(); return; }
             if (this == null) return; // scene changed / object destroyed mid-import
             if (scene == null) { _ui.AddLabel("Load failed (no scene)."); AddBack(); return; }
+            _loadedScene = scene;
+            _loadedPath = CharacterLoader.LastLoadedSourcePath;
 
             FrameScene(scene, new Bounds(new Vector3(0f, 1f, 0f), new Vector3(1.5f, 2f, 1f)));
 
@@ -85,6 +87,9 @@ namespace Samples.Characters
 
             hub.WhenReady(BuildPanel);
         }
+
+        private GameObject _loadedScene;
+        private string _loadedPath;
 
         // Builds the combined panel; each capability section is gated on its sub-controller being present.
         private void BuildPanel(KhrCharacter hub)
@@ -105,6 +110,7 @@ namespace Samples.Characters
             BuildCameraHints(hub.CameraHints);
             BuildGaze(CreateGazeAdapter(hub));
 
+            CharacterClipPicker.Add(_ui, _loadedScene, _loadedPath);
             AddBack();
         }
 

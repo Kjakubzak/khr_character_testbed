@@ -28,7 +28,9 @@ existing ids stay stable.
 
 Every demo surfaces **C1 (Draft)**; the capability demos add the caveats relevant to what they exercise. The demos
 that load or offer the hero also show **C10** while `CharacterLoader.HeroNeedsReexport` is true, so it disappears
-for the normalized committed hero and returns only if an older external hero is substituted.
+for the normalized committed hero and returns only if an older external hero is substituted. A demo that loads its default
+through `CharacterLoader.LoadDemoCharacterAsync` and is showing `pubchar` there (nothing picked) leaves out C8 and C10, because
+the hero is not on screen; Health keeps C8, because its own dropdown can switch to the hero in place.
 
 | Demo scene | Caveats |
 |------------|---------|
