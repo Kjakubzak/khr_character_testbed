@@ -346,6 +346,40 @@ namespace KhrCharacterDebug.Tests
             AssertRect(new Rect(1390f, 10f, 520f, 1020f), ScreenRect(panel.PanelRect, 1080f));
         }
 
+        [Test]
+        public void ResizingTheDockedPanelKeepsItsGripOnScreen()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            AsScreen(panel.PanelRect, new Vector2(1920f, 1080f));
+            panel.DockRight(490f);
+            var grip = panel.PanelRect.Find("ResizeGrip").GetComponent<KhrPanelDrag>();
+            grip.OnDrag(new PointerEventData(null) { delta = new Vector2(0f, -1000f) });
+            AssertRect(new Rect(1430f, 490f, 480f, 590f), ScreenRect(panel.PanelRect, 1080f));
+        }
+
+        [Test]
+        public void AfterTheScreenGrowsTheLastOpenedToolStillReachesTheTop()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            panel.SelectSubject(Subject());
+            AsScreen(panel.PanelRect, new Vector2(1920f, 1080f));
+            panel.DockRight(490f);
+            panel.SetOpen(DebugTool.Writers, true);
+            panel.SetVisible(true, true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(panel.PanelRect);
+            panel.Tick();
+
+            AsScreen(panel.PanelRect, new Vector2(1920f, 1304f));
+            LayoutRebuilder.ForceRebuildLayoutImmediate(panel.PanelRect);
+            panel.Tick();
+            var scroll = panel.PanelRect.Find("ScrollView").GetComponent<ScrollRect>();
+            var viewport = scroll.viewport != null ? scroll.viewport : (RectTransform)scroll.transform;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);
+            scroll.content.anchoredPosition = new Vector2(0f, Mathf.Max(0f, scroll.content.rect.height - viewport.rect.height));
+            Assert.LessOrEqual(panel.SectionOffsetFromViewportTop(DebugTool.Writers), PanelScroll.Margin + 2f,
+                "scrolled to the end of the taller viewport, the section still reaches its top");
+        }
+
         [TestCase(1080f)]
         [TestCase(1304f)]
         public void TheLastOpenedToolReachesTheViewportTopBelowACameraPanel(float height)
