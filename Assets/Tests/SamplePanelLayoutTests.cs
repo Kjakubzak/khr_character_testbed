@@ -49,7 +49,7 @@ namespace KhrCharacterTestbed.Tests
         // Overlay canvases follow the game view, so the tests turn each canvas into a fixed-size screen.
         private static void AsScreen(RectTransform child, Vector2 size)
         {
-            var canvas = child.GetComponentInParent<Canvas>().rootCanvas;
+            var canvas = child.GetComponentInParent<Canvas>(true).rootCanvas;
             canvas.renderMode = RenderMode.WorldSpace;
             var rt = (RectTransform)canvas.transform;
             rt.pivot = Vector2.zero;
