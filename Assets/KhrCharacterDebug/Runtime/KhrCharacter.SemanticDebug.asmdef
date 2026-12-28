@@ -1,0 +1,36 @@
+{
+    "name": "KhrCharacter.SemanticDebug",
+    "rootNamespace": "KhrCharacterDebug",
+    "references": [
+        "UnityGLTFScripts",
+        "GLTFSerialization",
+        "UnityGLTF.KhrCharacter.Runtime",
+        "UnityGLTF.KhrCharacter.Schema",
+        "UnityGLTF.VisibilityHints.Runtime",
+        "UnityEngine.UI",
+        "Unity.InputSystem",
+        "Unity.Animation.Rigging"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "Newtonsoft.Json.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "KHR_DEBUG_INPUT_SYSTEM"
+        },
+        {
+            "name": "com.unity.animation.rigging",
+            "expression": "1.0.0",
+            "define": "KHR_DEBUG_ANIMATION_RIGGING"
+        }
+    ],
+    "noEngineReferences": false
+}

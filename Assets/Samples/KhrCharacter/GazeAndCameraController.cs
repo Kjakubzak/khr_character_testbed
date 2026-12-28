@@ -167,18 +167,6 @@ namespace Samples.Characters
             _gaze.LookRight = right;
             _gaze.LookUp = up;
             _gaze.LookDown = down;
-
-            // Bone axes in glTF are arbitrary, so measure gaze from a level frame at the head that faces the way the
-            // character does (its root's +Z after import) rather than from the head bone itself.
-            if (_gaze.ReferenceFrame == null && hub.Skeleton != null &&
-                hub.Skeleton.TryGetBone("head", out var head) && head != null)
-            {
-                var frame = new GameObject("GazeReferenceFrame").transform;
-                frame.SetParent(hub.transform, false);
-                frame.position = head.position;
-                frame.localRotation = Quaternion.identity;
-                _gaze.ReferenceFrame = frame;
-            }
             _ui.AddLabel($"Gaze names from the file's {GazeVocabulary} mapping: {left}, {right}, {up}, {down}.");
         }
 
@@ -242,6 +230,7 @@ namespace Samples.Characters
             _gaze.Mode = GazeSolver.LookAtMode.CustomTarget;
             _gaze.Target = _gazeTarget;
             _gaze.Weight = 1f;
+            if (_gaze.ReferenceFrame == null) _gaze.ReferenceFrame = GazeTargetUtil.LevelHeadFrame(hub);
             WireLookNamesFromMapping(hub);
             // Runs before SC-Body loads, so LastLoadedSourcePath is still the face's file.
             CharacterClipPicker.Add(_ui, hub.gameObject, CharacterLoader.LastLoadedSourcePath);

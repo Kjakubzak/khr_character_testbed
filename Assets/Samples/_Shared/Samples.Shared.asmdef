@@ -2,6 +2,7 @@
     "name": "Samples.Shared",
     "rootNamespace": "Samples.Shared",
     "references": [
+        "KhrCharacter.SemanticDebug",
         "UnityGLTFScripts",
         "GLTFSerialization",
         "UnityGLTF.KhrCharacter.Runtime",

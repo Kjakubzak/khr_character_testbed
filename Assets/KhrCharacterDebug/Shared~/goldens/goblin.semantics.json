@@ -1,0 +1,1469 @@
+{
+ "schema": "khr-character-semantics/1",
+ "specRevision": "d854c22f",
+ "tool": "reference",
+ "file": {
+  "name": "goblin.glb",
+  "sha256": "6df00824b0c340a05804f3250858d0cababc231572ca0af6fb49d02d50616905"
+ },
+ "designation": {
+  "layer": "file",
+  "pointer": "/extensionsUsed",
+  "listed": true,
+  "required": false,
+  "legacyObject": false
+ },
+ "extensions": {
+  "layer": "file",
+  "used": [
+   "KHR_node_camera_hint",
+   "KHR_mesh_primitive_visibility_hint",
+   "KHR_materials_clearcoat",
+   "KHR_materials_specular",
+   "KHR_node_lookat_target",
+   "KHR_character_reference_pose",
+   "KHR_character_expression_morphtarget",
+   "KHR_character_expression_suppression",
+   "KHR_character_expression_joint",
+   "KHR_character",
+   "KHR_character_skeleton_mapping",
+   "KHR_character_expression",
+   "KHR_character_expression_mapping"
+  ],
+  "required": []
+ },
+ "animations": {
+  "layer": "file",
+  "total": 41,
+  "expression": [
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9,
+   10,
+   11,
+   12,
+   13,
+   14,
+   15,
+   16,
+   17,
+   18,
+   19,
+   20,
+   21,
+   22,
+   23,
+   24,
+   25,
+   26,
+   27,
+   28,
+   29,
+   30,
+   31,
+   32,
+   33,
+   34,
+   35,
+   36,
+   37,
+   38,
+   39
+  ],
+  "referencePose": [
+   40
+  ],
+  "other": [
+   0,
+   1
+  ],
+  "otherNames": [
+   "perform",
+   "facecal"
+  ]
+ },
+ "expressions": {
+  "layer": "file",
+  "count": 38,
+  "items": [
+   {
+    "index": 0,
+    "name": "cheekPuff_l",
+    "animation": 2,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/0",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 1,
+    "name": "cheekPuff_r",
+    "animation": 3,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/1",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 2,
+    "name": "mouthClose",
+    "animation": 4,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/2",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 3,
+    "name": "mouthDimple_l",
+    "animation": 5,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/3",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 4,
+    "name": "mouthDimple_r",
+    "animation": 6,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/4",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 5,
+    "name": "mouthFrown_l",
+    "animation": 7,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/5",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 6,
+    "name": "mouthFrown_r",
+    "animation": 8,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/6",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 7,
+    "name": "mouthFunnel",
+    "animation": 9,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/7",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 8,
+    "name": "mouthLeft",
+    "animation": 10,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/8",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 9,
+    "name": "mouthLowerDown_l",
+    "animation": 11,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/9",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 10,
+    "name": "mouthLowerDown_r",
+    "animation": 12,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/10",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 11,
+    "name": "mouthPress_l",
+    "animation": 13,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/11",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 12,
+    "name": "mouthPress_r",
+    "animation": 14,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/12",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 13,
+    "name": "mouthPucker",
+    "animation": 15,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1,
+      2
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/13",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 14,
+    "name": "mouthRight",
+    "animation": 16,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/14",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 15,
+    "name": "mouthRollLower",
+    "animation": 17,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/15",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 16,
+    "name": "mouthRollUpper",
+    "animation": 18,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/16",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 17,
+    "name": "mouthShrugLower",
+    "animation": 19,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/17",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 18,
+    "name": "mouthShrugUpper",
+    "animation": 20,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/18",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 19,
+    "name": "mouthSmile_l",
+    "animation": 21,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/19",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 20,
+    "name": "mouthSmile_r",
+    "animation": 22,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/20",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 21,
+    "name": "mouthStretch_l",
+    "animation": 23,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/21",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 22,
+    "name": "mouthStretch_r",
+    "animation": 24,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/22",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 23,
+    "name": "mouthUpperUp_l",
+    "animation": 25,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/23",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 24,
+    "name": "mouthUpperUp_r",
+    "animation": 26,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/24",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 25,
+    "name": "noseSneer_l",
+    "animation": 27,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/25",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 26,
+    "name": "noseSneer_r",
+    "animation": 28,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/26",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 27,
+    "name": "tongueOut",
+    "animation": 29,
+    "kinds": [
+     "morphtarget"
+    ],
+    "channels": {
+     "morphtarget": [
+      0,
+      1,
+      2
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/27",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 28,
+    "name": "blink_l",
+    "animation": 30,
+    "kinds": [
+     "morphtarget",
+     "joint"
+    ],
+    "channels": {
+     "morphtarget": [
+      2
+     ],
+     "joint": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [
+     {
+      "target": 34,
+      "type": "block",
+      "amount": 1,
+      "threshold": 0.5
+     },
+     {
+      "target": 35,
+      "type": "block",
+      "amount": 1,
+      "threshold": 0.5
+     },
+     {
+      "target": 32,
+      "type": "blend",
+      "amount": 0.5
+     }
+    ],
+    "pointer": "/extensions/KHR_character_expression/expressions/28",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 29,
+    "name": "blink_r",
+    "animation": 31,
+    "kinds": [
+     "morphtarget",
+     "joint"
+    ],
+    "channels": {
+     "morphtarget": [
+      2
+     ],
+     "joint": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [
+     {
+      "target": 34,
+      "type": "block",
+      "amount": 1,
+      "threshold": 0.5
+     },
+     {
+      "target": 35,
+      "type": "block",
+      "amount": 1,
+      "threshold": 0.5
+     }
+    ],
+    "pointer": "/extensions/KHR_character_expression/expressions/29",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 30,
+    "name": "jawOpen",
+    "animation": 32,
+    "kinds": [
+     "joint"
+    ],
+    "channels": {
+     "joint": [
+      0
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/30",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 31,
+    "name": "brows",
+    "animation": 33,
+    "kinds": [
+     "joint"
+    ],
+    "channels": {
+     "joint": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/31",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 32,
+    "name": "squint_l",
+    "animation": 34,
+    "kinds": [
+     "joint"
+    ],
+    "channels": {
+     "joint": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/32",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 33,
+    "name": "squint_r",
+    "animation": 35,
+    "kinds": [
+     "joint"
+    ],
+    "channels": {
+     "joint": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/33",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 34,
+    "name": "lookUp",
+    "animation": 36,
+    "kinds": [
+     "joint"
+    ],
+    "channels": {
+     "joint": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/34",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 35,
+    "name": "lookDown",
+    "animation": 37,
+    "kinds": [
+     "joint"
+    ],
+    "channels": {
+     "joint": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/35",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 36,
+    "name": "lookLeft",
+    "animation": 38,
+    "kinds": [
+     "joint"
+    ],
+    "channels": {
+     "joint": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/36",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   },
+   {
+    "index": 37,
+    "name": "lookRight",
+    "animation": 39,
+    "kinds": [
+     "joint"
+    ],
+    "channels": {
+     "joint": [
+      0,
+      1
+     ]
+    },
+    "suppressions": [],
+    "pointer": "/extensions/KHR_character_expression/expressions/37",
+    "specCalc": {
+     "T": 1,
+     "inputs": "max(last(s)) over the animation's channel samplers (accessor max)"
+    }
+   }
+  ]
+ },
+ "expressionMappings": {
+  "layer": "file",
+  "items": [
+   {
+    "set": "vrm1_expressions",
+    "pointer": "/extensions/KHR_character_expression_mapping/expressionSetMappings/vrm1_expressions",
+    "inputs": [
+     {
+      "name": "aa",
+      "sources": [
+       {
+        "expression": 30,
+        "weight": 1
+       }
+      ]
+     },
+     {
+      "name": "blinkLeft",
+      "sources": [
+       {
+        "expression": 28,
+        "weight": 1
+       }
+      ]
+     },
+     {
+      "name": "blinkRight",
+      "sources": [
+       {
+        "expression": 29,
+        "weight": 1
+       }
+      ]
+     },
+     {
+      "name": "happy",
+      "sources": [
+       {
+        "expression": 19,
+        "weight": 1
+       },
+       {
+        "expression": 20,
+        "weight": 1
+       }
+      ]
+     },
+     {
+      "name": "ou",
+      "sources": [
+       {
+        "expression": 13,
+        "weight": 1
+       }
+      ]
+     },
+     {
+      "name": "oh",
+      "sources": [
+       {
+        "expression": 7,
+        "weight": 1
+       }
+      ]
+     },
+     {
+      "name": "lookUp",
+      "sources": [
+       {
+        "expression": 34,
+        "weight": 1
+       }
+      ]
+     },
+     {
+      "name": "lookDown",
+      "sources": [
+       {
+        "expression": 35,
+        "weight": 1
+       }
+      ]
+     },
+     {
+      "name": "lookLeft",
+      "sources": [
+       {
+        "expression": 36,
+        "weight": 1
+       }
+      ]
+     },
+     {
+      "name": "lookRight",
+      "sources": [
+       {
+        "expression": 37,
+        "weight": 1
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "skeletonMappings": {
+  "layer": "file",
+  "items": [
+   {
+    "set": "vrm1_humanoid",
+    "pointer": "/extensions/KHR_character_skeleton_mapping/skeletalRigMappings/vrm1_humanoid",
+    "roles": [
+     {
+      "role": "hips",
+      "node": 246,
+      "nodeName": "pelvis"
+     },
+     {
+      "role": "spine",
+      "node": 245,
+      "nodeName": "spine01"
+     },
+     {
+      "role": "chest",
+      "node": 243,
+      "nodeName": "spine03"
+     },
+     {
+      "role": "upperChest",
+      "node": 242,
+      "nodeName": "chest"
+     },
+     {
+      "role": "neck",
+      "node": 241,
+      "nodeName": "neck01"
+     },
+     {
+      "role": "head",
+      "node": 118,
+      "nodeName": "head"
+     },
+     {
+      "role": "leftEye",
+      "node": 20,
+      "nodeName": "eye_l"
+     },
+     {
+      "role": "rightEye",
+      "node": 21,
+      "nodeName": "eye_r"
+     },
+     {
+      "role": "jaw",
+      "node": 99,
+      "nodeName": "jaw"
+     },
+     {
+      "role": "leftUpperLeg",
+      "node": 137,
+      "nodeName": "hip_l"
+     },
+     {
+      "role": "leftLowerLeg",
+      "node": 134,
+      "nodeName": "knee_l"
+     },
+     {
+      "role": "leftFoot",
+      "node": 131,
+      "nodeName": "ankle_l"
+     },
+     {
+      "role": "leftToes",
+      "node": 130,
+      "nodeName": "ball_l"
+     },
+     {
+      "role": "leftShoulder",
+      "node": 211,
+      "nodeName": "clavicle_l"
+     },
+     {
+      "role": "leftUpperArm",
+      "node": 210,
+      "nodeName": "shoulder_l"
+     },
+     {
+      "role": "leftLowerArm",
+      "node": 207,
+      "nodeName": "elbow_l"
+     },
+     {
+      "role": "leftHand",
+      "node": 206,
+      "nodeName": "wrist_l"
+     },
+     {
+      "role": "leftThumbMetacarpal",
+      "node": 205,
+      "nodeName": "thumb1_l"
+     },
+     {
+      "role": "leftThumbProximal",
+      "node": 204,
+      "nodeName": "thumb2_l"
+     },
+     {
+      "role": "leftThumbDistal",
+      "node": 203,
+      "nodeName": "thumb3_l"
+     },
+     {
+      "role": "leftIndexProximal",
+      "node": 190,
+      "nodeName": "fingerA1_l"
+     },
+     {
+      "role": "leftIndexIntermediate",
+      "node": 189,
+      "nodeName": "fingerA2_l"
+     },
+     {
+      "role": "leftIndexDistal",
+      "node": 188,
+      "nodeName": "fingerA3_l"
+     },
+     {
+      "role": "leftMiddleProximal",
+      "node": 195,
+      "nodeName": "fingerB1_l"
+     },
+     {
+      "role": "leftMiddleIntermediate",
+      "node": 194,
+      "nodeName": "fingerB2_l"
+     },
+     {
+      "role": "leftMiddleDistal",
+      "node": 193,
+      "nodeName": "fingerB3_l"
+     },
+     {
+      "role": "leftLittleProximal",
+      "node": 200,
+      "nodeName": "fingerC1_l"
+     },
+     {
+      "role": "leftLittleIntermediate",
+      "node": 199,
+      "nodeName": "fingerC2_l"
+     },
+     {
+      "role": "leftLittleDistal",
+      "node": 198,
+      "nodeName": "fingerC3_l"
+     },
+     {
+      "role": "rightUpperLeg",
+      "node": 154,
+      "nodeName": "hip_r"
+     },
+     {
+      "role": "rightLowerLeg",
+      "node": 151,
+      "nodeName": "knee_r"
+     },
+     {
+      "role": "rightFoot",
+      "node": 148,
+      "nodeName": "ankle_r"
+     },
+     {
+      "role": "rightToes",
+      "node": 147,
+      "nodeName": "ball_r"
+     },
+     {
+      "role": "rightShoulder",
+      "node": 238,
+      "nodeName": "clavicle_r"
+     },
+     {
+      "role": "rightUpperArm",
+      "node": 237,
+      "nodeName": "shoulder_r"
+     },
+     {
+      "role": "rightLowerArm",
+      "node": 234,
+      "nodeName": "elbow_r"
+     },
+     {
+      "role": "rightHand",
+      "node": 233,
+      "nodeName": "wrist_r"
+     },
+     {
+      "role": "rightThumbMetacarpal",
+      "node": 232,
+      "nodeName": "thumb1_r"
+     },
+     {
+      "role": "rightThumbProximal",
+      "node": 231,
+      "nodeName": "thumb2_r"
+     },
+     {
+      "role": "rightThumbDistal",
+      "node": 230,
+      "nodeName": "thumb3_r"
+     },
+     {
+      "role": "rightIndexProximal",
+      "node": 217,
+      "nodeName": "fingerA1_r"
+     },
+     {
+      "role": "rightIndexIntermediate",
+      "node": 216,
+      "nodeName": "fingerA2_r"
+     },
+     {
+      "role": "rightIndexDistal",
+      "node": 215,
+      "nodeName": "fingerA3_r"
+     },
+     {
+      "role": "rightMiddleProximal",
+      "node": 222,
+      "nodeName": "fingerB1_r"
+     },
+     {
+      "role": "rightMiddleIntermediate",
+      "node": 221,
+      "nodeName": "fingerB2_r"
+     },
+     {
+      "role": "rightMiddleDistal",
+      "node": 220,
+      "nodeName": "fingerB3_r"
+     },
+     {
+      "role": "rightLittleProximal",
+      "node": 227,
+      "nodeName": "fingerC1_r"
+     },
+     {
+      "role": "rightLittleIntermediate",
+      "node": 226,
+      "nodeName": "fingerC2_r"
+     },
+     {
+      "role": "rightLittleDistal",
+      "node": 225,
+      "nodeName": "fingerC3_r"
+     }
+    ]
+   }
+  ]
+ },
+ "referencePoses": {
+  "layer": "file",
+  "items": [
+   {
+    "animation": 40,
+    "name": "t_pose",
+    "poseType": "t_pose",
+    "targetNodes": 242,
+    "pointer": "/animations/40/extensions/KHR_character_reference_pose"
+   }
+  ]
+ },
+ "cameraHints": {
+  "layer": "file",
+  "items": [
+   {
+    "node": 0,
+    "nodeName": "cam_default_view",
+    "role": "default_view",
+    "camera": 0,
+    "targetNode": null,
+    "label": null,
+    "displayName": "cam_default_view",
+    "nodeCamera": null,
+    "projection": "perspective",
+    "pointer": "/nodes/0/extensions/KHR_node_camera_hint"
+   },
+   {
+    "node": 1,
+    "nodeName": "cam_detail_lip",
+    "role": "detail",
+    "camera": 1,
+    "targetNode": null,
+    "label": "lip",
+    "displayName": "lip",
+    "nodeCamera": null,
+    "projection": "perspective",
+    "pointer": "/nodes/1/extensions/KHR_node_camera_hint"
+   },
+   {
+    "node": 2,
+    "nodeName": "cam_detail_mouth",
+    "role": "detail",
+    "camera": 2,
+    "targetNode": null,
+    "label": "mouth",
+    "displayName": "mouth",
+    "nodeCamera": null,
+    "projection": "perspective",
+    "pointer": "/nodes/2/extensions/KHR_node_camera_hint"
+   },
+   {
+    "node": 3,
+    "nodeName": "cam_detail_nostril",
+    "role": "detail",
+    "camera": 3,
+    "targetNode": null,
+    "label": "nostril",
+    "displayName": "nostril",
+    "nodeCamera": null,
+    "projection": "perspective",
+    "pointer": "/nodes/3/extensions/KHR_node_camera_hint"
+   },
+   {
+    "node": 119,
+    "nodeName": "cam_framing_view",
+    "role": "framing_view",
+    "camera": 4,
+    "targetNode": 118,
+    "label": null,
+    "displayName": "cam_framing_view",
+    "nodeCamera": null,
+    "projection": "perspective",
+    "pointer": "/nodes/119/extensions/KHR_node_camera_hint"
+   },
+   {
+    "node": 120,
+    "nodeName": "cam_full_body",
+    "role": "full_body",
+    "camera": 5,
+    "targetNode": null,
+    "label": null,
+    "displayName": "cam_full_body",
+    "nodeCamera": null,
+    "projection": "orthographic",
+    "pointer": "/nodes/120/extensions/KHR_node_camera_hint"
+   },
+   {
+    "node": 247,
+    "nodeName": "cam_orbit_view",
+    "role": "orbit_view",
+    "camera": 6,
+    "targetNode": 246,
+    "label": null,
+    "displayName": "cam_orbit_view",
+    "nodeCamera": null,
+    "projection": "perspective",
+    "pointer": "/nodes/247/extensions/KHR_node_camera_hint"
+   },
+   {
+    "node": 248,
+    "nodeName": "cam_portrait",
+    "role": "portrait",
+    "camera": 7,
+    "targetNode": 118,
+    "label": null,
+    "displayName": "cam_portrait",
+    "nodeCamera": null,
+    "projection": "perspective",
+    "pointer": "/nodes/248/extensions/KHR_node_camera_hint"
+   }
+  ]
+ },
+ "lookAtMarkers": {
+  "layer": "file",
+  "items": [
+   {
+    "node": 253,
+    "nodeName": "lookat_target",
+    "pointer": "/nodes/253/extensions/KHR_node_lookat_target"
+   }
+  ]
+ },
+ "nodeVisibilityHints": {
+  "layer": "file",
+  "items": []
+ },
+ "primitiveVisibilityHints": {
+  "layer": "file",
+  "items": [
+   {
+    "mesh": 0,
+    "primitive": 0,
+    "roles": [
+     "third_person"
+    ],
+    "label": null,
+    "displayName": "third_person",
+    "pointer": "/meshes/0/primitives/0/extensions/KHR_mesh_primitive_visibility_hint"
+   },
+   {
+    "mesh": 0,
+    "primitive": 1,
+    "roles": [
+     "third_person"
+    ],
+    "label": null,
+    "displayName": "third_person",
+    "pointer": "/meshes/0/primitives/1/extensions/KHR_mesh_primitive_visibility_hint"
+   },
+   {
+    "mesh": 1,
+    "primitive": 1,
+    "roles": [
+     "third_person"
+    ],
+    "label": null,
+    "displayName": "third_person",
+    "pointer": "/meshes/1/primitives/1/extensions/KHR_mesh_primitive_visibility_hint"
+   },
+   {
+    "mesh": 2,
+    "primitive": 0,
+    "roles": [
+     "third_person"
+    ],
+    "label": null,
+    "displayName": "third_person",
+    "pointer": "/meshes/2/primitives/0/extensions/KHR_mesh_primitive_visibility_hint"
+   },
+   {
+    "mesh": 3,
+    "primitive": 0,
+    "roles": [
+     "third_person"
+    ],
+    "label": null,
+    "displayName": "third_person",
+    "pointer": "/meshes/3/primitives/0/extensions/KHR_mesh_primitive_visibility_hint"
+   },
+   {
+    "mesh": 4,
+    "primitive": 0,
+    "roles": [
+     "third_person"
+    ],
+    "label": null,
+    "displayName": "third_person",
+    "pointer": "/meshes/4/primitives/0/extensions/KHR_mesh_primitive_visibility_hint"
+   }
+  ]
+ },
+ "derived": [],
+ "policy": [],
+ "notes": [
+  {
+   "text": "default_view is a SHOULD for automatic choice only",
+   "specRef": "KHR_node_camera_hint:103"
+  },
+  {
+   "text": "How expression results combine with other writers is left to the host",
+   "specRef": "KHR_character_expression:264"
+  }
+ ],
+ "issues": []
+}

@@ -88,7 +88,7 @@ namespace Samples.Characters
             // Mixamo / custom rigs, not just SC-Body's PascalCase convention).
             AnimationBinder.Play(_animator, HumanoidClipFactory.BuildForCharacter("IdleSway", _character));
             _status.text = _rigBuilder != null
-                ? "Idle base + head aim active. Move the yellow target."
+                ? "Idle base + head aim active. Drag the cyan sphere."
                 : "Idle base playing; head aim disabled (no head bone found).";
 
             BuildClipButtons();
@@ -115,20 +115,35 @@ namespace Samples.Characters
             var sources = new WeightedTransformArray(0);
             sources.Add(new WeightedTransform(_aimTarget, 1f));
             data.sourceObjects = sources;
-            data.aimAxis = MultiAimConstraintData.Axis.Z;   // most humanoid faces point +Z
-            data.upAxis = MultiAimConstraintData.Axis.Y;
+            var (aimAxis, upAxis) = BoneAxes.AimAndUp(headBone.InverseTransformDirection(_character.transform.forward),
+                headBone.InverseTransformDirection(_character.transform.up));
+            data.aimAxis = ToRigAxis(aimAxis);
+            data.upAxis = ToRigAxis(upAxis);
             data.worldUpType = MultiAimConstraintData.WorldUpType.SceneUp;
             // Modest range so the head can turn but doesn't spin like an owl on aim targets that
             // stray far behind the character.
             data.limits = new Vector2(-70f, 70f);
             data.constrainedXAxis = true;
             data.constrainedYAxis = true;
-            data.constrainedZAxis = false;
+            data.constrainedZAxis = true;
             aim.data = data;
             aim.weight = 1f;
 
             _rigBuilder.layers.Add(new RigLayer(rig, true));
             _rigBuilder.Build();
+        }
+
+        private static MultiAimConstraintData.Axis ToRigAxis(BoneAxis axis)
+        {
+            switch (axis)
+            {
+                case BoneAxis.X: return MultiAimConstraintData.Axis.X;
+                case BoneAxis.XNeg: return MultiAimConstraintData.Axis.X_NEG;
+                case BoneAxis.Y: return MultiAimConstraintData.Axis.Y;
+                case BoneAxis.YNeg: return MultiAimConstraintData.Axis.Y_NEG;
+                case BoneAxis.Z: return MultiAimConstraintData.Axis.Z;
+                default: return MultiAimConstraintData.Axis.Z_NEG;
+            }
         }
 
         // Resolve the head bone. Prefer the KHR skeleton_mapping (vocab key "head" → the source rig's head

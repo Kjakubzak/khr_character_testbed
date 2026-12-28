@@ -3,6 +3,7 @@
     "rootNamespace": "",
     "references": [
         "Samples.Shared",
+        "KhrCharacter.SemanticDebug",
         "Samples.VisibilityHints",
         "UnityGLTF.KhrCharacter.Runtime",
         "UnityGLTF.KhrCharacter.Schema",
