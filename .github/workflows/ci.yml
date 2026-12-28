@@ -189,7 +189,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: Kjakubzak/glTF-Validator
-          ref: 99ec6e6c93d072a23bc039176c2af8060b2331d2
+          ref: ae58c0ed599bd272c0dde8638037df659d3390cd
           path: .gltf-validator
       - name: Build pinned proposal-aware glTF-Validator
         run: |
