@@ -13,6 +13,8 @@ namespace KhrCharacterDebug
     public class KhrDebugPanel : MonoBehaviour
     {
         public const string CanvasName = "KhrSemanticDebugCanvas";
+        public const float DockMargin = 10f;
+        public const float DockWidth = 480f;
         private const float LiveInterval = 0.1f;
         private const float SlowInterval = 1f;
 
@@ -104,6 +106,19 @@ namespace KhrCharacterDebug
                 }
                 return null;
             }
+        }
+
+        /// <summary>
+        /// Pins the panel to the screen's right edge, <see cref="DockWidth"/> wide, and stretches it from
+        /// <paramref name="top"/> pixels below the screen's top to <paramref name="bottom"/> pixels above its bottom, so
+        /// it follows the screen height. A new panel fills that column with the default margins.
+        /// </summary>
+        public void DockRight(float top = DockMargin, float bottom = DockMargin, float right = DockMargin)
+        {
+            PanelRect.anchorMin = new Vector2(1f, 0f);
+            PanelRect.anchorMax = PanelRect.pivot = Vector2.one;
+            PanelRect.anchoredPosition = new Vector2(-right, -top);
+            PanelRect.sizeDelta = new Vector2(DockWidth, -(top + bottom));
         }
 
         public bool IsOpen(DebugTool tool) => _open.TryGetValue(tool, out bool open) && open;
@@ -333,9 +348,7 @@ namespace KhrCharacterDebug
             var panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
             PanelRect = (RectTransform)panel.transform;
             PanelRect.SetParent(transform, false);
-            PanelRect.anchorMin = PanelRect.anchorMax = PanelRect.pivot = new Vector2(1f, 1f);
-            PanelRect.anchoredPosition = new Vector2(-320f, -10f);
-            PanelRect.sizeDelta = new Vector2(480f, 640f);
+            DockRight();
             KhrDebugTheme.StylePanel(panel.GetComponent<Image>(), opaque: true);
             var layout = panel.AddComponent<VerticalLayoutGroup>();
             layout.padding = new RectOffset(6, 6, 6, 8);
