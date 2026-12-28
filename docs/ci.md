@@ -121,7 +121,7 @@ plugins in code** (never trusting the committed settings asset, which can silent
 
 ```bash
 git clone https://github.com/Kjakubzak/glTF-Validator.git
-git -C glTF-Validator checkout 99ec6e6c93d072a23bc039176c2af8060b2331d2
+git -C glTF-Validator checkout ae58c0ed599bd272c0dde8638037df659d3390cd
 cd glTF-Validator && dart pub get && dart run grinder exe
 export GLTF_VALIDATOR="$PWD/build/bin/gltf_validator"
 ```
