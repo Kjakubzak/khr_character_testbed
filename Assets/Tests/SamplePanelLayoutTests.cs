@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.UI;
 using Samples.Shared;
 using KhrCharacterDebug;
 using Samples.Shared.SemanticDebug;
@@ -12,8 +13,9 @@ using Samples.Shared.SemanticDebug;
 namespace KhrCharacterTestbed.Tests
 {
     /// <summary>
-    /// The sample panels with the Debug panel shown: the Debug panel takes the right column below Camera, Inspect
-    /// moves to the bottom-left corner and back, and no two panels overlap or cover the screen's centre.
+    /// The sample panels' layout: with the Debug panel shown it takes the right column below Camera, Inspect moves to
+    /// the bottom-left corner and back, and no two panels overlap or cover the screen's centre; a long dropdown
+    /// caption stops before the arrow.
     /// </summary>
     public class SamplePanelLayoutTests
     {
@@ -69,6 +71,25 @@ namespace KhrCharacterTestbed.Tests
             Assert.AreEqual(expected.y, actual.y, 0.01f, $"{what} y: {actual}");
             Assert.AreEqual(expected.width, actual.width, 0.01f, $"{what} width: {actual}");
             Assert.AreEqual(expected.height, actual.height, 0.01f, $"{what} height: {actual}");
+        }
+
+        [Test]
+        public void ALongSampleDropdownCaptionIsClippedBeforeTheArrow()
+        {
+            var ui = DemoUiBuilder.Create("Panel");
+            _created.Add(ui.gameObject);
+            const string option = "Procedural figure (built-in, no file) with a long name";
+            var dropdown = ui.AddDropdown("Character", new List<string> { option }, null);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(ui.Panel);
+            Assert.AreEqual(option, dropdown.captionText.text);
+            var clip = dropdown.captionText.transform.parent;
+            Assert.IsNotNull(clip.GetComponent<RectMask2D>(), "the caption sits in a clipping rect");
+            Assert.AreEqual(dropdown.transform, clip.parent);
+            var clipCorners = new Vector3[4];
+            var arrowCorners = new Vector3[4];
+            ((RectTransform)clip).GetWorldCorners(clipCorners);
+            ((RectTransform)dropdown.transform.Find("Arrow")).GetWorldCorners(arrowCorners);
+            Assert.LessOrEqual(clipCorners[2].x, arrowCorners[0].x, "the clip ends before the arrow starts");
         }
 
         [UnityTest]
