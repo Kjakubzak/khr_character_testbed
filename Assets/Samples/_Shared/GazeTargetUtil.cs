@@ -41,5 +41,39 @@ namespace Samples.Shared
 
             return hub.transform.position;
         }
+
+        /// <summary>
+        /// A gaze frame at the head that is level with the character root (+Z forward, +Y up after import) at the
+        /// time of the call, which should be the rest pose. glTF bone axes are free (pubchar's head bone faces -Y), so
+        /// the head bone itself is not a usable frame. See <see cref="LevelHeadFrame(Transform, Transform, Vector3)"/>.
+        /// </summary>
+        public static Transform LevelHeadFrame(KhrCharacter hub)
+        {
+            if (hub == null) return null;
+            Transform head = null;
+            if (hub.Skeleton != null) hub.Skeleton.TryGetBone("head", out head);
+            return LevelHeadFrame(hub.transform, head, head != null ? head.position : ResolveHeadPosition(hub));
+        }
+
+        /// <summary>
+        /// With a head, the frame is the head's child with the root's rotation, so it follows clips that move or turn
+        /// the head (head-relative, like VRM lookAt). Without one, it is the root's child at
+        /// <paramref name="headPosition"/>.
+        /// </summary>
+        public static Transform LevelHeadFrame(Transform root, Transform head, Vector3 headPosition)
+        {
+            var frame = new GameObject("GazeReferenceFrame").transform;
+            if (head != null)
+            {
+                frame.SetParent(head, false);
+                frame.rotation = root.rotation;
+            }
+            else
+            {
+                frame.SetParent(root, false);
+                frame.position = headPosition;
+            }
+            return frame;
+        }
     }
 }

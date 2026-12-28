@@ -1,0 +1,134 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "khr-character-semantics/1",
+  "title": "KHR_character semantic summary (X-1)",
+  "description": "What a glTF file declares for the KHR_character family (layer file), values the spec defines as a formula of the file (spec-calc), what a tool built from it (derived) and what the app chose (policy). File and spec-calc sections must equal the reference summariser's output for the same bytes.",
+  "type": "object",
+  "required": ["schema", "specRevision", "tool", "designation", "extensions", "animations", "expressions", "derived", "policy", "notes", "issues"],
+  "properties": {
+    "schema": { "const": "khr-character-semantics/1" },
+    "specRevision": { "type": "string" },
+    "tool": { "enum": ["reference", "validator", "blender", "unity", "three.js", "converter"] },
+    "toolVersion": { "type": "string" },
+    "file": {
+      "type": "object",
+      "properties": {
+        "name": { "type": ["string", "null"], "description": "File name only, never a path." },
+        "sha256": { "type": ["string", "null"] },
+        "state": { "enum": ["read", "written", "predicted"], "description": "Blender: predicted before export, written after." }
+      }
+    },
+    "designation": {
+      "type": "object",
+      "required": ["layer", "listed", "required", "legacyObject"],
+      "properties": {
+        "layer": { "const": "file" },
+        "pointer": { "type": "string" },
+        "listed": { "type": "boolean", "description": "KHR_character in extensionsUsed: the designation (KHR_character:37)." },
+        "required": { "type": "boolean" },
+        "legacyObject": { "type": "boolean", "description": "A root KHR_character object exists (a spec MUST NOT)." }
+      }
+    },
+    "extensions": { "$ref": "#/definitions/fileSection" },
+    "animations": {
+      "type": "object",
+      "required": ["layer", "total", "expression", "referencePose", "other"],
+      "properties": {
+        "layer": { "const": "file" },
+        "total": { "type": "integer" },
+        "expression": { "$ref": "#/definitions/indices" },
+        "referencePose": { "$ref": "#/definitions/indices" },
+        "other": { "$ref": "#/definitions/indices" },
+        "otherNames": { "type": "array", "items": { "type": ["string", "null"] } }
+      }
+    },
+    "expressions": {
+      "type": "object",
+      "required": ["layer", "count", "items"],
+      "properties": {
+        "layer": { "const": "file" },
+        "count": { "type": "integer" },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["index", "animation", "kinds", "suppressions", "pointer", "specCalc"],
+            "properties": {
+              "index": { "type": "integer" },
+              "name": { "type": ["string", "null"] },
+              "animation": { "type": ["integer", "null"] },
+              "kinds": { "type": "array", "items": { "enum": ["morphtarget", "joint", "texture_transform"] } },
+              "channels": { "type": "object" },
+              "suppressions": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["target", "type"],
+                  "properties": {
+                    "target": { "type": "integer" }, "type": { "type": "string" },
+                    "amount": { "type": "number" }, "threshold": { "type": "number" }
+                  }
+                }
+              },
+              "pointer": { "type": "string" },
+              "specCalc": {
+                "type": "object",
+                "required": ["T"],
+                "properties": { "T": { "type": ["number", "null"] }, "inputs": { "type": "string" } }
+              }
+            }
+          }
+        }
+      }
+    },
+    "expressionMappings": { "$ref": "#/definitions/itemsSection" },
+    "skeletonMappings": { "$ref": "#/definitions/itemsSection" },
+    "referencePoses": { "$ref": "#/definitions/itemsSection" },
+    "cameraHints": { "$ref": "#/definitions/itemsSection" },
+    "lookAtMarkers": { "$ref": "#/definitions/itemsSection" },
+    "nodeVisibilityHints": { "$ref": "#/definitions/itemsSection" },
+    "primitiveVisibilityHints": { "$ref": "#/definitions/itemsSection" },
+    "derived": { "type": "array", "items": { "$ref": "#/definitions/entry" } },
+    "policy": { "type": "array", "items": { "$ref": "#/definitions/entry" } },
+    "events": { "type": "array", "items": { "$ref": "#/definitions/entry" }, "description": "Tool events during a run, e.g. Blender exporter transforms." },
+    "notes": {
+      "type": "array",
+      "items": { "type": "object", "required": ["text"], "properties": { "text": { "type": "string" }, "specRef": { "type": "string" } } }
+    },
+    "issues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["code", "severity"],
+        "properties": {
+          "code": { "type": "string" },
+          "severity": { "enum": ["error", "warning", "info", "hint"] },
+          "pointer": { "type": "string" },
+          "message": { "type": "string" },
+          "specRef": { "type": "string" }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "indices": { "type": "array", "items": { "type": "integer" } },
+    "fileSection": { "type": "object", "required": ["layer"], "properties": { "layer": { "const": "file" } } },
+    "itemsSection": {
+      "type": "object",
+      "required": ["layer", "items"],
+      "properties": { "layer": { "const": "file" }, "items": { "type": "array", "items": { "type": "object" } } }
+    },
+    "entry": {
+      "type": "object",
+      "required": ["layer", "key"],
+      "properties": {
+        "layer": { "enum": ["derived", "policy", "spec-calc"] },
+        "tool": { "type": "string" },
+        "key": { "type": "string" },
+        "value": {},
+        "text": { "type": "string" },
+        "specRef": { "type": "string", "description": "<extension>:<line> at specRevision, e.g. KHR_node_camera_hint:103" }
+      }
+    }
+  }
+}

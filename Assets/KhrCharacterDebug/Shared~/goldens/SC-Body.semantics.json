@@ -1,0 +1,196 @@
+{
+ "schema": "khr-character-semantics/1",
+ "specRevision": "d854c22f",
+ "tool": "reference",
+ "file": {
+  "name": "SC-Body.glb",
+  "sha256": "be57e740058d30ba5497169472b15f86f4339bf48e8a63143c44afafdca0791e"
+ },
+ "designation": {
+  "layer": "file",
+  "pointer": "/extensionsUsed",
+  "listed": true,
+  "required": false,
+  "legacyObject": false
+ },
+ "extensions": {
+  "layer": "file",
+  "used": [
+   "KHR_node_camera_hint",
+   "KHR_character",
+   "KHR_character_skeleton_mapping",
+   "KHR_character_reference_pose"
+  ],
+  "required": []
+ },
+ "animations": {
+  "layer": "file",
+  "total": 1,
+  "expression": [],
+  "referencePose": [
+   0
+  ],
+  "other": [],
+  "otherNames": []
+ },
+ "expressions": {
+  "layer": "file",
+  "count": 0,
+  "items": []
+ },
+ "expressionMappings": {
+  "layer": "file",
+  "items": []
+ },
+ "skeletonMappings": {
+  "layer": "file",
+  "items": [
+   {
+    "set": "unity_humanoid_v1",
+    "pointer": "/extensions/KHR_character_skeleton_mapping/skeletalRigMappings/unity_humanoid_v1",
+    "roles": [
+     {
+      "role": "hips",
+      "node": 1,
+      "nodeName": "Hips"
+     },
+     {
+      "role": "spine",
+      "node": 2,
+      "nodeName": "Spine"
+     },
+     {
+      "role": "chest",
+      "node": 3,
+      "nodeName": "Chest"
+     },
+     {
+      "role": "neck",
+      "node": 4,
+      "nodeName": "Neck"
+     },
+     {
+      "role": "head",
+      "node": 5,
+      "nodeName": "Head"
+     },
+     {
+      "role": "leftShoulder",
+      "node": 6,
+      "nodeName": "LeftShoulder"
+     },
+     {
+      "role": "leftUpperArm",
+      "node": 7,
+      "nodeName": "LeftUpperArm"
+     },
+     {
+      "role": "leftLowerArm",
+      "node": 8,
+      "nodeName": "LeftLowerArm"
+     },
+     {
+      "role": "leftHand",
+      "node": 9,
+      "nodeName": "LeftHand"
+     },
+     {
+      "role": "rightShoulder",
+      "node": 10,
+      "nodeName": "RightShoulder"
+     },
+     {
+      "role": "rightUpperArm",
+      "node": 11,
+      "nodeName": "RightUpperArm"
+     },
+     {
+      "role": "rightLowerArm",
+      "node": 12,
+      "nodeName": "RightLowerArm"
+     },
+     {
+      "role": "rightHand",
+      "node": 13,
+      "nodeName": "RightHand"
+     },
+     {
+      "role": "leftUpperLeg",
+      "node": 14,
+      "nodeName": "LeftUpperLeg"
+     },
+     {
+      "role": "leftLowerLeg",
+      "node": 15,
+      "nodeName": "LeftLowerLeg"
+     },
+     {
+      "role": "leftFoot",
+      "node": 16,
+      "nodeName": "LeftFoot"
+     },
+     {
+      "role": "rightUpperLeg",
+      "node": 17,
+      "nodeName": "RightUpperLeg"
+     },
+     {
+      "role": "rightLowerLeg",
+      "node": 18,
+      "nodeName": "RightLowerLeg"
+     },
+     {
+      "role": "rightFoot",
+      "node": 19,
+      "nodeName": "RightFoot"
+     }
+    ]
+   }
+  ]
+ },
+ "referencePoses": {
+  "layer": "file",
+  "items": [
+   {
+    "animation": 0,
+    "name": "ReferencePose_t_pose",
+    "poseType": "t_pose",
+    "targetNodes": 19,
+    "pointer": "/animations/0/extensions/KHR_character_reference_pose"
+   }
+  ]
+ },
+ "cameraHints": {
+  "layer": "file",
+  "items": [
+   {
+    "node": 20,
+    "nodeName": "PortraitCamera",
+    "role": "portrait",
+    "camera": null,
+    "targetNode": 5,
+    "label": "Portrait",
+    "displayName": "Portrait",
+    "nodeCamera": null,
+    "projection": null,
+    "pointer": "/nodes/20/extensions/KHR_node_camera_hint"
+   }
+  ]
+ },
+ "lookAtMarkers": {
+  "layer": "file",
+  "items": []
+ },
+ "nodeVisibilityHints": {
+  "layer": "file",
+  "items": []
+ },
+ "primitiveVisibilityHints": {
+  "layer": "file",
+  "items": []
+ },
+ "derived": [],
+ "policy": [],
+ "notes": [],
+ "issues": []
+}

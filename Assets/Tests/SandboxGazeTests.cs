@@ -26,6 +26,53 @@ namespace KhrCharacterTestbed.Tests
             _created.Clear();
         }
 
+        [Test]
+        public void LevelHeadFrame_StartsLevelAtTheHeadAndFollowsIt()
+        {
+            var root = new GameObject("Root").transform;
+            _created.Add(root.gameObject);
+            root.rotation = Quaternion.Euler(0f, 90f, 0f);
+            var head = new GameObject("Head").transform;
+            head.SetParent(root, false);
+            head.localPosition = new Vector3(0f, 1.6f, 0f);
+            head.localRotation = new Quaternion(-0.5f, 0.5f, -0.5f, 0.5f); // pubchar-like: -Y forward, -X up
+
+            var frame = GazeTargetUtil.LevelHeadFrame(root, head, head.position);
+            Assert.AreSame(head, frame.parent, "head-relative, so a clip that moves the head moves the frame");
+            Assert.Less(Vector3.Distance(head.position, frame.position), 1e-4f);
+            Assert.Less(Quaternion.Angle(root.rotation, frame.rotation), 0.01f, "level with the character at rest");
+
+            head.position += new Vector3(0f, 0.1f, 0.05f);
+            head.Rotate(0f, 30f, 0f, Space.World);
+            Assert.Less(Vector3.Distance(head.position, frame.position), 1e-4f);
+            Assert.Less(Quaternion.Angle(Quaternion.Euler(0f, 30f, 0f) * root.rotation, frame.rotation), 0.01f, "it turns with the head");
+        }
+
+        [Test]
+        public void LevelHeadFrame_WithoutAHeadSitsOnTheRootAtTheHeadFocus()
+        {
+            var root = new GameObject("Root").transform;
+            _created.Add(root.gameObject);
+            var focus = new Vector3(0.2f, 1.5f, 0f);
+            var frame = GazeTargetUtil.LevelHeadFrame(root, null, focus);
+            Assert.AreSame(root, frame.parent);
+            Assert.Less(Vector3.Distance(focus, frame.position), 1e-4f);
+            Assert.Less(Quaternion.Angle(root.rotation, frame.rotation), 0.01f);
+        }
+
+        [UnityTest]
+        public IEnumerator LevelHeadFrame_OnScBodyIsParentedToTheMappedHead()
+        {
+            var load = SandboxTestUtil.LoadSynthetic("SC-Body.glb", _created);
+            yield return load;
+            var hub = load.Current.GetComponent<KhrCharacter>();
+            Assert.IsNotNull(hub.Skeleton);
+            Assert.IsTrue(hub.Skeleton.TryGetBone("head", out var head));
+            var frame = GazeTargetUtil.LevelHeadFrame(hub);
+            Assert.AreSame(head, frame.parent);
+            Assert.Less(Quaternion.Angle(hub.transform.rotation, frame.rotation), 0.01f);
+        }
+
         [UnityTest]
         public IEnumerator Gaze_DirectionalTarget_DrivesCorrectLookAndSaturates()
         {

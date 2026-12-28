@@ -1,0 +1,79 @@
+{
+ "schema": "khr-character-semantics/1",
+ "specRevision": "d854c22f",
+ "tool": "reference",
+ "file": {
+  "name": "VH-Primitive.glb",
+  "sha256": "0f8c8497fc6f7ef4436d0f62df93ebec301ae1cba69d36a4bd11c622798d5a5f"
+ },
+ "designation": {
+  "layer": "file",
+  "pointer": "/extensionsUsed",
+  "listed": false,
+  "required": false,
+  "legacyObject": false
+ },
+ "extensions": {
+  "layer": "file",
+  "used": [
+   "KHR_mesh_primitive_visibility_hint"
+  ],
+  "required": []
+ },
+ "animations": {
+  "layer": "file",
+  "total": 0,
+  "expression": [],
+  "referencePose": [],
+  "other": [],
+  "otherNames": []
+ },
+ "expressions": {
+  "layer": "file",
+  "count": 0,
+  "items": []
+ },
+ "expressionMappings": {
+  "layer": "file",
+  "items": []
+ },
+ "skeletonMappings": {
+  "layer": "file",
+  "items": []
+ },
+ "referencePoses": {
+  "layer": "file",
+  "items": []
+ },
+ "cameraHints": {
+  "layer": "file",
+  "items": []
+ },
+ "lookAtMarkers": {
+  "layer": "file",
+  "items": []
+ },
+ "nodeVisibilityHints": {
+  "layer": "file",
+  "items": []
+ },
+ "primitiveVisibilityHints": {
+  "layer": "file",
+  "items": [
+   {
+    "mesh": 0,
+    "primitive": 1,
+    "roles": [
+     "first_person"
+    ],
+    "label": "BodyArms",
+    "displayName": "BodyArms",
+    "pointer": "/meshes/0/primitives/1/extensions/KHR_mesh_primitive_visibility_hint"
+   }
+  ]
+ },
+ "derived": [],
+ "policy": [],
+ "notes": [],
+ "issues": []
+}

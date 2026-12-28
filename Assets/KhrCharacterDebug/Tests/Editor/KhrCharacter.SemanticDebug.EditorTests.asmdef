@@ -1,0 +1,34 @@
+{
+    "name": "KhrCharacter.SemanticDebug.EditorTests",
+    "rootNamespace": "KhrCharacterDebug.Tests",
+    "references": [
+        "KhrCharacter.SemanticDebug",
+        "UnityGLTFScripts",
+        "UnityGLTF.KhrCharacter.Runtime",
+        "UnityEngine.UI",
+        "Unity.Animation.Rigging",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.animation.rigging",
+            "expression": "1.0.0",
+            "define": "KHR_DEBUG_ANIMATION_RIGGING"
+        }
+    ],
+    "noEngineReferences": false
+}
