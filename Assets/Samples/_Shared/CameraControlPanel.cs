@@ -29,6 +29,9 @@ namespace Samples.Shared
         /// <summary>True while this scene's "Hide other UI" is on; the semantic Debug host hides its canvas too.</summary>
         public static bool OtherUiHidden { get; set; }
 
+        /// <summary>The docked panel, or null in a scene without an orbit camera.</summary>
+        public RectTransform Panel => _ui != null ? _ui.Panel : null;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetForPlaySession() => OtherUiHidden = false;
 

@@ -7,8 +7,8 @@ using UnityGLTF.KhrCharacter;
 namespace Samples.Shared
 {
     /// <summary>
-    /// Self-building asset-inspection panel, docked bottom-right. Lazily finds the loaded
-    /// <see cref="KhrCharacter"/> (controllers load async, so the hub appears after Start) and, on
+    /// Self-building asset-inspection panel, docked bottom-right (or bottom-left, see <see cref="DockLeft"/>). Lazily
+    /// finds the loaded <see cref="KhrCharacter"/> (controllers load async, so the hub appears after Start) and, on
     /// <see cref="KhrCharacter.WhenReady"/>, lists capability/health, expressions (count + domain breakdown +
     /// vocabularies), skeleton, camera hints, gaze, geometry counts (<see cref="SceneBoundsUtil.Count"/>), and the
     /// source <c>extensionsUsed</c>. Also hosts the Bounds/Skeleton/Wireframe toggles that drive the scene's
@@ -28,11 +28,26 @@ namespace Samples.Shared
         private Toggle _boundsToggle;
         private Toggle _skeletonToggle;
         private Toggle _wireToggle;
+        private bool _dockLeft;
+
+        public RectTransform Panel => _ui != null ? _ui.Panel : null;
+
+        /// <summary>Docks the panel in the bottom-left corner instead of the bottom-right one; the semantic Debug host
+        /// sets it while its panel takes the right column.</summary>
+        public bool DockLeft
+        {
+            get => _dockLeft;
+            set
+            {
+                _dockLeft = value;
+                Dock(_ui, value);
+            }
+        }
 
         private void Start()
         {
             _ui = DemoUiBuilder.Create("Inspect", new Vector2(320f, 420f));
-            DockBottomRight(_ui);
+            Dock(_ui, _dockLeft);
             Rebuild();
         }
 
@@ -267,15 +282,13 @@ namespace Samples.Shared
             _ui.AddLabel(used != null && used.Count > 0 ? $"used: {string.Join(", ", used)}" : "used: -");
         }
 
-        // Free corner (the camera panel docks top-right); mirrors CameraControlPanel.DockRight but pins bottom-right.
-        private static void DockBottomRight(DemoUiBuilder ui)
+        // The bottom corners are free: the camera panel docks top-right and the scene's panel top-left.
+        private static void Dock(DemoUiBuilder ui, bool left)
         {
             if (ui == null || ui.Panel == null) return;
             var rt = ui.Panel;
-            rt.anchorMin = new Vector2(1f, 0f);
-            rt.anchorMax = new Vector2(1f, 0f);
-            rt.pivot = new Vector2(1f, 0f);
-            rt.anchoredPosition = new Vector2(-10f, 10f);
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(left ? 0f : 1f, 0f);
+            rt.anchoredPosition = new Vector2(left ? 10f : -10f, 10f);
         }
     }
 }
