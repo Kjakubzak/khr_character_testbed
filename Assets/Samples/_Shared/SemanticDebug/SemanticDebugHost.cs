@@ -8,7 +8,8 @@ namespace Samples.Shared.SemanticDebug
     /// The sample-hub side of the semantic debug views: it applies this scene's tool table, forwards Tab and the
     /// overlay keys under the samples' shortcut rules (never while typing in a field), follows the <c>H</c> hide-all
     /// state, and turns ordinary panel labels light grey while Debug mode is on. It docks the Debug panel below the
-    /// Camera panel and moves the Inspect panel to the bottom-left corner while the Debug panel shows. The views
+    /// Camera panel, again whenever the screen size changes, and moves the Inspect panel to the bottom-left corner
+    /// while the Debug panel shows. The views
     /// themselves are the debug core's <see cref="KhrCharacterSemanticDebug"/>, added only when Debug mode is first
     /// used here.
     /// </summary>
@@ -29,8 +30,11 @@ namespace Samples.Shared.SemanticDebug
         private bool _openedForHubSwitch;
         private AssetVisualizer _visualizer;
         private bool _skeletonHiddenForRoles;
-        private bool _docked;
+        private KhrDebugPanel _dockedPanel;
+        private Vector2 _dockedScreen;
+        private bool _inspectLeft;
         private AssetInspectionPanel _inspect;
+        private bool _inspectSearched;
 
         /// <summary>Debug mode is on in this scene: switched on in the hub, or by the first Tab here.</summary>
         public bool Active => SemanticDebugMode.Enabled || _sceneOn;
@@ -86,25 +90,48 @@ namespace Samples.Shared.SemanticDebug
 
         private void DockPanels()
         {
-            if (Panel != null && !_docked)
+            var panel = Panel;
+            bool shown = panel != null && _core.Shown;
+            var screen = panel != null ? ((RectTransform)panel.transform).rect.size : Vector2.zero;
+            bool changed = panel != _dockedPanel || screen != _dockedScreen;
+            if (!changed && shown == _inspectLeft) return;
+            if (changed && panel != null)
             {
-                _docked = true;
                 var camera = InScene<CameraControlPanel>();
-                if (camera != null && camera.Panel != null) DockBelow(Panel, camera.Panel);
+                if (camera != null && camera.Panel != null) DockBelow(panel, camera.Panel, screen.y);
             }
-            bool left = _core != null && _core.Shown;
-            if (_inspect == null && left) _inspect = InScene<AssetInspectionPanel>();
-            if (_inspect != null && _inspect.DockLeft != left) _inspect.DockLeft = left;
+            _dockedPanel = panel;
+            _dockedScreen = screen;
+            _inspectLeft = shown;
+            if (!_inspectSearched)
+            {
+                _inspectSearched = true;
+                _inspect = InScene<AssetInspectionPanel>();
+            }
+            if (_inspect != null) _inspect.Dock(shown, shown ? InspectLeftHeight(screen.y) : AssetInspectionPanel.Size.y);
         }
 
-        private static void DockBelow(KhrDebugPanel panel, RectTransform camera)
+        // Measured on the canvas the Camera panel is built on (its parent), which stays valid while H hides it.
+        private static void DockBelow(KhrDebugPanel panel, RectTransform camera, float screenHeight)
         {
-            var screen = (RectTransform)camera.GetComponentInParent<Canvas>().rootCanvas.transform;
+            var cameraScreen = (RectTransform)camera.parent;
             var corners = new Vector3[4];
             camera.GetWorldCorners(corners);
-            Vector2 bottomLeft = screen.InverseTransformPoint(corners[0]);
-            var (top, right) = DebugDock(screen.rect.height, screen.rect.yMax - bottomLeft.y, screen.rect.xMax - bottomLeft.x);
+            Vector2 bottomLeft = cameraScreen.InverseTransformPoint(corners[0]);
+            var (top, right) = DebugDock(screenHeight, cameraScreen.rect.yMax - bottomLeft.y, cameraScreen.rect.xMax - bottomLeft.x);
             panel.DockRight(top, KhrDebugPanel.DockMargin, right);
+        }
+
+        /// <summary>
+        /// Inspect's height in the bottom-left corner: its full height where that fits below the scene's own panel
+        /// (<see cref="DemoUiBuilder.DefaultPanelSize"/>, top-left), otherwise what is left, but never below the
+        /// smallest panel size.
+        /// </summary>
+        public static float InspectLeftHeight(float screenHeight)
+        {
+            const float margin = KhrDebugPanel.DockMargin;
+            float room = screenHeight - (margin + DemoUiBuilder.DefaultPanelSize.y + margin) - margin;
+            return Mathf.Clamp(room, KhrPanelDrag.MinSize.y, AssetInspectionPanel.Size.y);
         }
 
         /// <summary>
