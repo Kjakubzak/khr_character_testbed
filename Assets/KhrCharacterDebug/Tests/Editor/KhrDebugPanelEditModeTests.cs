@@ -181,7 +181,7 @@ namespace KhrCharacterDebug.Tests
             _created.Add(go);
             var dropdown = go.GetComponent<Dropdown>();
             KhrDebugTheme.StyleDropdown(dropdown);
-            Assert.AreEqual(go.transform, dropdown.captionText.transform.parent, "sample panels keep their dropdowns as they were");
+            Assert.AreEqual(go.transform, dropdown.captionText.transform.parent, "clipping is the caller's choice, with ClipCaption");
         }
 
         [Test]
