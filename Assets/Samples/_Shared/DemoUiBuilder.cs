@@ -21,6 +21,9 @@ namespace Samples.Shared
         /// <summary>The root panel RectTransform (top-left by default); expose it so callers can re-dock the panel.</summary>
         public RectTransform Panel { get; private set; }
 
+        /// <summary>The size of a panel created without one: every scene's own panel, top-left.</summary>
+        public static readonly Vector2 DefaultPanelSize = new Vector2(340f, 480f);
+
         private DefaultControls.Resources _res;
 
         private const int FontSize = SemanticDebugStyle.Panel.FontSize;
@@ -63,7 +66,7 @@ namespace Samples.Shared
         {
             var go = new GameObject("DemoUI");
             var builder = go.AddComponent<DemoUiBuilder>();
-            builder.Build(title, panelSize == default ? new Vector2(340f, 480f) : panelSize);
+            builder.Build(title, panelSize == default ? DefaultPanelSize : panelSize);
             return builder;
         }
 
