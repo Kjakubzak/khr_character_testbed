@@ -101,7 +101,7 @@ namespace KhrCharacterDebug.Tests
             Assert.AreEqual("POLICY", SemanticDebugStyle.BadgeText(DebugClass.Policy));
             Assert.AreEqual("SPEC-CALC", SemanticDebugStyle.BadgeText(DebugClass.SpecCalc));
             Assert.AreEqual("Made by Unity", SemanticDebugStyle.LegendText(DebugClass.Derived));
-            Assert.AreEqual("Chosen by this sample", SemanticDebugStyle.LegendText(DebugClass.Policy));
+            Assert.AreEqual("Chosen by this app", SemanticDebugStyle.LegendText(DebugClass.Policy));
         }
 
         [Test]
@@ -147,7 +147,7 @@ namespace KhrCharacterDebug.Tests
 
         [TestCase(null, "No subject loaded")]
         [TestCase("", "No subject loaded")]
-        [TestCase("click Load character", "No subject loaded — click Load character")]
+        [TestCase("click Load character", "No subject loaded: click Load character")]
         public void TheNoSubjectLineTakesTheHostsHint(string hint, string expected)
         {
             Assert.AreEqual(expected, DebugText.NoSubject(hint));

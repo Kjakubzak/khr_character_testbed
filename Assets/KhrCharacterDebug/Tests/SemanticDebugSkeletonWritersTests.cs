@@ -117,7 +117,7 @@ namespace KhrCharacterDebug.Tests
             });
             var row = rows.Single(r => r.Text.StartsWith("auto-play suppression: on"));
             Assert.AreEqual(DebugClass.Policy, row.Class);
-            StringAssert.Contains("clip 0 'face_expression' is an ordinary animation, so it still plays", row.Text);
+            StringAssert.Contains("Clip 0 'face_expression' is an ordinary animation, so it still plays", row.Text);
             Assert.IsTrue(rows.Any(r => r.Class == DebugClass.Derived && r.Text == "Animation: default clip 0 'face_expression' set by UnityGLTF"));
             Assert.IsTrue(rows.Any(r => r.Class == DebugClass.Policy && r.Text == "playing: face_expression (this scene keeps it)"));
         }
@@ -143,7 +143,7 @@ namespace KhrCharacterDebug.Tests
             var rows = WritersStrip.Rows(facts);
             var row = rows.Single(r => r.Text.StartsWith("auto-play suppression: on"));
             StringAssert.DoesNotContain("still plays", row.Text);
-            StringAssert.Contains("clip 0 'face_expression' is an ordinary animation, which suppression leaves alone; it is not playing now", row.Text);
+            StringAssert.Contains("Clip 0 'face_expression' is an ordinary animation. Suppression does not affect it. It is not playing now.", row.Text);
             Assert.IsTrue(rows.Any(r => r.Class == DebugClass.Policy && r.Text == WritersStrip.NotPlaying));
             Assert.IsFalse(rows.Any(r => r.Text == "stopped"));
         }
@@ -160,7 +160,7 @@ namespace KhrCharacterDebug.Tests
         public void TheBannerLeavesPlaybackToTheScene()
         {
             StringAssert.DoesNotContain("this scene keeps it", WritersStrip.Banner);
-            StringAssert.Contains("whether it plays is this scene's choice (POLICY)", WritersStrip.Banner);
+            StringAssert.Contains("This scene chooses whether it plays (POLICY)", WritersStrip.Banner);
         }
 
         [Test]

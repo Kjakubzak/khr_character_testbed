@@ -117,7 +117,7 @@ namespace KhrCharacterDebug.Tests
             var texts = panel.GetComponentsInChildren<Text>(true).Select(t => t.text).ToList();
             Assert.IsTrue(texts.Contains("No subject"), "the card says why");
             Assert.IsTrue(texts.Contains("Skeleton roles") && texts.Contains("Writers and auto-play"), "each open tool keeps its section");
-            Assert.AreEqual(2, texts.Count(t => t == "No subject loaded — click Load character"),
+            Assert.AreEqual(2, texts.Count(t => t == "No subject loaded: click Load character"),
                 "one n/a line per open tool, with the host's hint, not a blank section");
         }
 
