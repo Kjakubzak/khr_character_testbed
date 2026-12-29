@@ -10,8 +10,9 @@ extensions, four things kept apart:
 | `UNITY` | reddish purple | What UnityGLTF built from the file (components, bindings, the Humanoid adapter) |
 | `POLICY` | orange | What the app chose (auto-play, gaze wiring, camera framing, host policy) |
 
-Vermillion `[X] SPEC` marks only a broken spec MUST in file data, with its spec line. Tool warnings are purple
-`[!] UNITY`. Grey is absent or ignored data. Words carry the meaning; colour and shape are second cues.
+Vermillion `[X] SPEC` shows only when file data does not obey a spec MUST, with its spec line. Tool warnings are
+purple `[!] UNITY`. Grey is absent or ignored data. The word gives the meaning. Colour and shape give the same
+information again.
 
 The folder is self-contained: copy `KhrCharacterDebug/` into any Unity project that has UnityGLTF with the
 KHR_character runtime, Newtonsoft JSON and uGUI.
