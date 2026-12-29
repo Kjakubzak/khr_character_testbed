@@ -181,7 +181,7 @@ namespace KhrCharacterDebug.Tests
             _created.Add(go);
             var dropdown = go.GetComponent<Dropdown>();
             KhrDebugTheme.StyleDropdown(dropdown);
-            Assert.AreEqual(go.transform, dropdown.captionText.transform.parent, "sample panels keep their dropdowns as they were");
+            Assert.AreEqual(go.transform, dropdown.captionText.transform.parent, "clipping is the caller's choice, with ClipCaption");
         }
 
         [Test]
@@ -288,6 +288,111 @@ namespace KhrCharacterDebug.Tests
                 Assert.GreaterOrEqual(min.x, tools.rect.xMin - 0.5f, button.name);
                 Assert.LessOrEqual(max.x, tools.rect.xMax + 0.5f, button.name);
             }
+        }
+
+        // Overlay canvases follow the game view, so the tests turn the canvas into a fixed-size screen.
+        private static void AsScreen(RectTransform child, Vector2 size)
+        {
+            var canvas = child.GetComponentInParent<Canvas>().rootCanvas;
+            canvas.renderMode = RenderMode.WorldSpace;
+            var rt = (RectTransform)canvas.transform;
+            rt.pivot = Vector2.zero;
+            rt.position = Vector3.zero;
+            rt.localScale = Vector3.one;
+            rt.sizeDelta = size;
+        }
+
+        // Measured from the screen's top-left, as in a screenshot.
+        private static Rect ScreenRect(RectTransform rt, float screenHeight)
+        {
+            var c = new Vector3[4];
+            rt.GetWorldCorners(c);
+            return new Rect(c[0].x, screenHeight - c[1].y, c[2].x - c[0].x, c[1].y - c[0].y);
+        }
+
+        private static void AssertRect(Rect expected, Rect actual)
+        {
+            Assert.AreEqual(expected.x, actual.x, 0.01f, $"x of {actual}");
+            Assert.AreEqual(expected.y, actual.y, 0.01f, $"y of {actual}");
+            Assert.AreEqual(expected.width, actual.width, 0.01f, $"width of {actual}");
+            Assert.AreEqual(expected.height, actual.height, 0.01f, $"height of {actual}");
+        }
+
+        [TestCase(1920f, 1080f)]
+        [TestCase(1588f, 1304f)]
+        public void ByDefaultThePanelFillsTheRightColumn(float width, float height)
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            AsScreen(panel.PanelRect, new Vector2(width, height));
+            AssertRect(new Rect(width - 490f, 10f, 480f, height - 20f), ScreenRect(panel.PanelRect, height));
+        }
+
+        [Test]
+        public void DockRightLeavesItsInsetsFree()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            AsScreen(panel.PanelRect, new Vector2(1920f, 1080f));
+            panel.DockRight(490f, 10f, 30f);
+            AssertRect(new Rect(1410f, 490f, 480f, 580f), ScreenRect(panel.PanelRect, 1080f));
+        }
+
+        [Test]
+        public void ResizingTheDockedPanelStartsFromItsShownSize()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            AsScreen(panel.PanelRect, new Vector2(1920f, 1080f));
+            var grip = panel.PanelRect.Find("ResizeGrip").GetComponent<KhrPanelDrag>();
+            grip.OnDrag(new PointerEventData(null) { delta = new Vector2(-40f, 40f) });
+            AssertRect(new Rect(1390f, 10f, 520f, 1020f), ScreenRect(panel.PanelRect, 1080f));
+        }
+
+        [Test]
+        public void ResizingTheDockedPanelKeepsItsGripOnScreen()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            AsScreen(panel.PanelRect, new Vector2(1920f, 1080f));
+            panel.DockRight(490f);
+            var grip = panel.PanelRect.Find("ResizeGrip").GetComponent<KhrPanelDrag>();
+            grip.OnDrag(new PointerEventData(null) { delta = new Vector2(0f, -1000f) });
+            AssertRect(new Rect(1430f, 490f, 480f, 590f), ScreenRect(panel.PanelRect, 1080f));
+        }
+
+        [Test]
+        public void AfterTheScreenGrowsTheLastOpenedToolStillReachesTheTop()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            panel.SelectSubject(Subject());
+            AsScreen(panel.PanelRect, new Vector2(1920f, 1080f));
+            panel.DockRight(490f);
+            panel.SetOpen(DebugTool.Writers, true);
+            panel.SetVisible(true, true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(panel.PanelRect);
+            panel.Tick();
+
+            AsScreen(panel.PanelRect, new Vector2(1920f, 1304f));
+            LayoutRebuilder.ForceRebuildLayoutImmediate(panel.PanelRect);
+            panel.Tick();
+            var scroll = panel.PanelRect.Find("ScrollView").GetComponent<ScrollRect>();
+            var viewport = scroll.viewport != null ? scroll.viewport : (RectTransform)scroll.transform;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(scroll.content);
+            scroll.content.anchoredPosition = new Vector2(0f, Mathf.Max(0f, scroll.content.rect.height - viewport.rect.height));
+            Assert.LessOrEqual(panel.SectionOffsetFromViewportTop(DebugTool.Writers), PanelScroll.Margin + 2f,
+                "scrolled to the end of the taller viewport, the section still reaches its top");
+        }
+
+        [TestCase(1080f)]
+        [TestCase(1304f)]
+        public void TheLastOpenedToolReachesTheViewportTopBelowACameraPanel(float height)
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            panel.SelectSubject(Subject());
+            AsScreen(panel.PanelRect, new Vector2(1920f, height));
+            panel.DockRight(490f);
+            panel.SetOpen(DebugTool.Writers, true);
+            panel.SetVisible(true, true);
+            LayoutRebuilder.ForceRebuildLayoutImmediate(panel.PanelRect);
+            panel.Tick();
+            Assert.That(panel.SectionOffsetFromViewportTop(DebugTool.Writers), Is.InRange(0f, PanelScroll.Margin + 2f));
         }
 
         [Test]

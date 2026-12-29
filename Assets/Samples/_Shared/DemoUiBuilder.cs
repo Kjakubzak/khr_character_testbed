@@ -21,6 +21,9 @@ namespace Samples.Shared
         /// <summary>The root panel RectTransform (top-left by default); expose it so callers can re-dock the panel.</summary>
         public RectTransform Panel { get; private set; }
 
+        /// <summary>The size of a panel created without one: every scene's own panel, top-left.</summary>
+        public static readonly Vector2 DefaultPanelSize = new Vector2(340f, 480f);
+
         private DefaultControls.Resources _res;
 
         private const int FontSize = SemanticDebugStyle.Panel.FontSize;
@@ -63,7 +66,7 @@ namespace Samples.Shared
         {
             var go = new GameObject("DemoUI");
             var builder = go.AddComponent<DemoUiBuilder>();
-            builder.Build(title, panelSize == default ? new Vector2(340f, 480f) : panelSize);
+            builder.Build(title, panelSize == default ? DefaultPanelSize : panelSize);
             return builder;
         }
 
@@ -294,10 +297,11 @@ namespace Samples.Shared
             }
 
             // Every dropdown Text (caption + the inactive popup item template) needs a valid font and
-            // NO horizontal clipping — the default template wraps and truncates, which on a narrow
-            // control shows blank/clipped text. Force overflow so the full "Source: filename" entry
-            // stays legible. The theme gives them the light panel text colour.
+            // must not wrap or truncate — the default template does, which on a narrow control shows
+            // blank text. Force overflow; a long caption is cut by a mask before the arrow instead.
+            // The theme gives them the light panel text colour.
             KhrDebugTheme.StyleDropdown(dropdown);
+            KhrDebugTheme.ClipCaption(dropdown);
             foreach (var t in go.GetComponentsInChildren<Text>(true))
             {
                 t.font = UiFont();
