@@ -123,7 +123,7 @@ namespace KhrCharacterDebug
         public override DebugTool Tool => DebugTool.ExpressionTable;
         public override string Title => "Expression table";
         public override string WhatThisIs =>
-            "Each file entry, what Unity bound it to and its live drivers. u is the host's input, v is u after suppression, t = v·T samples the animation. Not a mapping editor.";
+            "Shows each file entry, its Unity binding and its live drivers. u is the host's input. v is u after suppression. t = v·T is the animation sample time. It is not a mapping editor.";
         public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.SpecCalc, DebugClass.Derived, DebugClass.Policy };
 
         private const float RowHeight = 46f;
@@ -174,12 +174,12 @@ namespace KhrCharacterDebug
                     ? "direct native weights" : "mapped set " + _src.Controller.SelectedInputMappingSet) + " (direct and mapped exclude each other)");
                 var weight = _src.Controller.Bindings?.FirstOrDefault(b => b.MorphFrameWeights != null && b.MorphFrameWeights.Length > 0);
                 if (weight != null)
-                    ClassRow(body, DebugClass.Derived, $"Blendshape #j is morph target j; frame weight {weight.MorphFrameWeights[0].ToString("0.###", CultureInfo.InvariantCulture)} (UnityGLTF import option)");
+                    ClassRow(body, DebugClass.Derived, $"Blendshape #j is morph target j. Frame weight {weight.MorphFrameWeights[0].ToString("0.###", CultureInfo.InvariantCulture)} (UnityGLTF import option)");
                 Note(body, SemanticDebugStyle.BarLegend);
             }
             else
             {
-                ClassRow(body, DebugClass.Policy, "Passive: no expression writer, so only FILE and SPEC-CALC values are shown");
+                ClassRow(body, DebugClass.Policy, "Passive: no expression writer. The table shows only FILE and SPEC-CALC values.");
             }
 
             var controls = KhrDebugPanel.Row(body, "Filter", 6f);
@@ -433,7 +433,7 @@ namespace KhrCharacterDebug
         public override DebugTool Tool => DebugTool.SuppressionGraph;
         public override string Title => "Suppression graph";
         public override string WhatThisIs =>
-            "Which entries attenuate which, and by how much right now. It shows the spec's maths on the current u; it is not an editor.";
+            "Shows which entries attenuate which, and by how much now. It applies the spec formula to the current u. It is not an editor.";
         public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.SpecCalc };
 
         private const float RowHeight = 24f;
@@ -479,10 +479,10 @@ namespace KhrCharacterDebug
                 _formulas[target] = ClassRow(block, DebugClass.SpecCalc, string.Empty);
                 _termTexts[target] = Note(block, string.Empty);
                 foreach (var edge in _edges.Where(e => e.Target == target && SuppressionMath.IgnoredThreshold(e)))
-                    ClassRow(block, DebugClass.Absent, $"WARNING {SuppressionMath.IgnoredThresholdCode}: [{edge.Source}] authors a threshold on a blend, which has no effect");
+                    ClassRow(block, DebugClass.Absent, $"WARNING {SuppressionMath.IgnoredThresholdCode}: [{edge.Source}] sets a threshold on a blend. The threshold has no effect.");
             }
-            Note(body, "Every term reads u, never v (SU:67). block counts only when u is strictly above its threshold. " +
-                       "The sum is clamped once, not each term. Custom types add 0 (SU:86-108, 116).");
+            Note(body, "Each term reads u, not v (SU:67). A block term counts only when u is strictly above its threshold. " +
+                       "The clamp applies once, to the sum. Custom types add 0 (SU:86-108, 116).");
             LiveRefresh();
         }
 
@@ -536,8 +536,8 @@ namespace KhrCharacterDebug
             var evaluated = SuppressionMath.Evaluate(u, _edges);
             if (_inputs != null)
                 _inputs.text = _src.Live
-                    ? "u comes from the ExpressionController snapshot (this sample's input)"
-                    : "u = 0 everywhere: nothing drives this subject, so the graph is static";
+                    ? "u comes from the ExpressionController snapshot (this app's input)"
+                    : "u = 0 everywhere. Nothing drives this subject, so the graph is static";
             foreach (var pair in evaluated)
             {
                 if (_formulas.TryGetValue(pair.Key, out var formula)) formula.text = pair.Value.Formula();

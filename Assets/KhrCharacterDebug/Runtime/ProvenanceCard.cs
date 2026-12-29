@@ -87,7 +87,7 @@ namespace KhrCharacterDebug
                         {
                             Cause = DegradedCause.MissingNode,
                             Class = DebugClass.Violation,
-                            Text = $"role '{role.Role}' in '{set.Set}' {what}: node is a required index into nodes (SK:63); an invalid index is a core glTF error",
+                            Text = $"role '{role.Role}' in '{set.Set}' {what}. node is a required index into nodes (SK:63). An invalid index is a core glTF error",
                         });
                     }
             if (unity == null || !unity.HasSkeletonMap) return result;
@@ -104,7 +104,7 @@ namespace KhrCharacterDebug
                 {
                     Cause = DegradedCause.HumanoidRoleMissing,
                     Class = DebugClass.Warning,
-                    Text = $"Unity Humanoid adapter needs {string.Join(", ", unity.MissingRequiredRoles)}; the spec requires no role (SK:68)",
+                    Text = $"Unity Humanoid adapter needs {string.Join(", ", unity.MissingRequiredRoles)}. The spec requires no role (SK:68)",
                 });
             if (!unity.MappingReportValid && !missingNode)
                 result.Add(new DegradedExplanation
@@ -125,7 +125,7 @@ namespace KhrCharacterDebug
     public static partial class ProvenanceCard
     {
         public const string WhatThisIs =
-            "What the file declares, what Unity built from it and what this sample chose. It is not a validator.";
+            "Shows the file data, what Unity made from it and what this app chose. It does not validate the file.";
 
         /// <param name="sourceError">Why a supplied source gave no facts; shown instead of "not supplied".</param>
         /// <param name="degradedCauses">False for the expanded card, whose why chains carry the causes.</param>
@@ -147,7 +147,7 @@ namespace KhrCharacterDebug
             else
             {
                 rows.Add(new CardRow(CardColumn.File, DebugClass.File,
-                    "File: " + (file.FileName ?? "(imported from memory; no file name)")));
+                    "File: " + (file.FileName ?? "(imported from memory, no file name)")));
                 if (file.Listed)
                     rows.Add(new CardRow(CardColumn.File, DebugClass.File,
                         "KHR_character in extensionsUsed: listing-only designation (CH:37)"));
@@ -177,10 +177,10 @@ namespace KhrCharacterDebug
 
             if (!unity.HasHub)
                 rows.Add(new CardRow(CardColumn.Unity, DebugClass.Derived,
-                    "No KhrCharacter hub: UnityGLTF adds one only for a designated file; hint components still work"));
+                    "No KhrCharacter hub. UnityGLTF adds a hub only for a designated file. Hint components work without it."));
             else if (file != null && file.LegacyObject && !file.Listed)
                 rows.Add(new CardRow(CardColumn.Unity, DebugClass.Derived,
-                    "UnityGLTF accepts a legacy root object as the designation (lenient; not spec)"));
+                    "UnityGLTF accepts a legacy root object as the designation (lenient, not spec)"));
             foreach (var (capability, status) in unity.Capabilities)
             {
                 rows.Add(new CardRow(CardColumn.Unity, DebugClass.Derived, $"{capability}: {status}"));
@@ -201,7 +201,7 @@ namespace KhrCharacterDebug
             rows.Add(new CardRow(CardColumn.Policy, DebugClass.Policy, "Host policy: " + DescribeHostPolicy(policy.HostPolicy)));
             if (policy.HostPolicy == null && policy.HasExpressionController)
                 rows.Add(new CardRow(CardColumn.Policy, DebugClass.Policy,
-                    "An ExpressionController is attached, so expression results are written to the scene"));
+                    "An ExpressionController is attached. It writes the expression results to the scene."));
             if (!string.IsNullOrEmpty(policy.Rig))
                 rows.Add(new CardRow(CardColumn.Policy, DebugClass.Policy, "Rig import: " + policy.Rig));
             rows.Add(new CardRow(CardColumn.Policy, DebugClass.Policy,
@@ -251,7 +251,7 @@ namespace KhrCharacterDebug
             var rows = new List<CardRow>();
             if (unity != null)
                 foreach (var role in unity.MissingRequiredRoles)
-                    rows.Add(new CardRow(CardColumn.Unity, DebugClass.Warning, $"Unity Humanoid adapter needs {role}; the spec requires no role (SK:68)"));
+                    rows.Add(new CardRow(CardColumn.Unity, DebugClass.Warning, $"Unity Humanoid adapter needs {role}. The spec requires no role (SK:68)"));
             foreach (var cause in DegradedCauses.Explain(file, null))
                 rows.Add(new CardRow(CardColumn.File, cause.Class, cause.Text));
             if (rows.Count == 0) rows.Add(new CardRow(CardColumn.Unity, DebugClass.Derived, "missing roles: none"));
@@ -293,7 +293,7 @@ namespace KhrCharacterDebug
             if (status != "Active") return "UnityGLTF built neither an ExpressionResponseSet nor an ExpressionController";
             if (unity.HasResponseSet && unity.HasExpressionController) return "UnityGLTF built the ExpressionResponseSet and an ExpressionController";
             if (unity.HasResponseSet) return "UnityGLTF built the ExpressionResponseSet";
-            if (unity.HasExpressionController) return "UnityGLTF built no ExpressionResponseSet; the ExpressionController alone makes this Active";
+            if (unity.HasExpressionController) return "UnityGLTF built no ExpressionResponseSet. The ExpressionController alone makes this Active";
             return "UnityGLTF reports Active without either component it builds for this";
         }
 
@@ -337,7 +337,7 @@ namespace KhrCharacterDebug
             if (!file.ExtensionsUsed.Contains(extension))
                 return new CardRow(CardColumn.File, DebugClass.File,
                     capability == "Character" && file.LegacyObject
-                        ? "from the file: KHR_character is not in extensionsUsed; a legacy root object is present (CH:39)"
+                        ? "from the file: KHR_character is not in extensionsUsed. A legacy root object is present (CH:39)"
                         : $"from the file: {extension} is not in extensionsUsed");
             return new CardRow(CardColumn.File, DebugClass.File, $"from the file: {extension} in extensionsUsed{Detail(capability, extension, file)}");
         }
@@ -366,7 +366,7 @@ namespace KhrCharacterDebug
                 case "Passive": return "Passive: no expression writer installed (other writers: D7)";
                 case "LegacyController": return "LegacyController: the Unity ExpressionController writes the scene";
                 case "LegacyControllerWithAutoPlaySuppression":
-                    return "LegacyControllerWithAutoPlaySuppression: the controller writes the scene and the importer stops expression and pose clips auto-playing";
+                    return "LegacyControllerWithAutoPlaySuppression: the controller writes the scene. The importer stops the auto-play of expression and pose clips.";
                 default: return "not reported by the importing app";
             }
         }

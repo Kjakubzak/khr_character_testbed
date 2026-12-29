@@ -27,11 +27,11 @@ namespace KhrCharacterDebug
                     Text = "file has no camera: the hint gives no projection (CAM:60)" };
             if (!hintCamera.HasValue)
                 return new CameraAudit { Kind = CameraAuditKind.NodeCameraOnly, Class = DebugClass.File,
-                    Text = $"no camera in the hint; node.camera {nodeCamera.Value} gives no projection (CAM:60); camera {nodeCamera.Value} is ordinary core content" };
+                    Text = $"no camera in the hint. node.camera {nodeCamera.Value} gives no projection (CAM:60). Camera {nodeCamera.Value} is ordinary core content" };
             if (hintCamera == nodeCamera)
                 return new CameraAudit { Kind = CameraAuditKind.OwnNodeCamera, Class = DebugClass.File,
                     Text = $"hint camera = this node's own node.camera {hintCamera.Value}: valid, projection only (CAM:62,64)" +
-                           (projectionBound ? "; bound by UnityGLTF" : "; not bound by the importer") };
+                           (projectionBound ? ". Bound by UnityGLTF" : ". Not bound by the importer") };
             return projectionBound
                 ? new CameraAudit { Kind = CameraAuditKind.Bound, Class = DebugClass.Derived,
                     Text = $"file camera {hintCamera.Value}, bound by UnityGLTF" }
@@ -47,9 +47,9 @@ namespace KhrCharacterDebug
             if (hint.CameraToken != null && !ValidIndex(hint.Camera, cameraCount))
                 rows.Add(Violation($"hint camera {hint.CameraToken} is not a valid index into cameras ({cameraCount}) (CAM:60)"));
             if (hint.TargetNodeToken != null && !ValidIndex(hint.TargetNode, nodeCount))
-                rows.Add(Violation($"targetNode {hint.TargetNodeToken} is not a valid index into nodes ({nodeCount}); no subject point (CAM:68)"));
+                rows.Add(Violation($"targetNode {hint.TargetNodeToken} is not a valid index into nodes ({nodeCount}). No subject point (CAM:68)"));
             else if (hint.TargetNodeToken != null && hint.TargetNode == hint.Node)
-                rows.Add(Violation($"targetNode {hint.TargetNode} is the hint's own node; no subject point (CAM:68)"));
+                rows.Add(Violation($"targetNode {hint.TargetNode} is the hint's own node. No subject point (CAM:68)"));
             return rows;
         }
 

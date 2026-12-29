@@ -21,7 +21,7 @@ namespace KhrCharacterDebug
         public override DebugTool Tool => DebugTool.CameraHints;
         public override string Title => "Camera hints";
         public override string WhatThisIs =>
-            "Where each hint puts a camera and which lens the file gives it, next to the camera this app actually uses. Hints advise; they never move the camera.";
+            "Shows where each hint puts a camera and the lens from the file, next to the camera this app uses. A hint does not move the camera.";
         public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.Derived, DebugClass.Policy };
 
         private KhrCharacterSemanticDebug _owner;
@@ -43,7 +43,7 @@ namespace KhrCharacterDebug
             }
             else if (hints == null)
             {
-                ClassRow(body, DebugClass.Absent, "No source JSON: showing UnityGLTF's hint list only");
+                ClassRow(body, DebugClass.Absent, "No source JSON: UnityGLTF's hint list only");
                 foreach (var hint in set.Hints)
                     ClassRow(body, DebugClass.Derived, $"node {hint.NodeIndex} · role {hint.Role} · " + (hint.Projection != null ? "projection bound" : "no projection bound"));
             }
@@ -72,7 +72,7 @@ namespace KhrCharacterDebug
                     }
                     if (CameraHintAudit.ValidIndex(fact.TargetNode, file.NodeCount) && fact.TargetNode != fact.Node)
                         ClassRow(block, DebugClass.SpecCalc,
-                            $"subject point; does not orient the camera (CAM:68-72): node {fact.TargetNode} \"{file.NodeName(fact.TargetNode.Value)}\"");
+                            $"subject point: node {fact.TargetNode} \"{file.NodeName(fact.TargetNode.Value)}\". It does not orient the camera (CAM:68-72).");
                     if (validCamera)
                     {
                         var camera = file.Camera(fact.Camera.Value);
@@ -123,7 +123,7 @@ namespace KhrCharacterDebug
                     : $"Main Camera lens: perspective, fov {cam.fieldOfView.ToString("0.0", CultureInfo.InvariantCulture)}°") +
                   (LookingThrough(cam) ? " (the view shows this camera, so its frustum is not drawn)" : string.Empty);
             _viewMatrixRow.text = cam != null && ViewMatrixOverridden(cam)
-                ? "Main Camera's view matrix is set directly, so aiming its Transform has no visible effect"
+                ? "Main Camera's view matrix is set directly. Changes to its Transform have no visible effect."
                 : "Main Camera follows its Transform";
         }
 
@@ -231,7 +231,7 @@ namespace KhrCharacterDebug
         public override DebugTool Tool => DebugTool.Gaze;
         public override string Title => "Look-at markers and gaze";
         public override string WhatThisIs =>
-            "Where the file marks points of interest, and what the Unity gaze adapter is doing. The two are not linked by the spec.";
+            "Shows the points of interest that the file marks, and what the Unity gaze adapter does. The spec does not link the two.";
         public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.Derived, DebugClass.Policy };
 
         /// <summary>A scene note: show the file's markers only, without the gaze adapter.</summary>
@@ -255,7 +255,7 @@ namespace KhrCharacterDebug
             {
                 foreach (var marker in markers)
                     ClassRow(body, DebugClass.File, $"marker node {marker.Node} \"{marker.NodeName}\"" + (marker.Hint != null ? $" · hint {marker.Hint}" : string.Empty));
-                Note(body, "A passive positional marker with no side effects (LA:23): its rotation and scale carry no meaning (LA:47-53), and it does not move the eyes or the head (LA:25).");
+                Note(body, "A marker is a passive position with no side effects (LA:23). Its rotation and scale have no meaning (LA:47-53). It does not move the eyes or the head (LA:25).");
             }
             else if (set != null && set.Targets.Count > 0)
             {
@@ -281,7 +281,7 @@ namespace KhrCharacterDebug
             var chips = KhrDebugPanel.Row(body, "GazeBadges", 4f);
             KhrDebugTheme.Chip(chips, DebugClass.Derived);
             KhrDebugTheme.Chip(chips, DebugClass.Policy);
-            KhrDebugTheme.WrappingLabel(chips, "UNITY adapter (GazeSolver), configured by this app; not spec", SemanticDebugStyle.Panel.FontSize, DebugColors.Unity);
+            KhrDebugTheme.WrappingLabel(chips, "UNITY adapter (GazeSolver), configured by this app, not spec", SemanticDebugStyle.Panel.FontSize, DebugColors.Unity);
             ClassRow(body, DebugClass.Policy, $"mode {_gaze.Mode}, weight {_gaze.Weight.ToString("0.00", CultureInfo.InvariantCulture)}, 90° saturation");
             _levelWarning = ClassRow(body, DebugClass.Warning, string.Empty);
             _levelWarning.transform.parent.gameObject.SetActive(false);
@@ -291,7 +291,7 @@ namespace KhrCharacterDebug
             else if (_controller != null) names.AddRange(_controller.Expressions.Select(h => h.Name));
             foreach (var wire in GazeMath.Wiring(new[] { _gaze.LookLeft, _gaze.LookRight, _gaze.LookUp, _gaze.LookDown }, names))
                 _wires.Add((wire, ClassRow(body, wire.Index >= 0 ? DebugClass.Derived : DebugClass.Warning, wire.Text)));
-            Note(body, "A name that resolves to no expression is skipped silently by the adapter, so it is listed here.");
+            Note(body, "The adapter silently skips a name with no matching expression, so this list shows it.");
             LiveRefresh();
         }
 
@@ -376,7 +376,7 @@ namespace KhrCharacterDebug
             var row = _levelWarning.transform.parent.gameObject;
             if (row.activeSelf != warn) row.SetActive(warn);
             if (!warn) return;
-            string text = $"gaze frame is the head bone \"{frame.name}\", which is not level with the character: GazeSolver measures yaw and pitch on its axes, so the look outputs do not follow the target direction";
+            string text = $"The gaze frame is the head bone \"{frame.name}\". It is not level with the character. GazeSolver measures yaw and pitch on its axes, so the look outputs do not follow the target direction.";
             if (_levelWarning.text != text) _levelWarning.text = text;
         }
 
