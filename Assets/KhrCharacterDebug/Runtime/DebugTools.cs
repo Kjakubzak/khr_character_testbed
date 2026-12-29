@@ -18,6 +18,6 @@ namespace KhrCharacterDebug
     {
         /// <summary>The n/a line an open tool shows while the scene has no subject, with the host's hint if any.</summary>
         public static string NoSubject(string hint) =>
-            string.IsNullOrEmpty(hint) ? "No subject loaded" : "No subject loaded — " + hint;
+            string.IsNullOrEmpty(hint) ? "No subject loaded" : "No subject loaded: " + hint;
     }
 }

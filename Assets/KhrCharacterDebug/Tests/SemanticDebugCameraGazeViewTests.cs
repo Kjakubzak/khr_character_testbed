@@ -98,7 +98,7 @@ namespace KhrCharacterDebug.Tests
             var texts = Texts(debug);
             Assert.IsTrue(texts.Any(t => t.Contains("Portrait") && t.Contains("portrait")), "display name and role from the file");
             Assert.IsTrue(texts.Any(t => t.StartsWith("file has no camera")));
-            Assert.IsTrue(texts.Any(t => t.Contains("subject point; does not orient the camera")));
+            Assert.IsTrue(texts.Any(t => t.Contains("It does not orient the camera")));
             Assert.IsTrue(texts.Any(t => t.Contains("kept its own projection")));
             Assert.IsTrue(debug.ShowFrusta, "opening the tool turns its overlay on");
             Assert.Greater(debug.Panel.Draw.LinesDrawn, 0, "hint ray and subject line");
