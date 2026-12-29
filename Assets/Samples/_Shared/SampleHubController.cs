@@ -32,7 +32,7 @@ namespace Samples.Shared
             ui.AddSection("Semantic debug");
             ui.AddToggle("Semantic debug tools", on => SemanticDebugMode.Enabled = on, SemanticDebugMode.Enabled);
             ui.AddChipRow(new[] { DebugClass.File, DebugClass.SpecCalc, DebugClass.Derived, DebugClass.Policy, DebugClass.Violation });
-            ui.AddLabel("In the file · spec formula · made by Unity · chosen by this sample · breaks a spec MUST. " +
+            ui.AddLabel("In the file · spec formula · made by Unity · chosen by this app · does not obey a spec MUST. " +
                         "Tab opens the Debug panel in a demo, also when the switch is off. H hides it with the rest of the UI.");
 
             ui.AddSection("Demos");
