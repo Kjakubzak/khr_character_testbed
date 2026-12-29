@@ -56,13 +56,26 @@ namespace KhrCharacterDebug
             }
 
             var p = _panel.pivot;
-            var size = _panel.sizeDelta;
+            // The shown size, not sizeDelta: on a stretched axis (a docked column) sizeDelta is relative to the screen.
+            var size = _panel.rect.size;
             size.x += p.x < 0.5f ? delta.x : -delta.x;
             size.y += p.y < 0.5f ? delta.y : -delta.y;
-            Vector2 max = new Vector2(Screen.width, Screen.height) / scale;
+            Vector2 max = _canvas != null ? Room((RectTransform)_canvas.rootCanvas.transform, p.y < 0.5f)
+                : new Vector2(Screen.width, Screen.height) / scale;
             size.x = Mathf.Clamp(size.x, MinSize.x, Mathf.Max(MinSize.x, max.x));
             size.y = Mathf.Clamp(size.y, MinSize.y, Mathf.Max(MinSize.y, max.y));
-            _panel.sizeDelta = size;
+            _panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, size.x);
+            _panel.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, size.y);
+        }
+
+        // The panel grows away from its pivot edge, so its height may only use the room on that side: the grip stays on
+        // the screen.
+        private Vector2 Room(RectTransform screen, bool growsUp)
+        {
+            var corners = new Vector3[4];
+            _panel.GetWorldCorners(corners);
+            float bottom = screen.InverseTransformPoint(corners[0]).y, top = screen.InverseTransformPoint(corners[1]).y;
+            return new Vector2(screen.rect.width, growsUp ? screen.rect.yMax - bottom : top - screen.rect.yMin);
         }
 
         // Screen-space-overlay world corners are screen pixels. Keep the top edge (the title) on screen and at least
