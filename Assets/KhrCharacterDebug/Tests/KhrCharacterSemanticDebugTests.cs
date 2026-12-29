@@ -230,7 +230,7 @@ namespace KhrCharacterDebug.Tests
             yield return null;
             var texts = Texts(debug);
             Assert.IsTrue(texts.Any(t => t == "hint camera 4 is not a valid index into cameras (0) (CAM:60)"));
-            Assert.IsTrue(texts.Any(t => t == "targetNode 0 is the hint's own node; no subject point (CAM:68)"));
+            Assert.IsTrue(texts.Any(t => t == "targetNode 0 is the hint's own node. No subject point (CAM:68)"));
             Assert.IsFalse(texts.Any(t => t.StartsWith("Apply this file projection")), "no lens to apply");
         }
 

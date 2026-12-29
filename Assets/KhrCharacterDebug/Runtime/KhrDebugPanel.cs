@@ -572,7 +572,7 @@ namespace KhrCharacterDebug
                 LogViewFailure(tool, "build", e);
                 KhrDebugView.ClearBody(Body(section));
                 KhrDebugView.ClassRow(Body(section), DebugClass.Warning,
-                    $"This view failed to build ({e.GetType().Name}; details in the Console). The other views still work.");
+                    $"This view failed to build ({e.GetType().Name}). The Console has the details. The other views still work.");
             }
             _built[tool] = (view, section);
         }
@@ -581,7 +581,7 @@ namespace KhrCharacterDebug
         private void OpenNoSubjectSection(DebugTool tool, string title)
         {
             var section = tool == DebugTool.Provenance
-                ? Section("No subject", "Nothing in this scene carries a UnityGLTF KhrCharacter hub or hint set yet.", null)
+                ? Section("No subject", "No object in this scene has a UnityGLTF KhrCharacter hub or hint set yet.", null)
                 : Section(title, null, null);
             section.SetSiblingIndex(_built.Keys.Count(t => t < tool));
             if (tool != DebugTool.Provenance)

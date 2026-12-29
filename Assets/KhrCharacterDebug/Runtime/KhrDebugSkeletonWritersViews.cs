@@ -49,7 +49,7 @@ namespace KhrCharacterDebug
         public override DebugTool Tool => DebugTool.SkeletonRoles;
         public override string Title => "Skeleton roles";
         public override string WhatThisIs =>
-            "Which node the file gives each role, and which of them Unity's optional Humanoid adapter uses. The spec requires no role.";
+            "Shows the file node for each role and the roles that Unity's optional Humanoid adapter uses. The spec requires no role.";
         public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.Derived };
 
         private const float RoleColumnWidth = 200f;
@@ -68,7 +68,7 @@ namespace KhrCharacterDebug
             ClassRow(body, DebugClass.Derived, SkeletonRoles.SelectionLine(result?.SelectedRig));
             ClassRow(body, DebugClass.Derived, unity.AvatarBuilt ? "Unity Humanoid Avatar: built" : "Unity Humanoid Avatar: not built");
             foreach (var role in unity.MissingRequiredRoles)
-                ClassRow(body, DebugClass.Warning, $"Unity Humanoid adapter needs {role}; the spec requires no role (SK:68)");
+                ClassRow(body, DebugClass.Warning, $"Unity Humanoid adapter needs {role}. The spec requires no role (SK:68)");
             foreach (var message in KhrDebugLog.Recent.Where(m => m.Contains("Humanoid") && !m.Contains("adapter health")).Distinct().Take(3))
                 ClassRow(body, DebugClass.Warning, "UnityGLTF says " + message.Substring("[KHR_character]".Length).Trim());
             if (file == null)
@@ -85,7 +85,7 @@ namespace KhrCharacterDebug
                 if (missingOnly)
                 {
                     rows = rows.Where(r => !r.Selected && !r.Excluded).ToList();
-                    Note(body, $"missing roles only: {rows.Count} of {set.Roles.Count} roles are not used by the Humanoid adapter");
+                    Note(body, $"missing roles only: the Humanoid adapter does not use {rows.Count} of {set.Roles.Count} roles");
                 }
                 foreach (var row in rows)
                 {
@@ -139,7 +139,7 @@ namespace KhrCharacterDebug
         public override DebugTool Tool => DebugTool.Writers;
         public override string Title => "Writers and auto-play";
         public override string WhatThisIs =>
-            "What moves this subject each frame and who decided it. Playback is the app's business, not the extension's.";
+            "Shows what moves this subject each frame and who chose it. The extension leaves playback to the app.";
         public override DebugClass[] Badges => new[] { DebugClass.Derived, DebugClass.Policy };
 
         private GameObject _subject;

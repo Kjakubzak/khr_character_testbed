@@ -204,8 +204,8 @@ namespace KhrCharacterDebug.Tests
         [TestCase("{\"role\":\"portrait\",\"camera\":-1}", "hint camera -1 is not a valid index into cameras (1) (CAM:60)")]
         [TestCase("{\"role\":\"portrait\",\"camera\":99999999999}", "hint camera 99999999999 is not a valid index into cameras (1) (CAM:60)")]
         [TestCase("{\"role\":\"portrait\",\"camera\":\"0\"}", "hint camera \"0\" is not a valid index into cameras (1) (CAM:60)")]
-        [TestCase("{\"role\":\"portrait\",\"targetNode\":7}", "targetNode 7 is not a valid index into nodes (2); no subject point (CAM:68)")]
-        [TestCase("{\"role\":\"portrait\",\"targetNode\":1}", "targetNode 1 is the hint's own node; no subject point (CAM:68)")]
+        [TestCase("{\"role\":\"portrait\",\"targetNode\":7}", "targetNode 7 is not a valid index into nodes (2). No subject point (CAM:68)")]
+        [TestCase("{\"role\":\"portrait\",\"targetNode\":1}", "targetNode 1 is the hint's own node. No subject point (CAM:68)")]
         public void InvalidHintIndicesAreSpecRows(string hint, string expected)
         {
             var file = HintFile(hint);

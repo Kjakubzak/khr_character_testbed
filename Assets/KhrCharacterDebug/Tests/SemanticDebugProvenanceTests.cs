@@ -51,7 +51,7 @@ namespace KhrCharacterDebug.Tests
             StringAssert.Contains("CH:39,62", violation.Text);
             var lenient = rows.Single(r => r.Column == CardColumn.Unity && r.Text.Contains("legacy root object"));
             Assert.AreEqual(DebugClass.Derived, lenient.Class);
-            StringAssert.Contains("lenient; not spec", lenient.Text);
+            StringAssert.Contains("lenient, not spec", lenient.Text);
         }
 
         [Test]
@@ -183,7 +183,7 @@ namespace KhrCharacterDebug.Tests
             Assert.AreEqual(DegradedCause.HumanoidRoleMissing, cause.Cause);
             Assert.AreEqual(DebugClass.Warning, cause.Class);
             StringAssert.Contains("leftFoot", cause.Text);
-            StringAssert.Contains("the spec requires no role (SK:68)", cause.Text);
+            StringAssert.Contains("The spec requires no role (SK:68)", cause.Text);
         }
 
         [Test]
@@ -306,7 +306,7 @@ namespace KhrCharacterDebug.Tests
             unity.HasSkeletonMap = true;
             unity.MissingRequiredRoles.Add("Spine");
             var rows = ProvenanceCard.MissingRoles(file, unity);
-            Assert.IsTrue(rows.Any(r => r.Class == DebugClass.Warning && r.Text == "Unity Humanoid adapter needs Spine; the spec requires no role (SK:68)"));
+            Assert.IsTrue(rows.Any(r => r.Class == DebugClass.Warning && r.Text == "Unity Humanoid adapter needs Spine. The spec requires no role (SK:68)"));
             Assert.IsTrue(rows.Any(r => r.Class == DebugClass.Violation && r.Text.Contains("'spine'")));
             var clean = ProvenanceCard.MissingRoles(SemanticDebugTestData.Json(HealthFile.Replace("9}", "0}")), Hub(("SkeletonMapping", "Active")));
             Assert.AreEqual("missing roles: none", clean.Single().Text);
@@ -330,7 +330,7 @@ namespace KhrCharacterDebug.Tests
 
         [TestCase(true, true, "UnityGLTF built the ExpressionResponseSet and an ExpressionController")]
         [TestCase(true, false, "UnityGLTF built the ExpressionResponseSet")]
-        [TestCase(false, true, "UnityGLTF built no ExpressionResponseSet; the ExpressionController alone makes this Active")]
+        [TestCase(false, true, "UnityGLTF built no ExpressionResponseSet. The ExpressionController alone makes this Active")]
         public void ExpressionCapabilityCausesNameWhatMadeThemActive(bool responses, bool controller, string expected)
         {
             var unity = Hub(("Expression", "Active"));
