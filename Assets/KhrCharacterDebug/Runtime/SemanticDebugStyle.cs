@@ -8,7 +8,7 @@ namespace KhrCharacterDebug
 
     /// <summary>
     /// C# copy of <c>Shared~/debug-tokens.json</c> (<see cref="Version"/>). Edit the JSON first, then this
-    /// class; a test compares the two. Words carry the meaning; colour and shape are second cues.
+    /// class. A test compares the two. The word gives the meaning. Colour and shape give the same information again.
     /// </summary>
     public static class SemanticDebugStyle
     {
@@ -27,10 +27,10 @@ namespace KhrCharacterDebug
             [DebugClass.SpecCalc] = new ClassToken { Legend = "Spec formula (inputs: ...)", Badge = "SPEC-CALC", Fill = "#0072B2", Text = "#56B4E9", TextOnFill = "#FFFFFF", Shape = "dashed-circle", Line = "dashed", Layer = "spec-calc", Italic = true, FillStyle = "outline" },
             [DebugClass.Derived] = new ClassToken { Legend = "Made by {tool}", Badge = "{TOOL}", Fill = "#CC79A7", Text = "#CC79A7", TextOnFill = "#000000", Shape = "square", Line = "solid", Layer = "derived" },
             [DebugClass.Policy] = new ClassToken { Legend = "Chosen by this app", Badge = "POLICY", Fill = "#E69F00", Text = "#E69F00", TextOnFill = "#000000", Shape = "triangle", Line = "solid", Layer = "policy" },
-            [DebugClass.Violation] = new ClassToken { Legend = "Breaks a spec MUST", Badge = "SPEC", Fill = "#D55E00", Text = "#D55E00", TextOnFill = "#FFFFFF", Shape = "octagon", Line = "solid", Glyph = "✖", AsciiGlyph = "[X]" },
+            [DebugClass.Violation] = new ClassToken { Legend = "Does not obey a spec MUST", Badge = "SPEC", Fill = "#D55E00", Text = "#D55E00", TextOnFill = "#FFFFFF", Shape = "octagon", Line = "solid", Glyph = "✖", AsciiGlyph = "[X]" },
             [DebugClass.Warning] = new ClassToken { Legend = "{tool} says ...", Badge = "{TOOL}", Fill = "#CC79A7", Text = "#CC79A7", TextOnFill = "#000000", Shape = "outlined-square", Line = "solid", Glyph = "⚠", AsciiGlyph = "[!]", FillStyle = "outline" },
-            [DebugClass.Absent] = new ClassToken { Legend = "not in file / ignored", Badge = "n/a", Fill = "#8C8C8C", Text = "#8C8C8C", TextOnFill = "#000000", Shape = "none", Line = "dotted", Italic = true, Glyph = "—", AsciiGlyph = "-" },
-            [DebugClass.Host] = new ClassToken { Legend = "Left to the host by {ref}", Badge = "HOST-DEFINED", Fill = "#999999", Text = "#999999", TextOnFill = "#000000", Shape = "none", Line = "dotted" },
+            [DebugClass.Absent] = new ClassToken { Legend = "Not in the file, or ignored", Badge = "n/a", Fill = "#8C8C8C", Text = "#8C8C8C", TextOnFill = "#000000", Shape = "none", Line = "dotted", Italic = true, Glyph = "—", AsciiGlyph = "-" },
+            [DebugClass.Host] = new ClassToken { Legend = "The host decides ({ref})", Badge = "HOST-DEFINED", Fill = "#999999", Text = "#999999", TextOnFill = "#000000", Shape = "none", Line = "dotted" },
             [DebugClass.Credit] = new ClassToken { Legend = "Credit", Badge = "CREDIT", Fill = "#FFFFFF", Text = "#FFFFFF", TextOnFill = "#000000", Shape = "none", Line = "none" },
         };
 
@@ -38,7 +38,7 @@ namespace KhrCharacterDebug
 
         public const string ToolTag = "UNITY";
         public const string ToolLegend = "Made by Unity";
-        public const string PolicyLegend = "Chosen by this sample";
+        public const string PolicyLegend = "Chosen by this app";
 
         public static class Panel
         {
@@ -58,21 +58,21 @@ namespace KhrCharacterDebug
         }
 
         public const string BarLegend = "outline = u (host input), fill = v (after suppression)";
-        public const string DiagnosticBanner = "Diagnostic view: showing content the hints would hide, on your request";
+        public const string DiagnosticBanner = "Diagnostic view: this shows content that the hints hide. You turned it on.";
 
         public static readonly string[] Rules =
         {
-            "Vermillion only for a broken spec MUST in file data, from a validator report or a check mapped to a cited spec line in a tested table.",
-            "Load failures, incomplete validation, Humanoid Degraded, unbound projections and importer free-text errors are tool warnings (purple), worded '<tool> says ...'.",
-            "Live values change brightness or thickness, never hue.",
-            "Shape means the class everywhere; the feature is carried by the text label.",
-            "Identity is the index; names are labels.",
+            "Use vermillion only for file data that does not obey a spec MUST. The source must be a validator report, or a check that a tested table maps to a cited spec line.",
+            "Load failures, incomplete validation, Humanoid Degraded, unbound projections and free-text importer errors are tool warnings. Show them in purple, worded '<tool> says ...'.",
+            "A live value changes brightness or thickness. It does not change hue.",
+            "A shape always means the same class. The text label names the feature.",
+            "The index identifies an item. A name is only a label.",
             "Display names follow the spec: camera hint label > node.name > role; node visibility hint label > node.name > roles; primitive visibility hint label > roles. Names come from the file.",
-            "Every SPEC-CALC value lists its inputs and who chose them.",
-            "Every section opens with one plain 'what this is / is not' line.",
-            "A diagnostic departure is announced by a banner.",
-            "No absolute paths on screen; file names only.",
-            "If a glyph does not render, use the ASCII tag with the same colour.",
+            "Each SPEC-CALC value lists its inputs and who chose them.",
+            "Each section starts with one plain line that says what it is and what it is not.",
+            "A diagnostic view shows a banner.",
+            "Show file names only. Do not show absolute paths.",
+            "If a glyph does not render, use the ASCII tag in the same colour.",
         };
 
         /// <summary>
