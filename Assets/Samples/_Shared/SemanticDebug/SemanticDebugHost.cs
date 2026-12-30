@@ -23,6 +23,9 @@ namespace Samples.Shared.SemanticDebug
     {
         public const string ObjectName = "SemanticDebugHost";
 
+        /// <summary>The label at an app-placed move handle that the core does not label.</summary>
+        public const string AppTargetLabel = "POLICY: target placed by this app";
+
         // With additive scenes several hosts exist; the first one alone writes the tint, from all of them.
         private static readonly List<SemanticDebugHost> Hosts = new List<SemanticDebugHost>();
 
@@ -41,6 +44,9 @@ namespace Samples.Shared.SemanticDebug
         private bool _gazeWasOn;
         private bool _refitForGaze;
         private (bool Lens, int Centimetres, bool Gaze)? _noteKey;
+        private RuntimeMoveWidget[] _widgets = new RuntimeMoveWidget[0];
+        private GazeSolver[] _gazes = new GazeSolver[0];
+        private float _widgetsFoundAt = float.NegativeInfinity;
 
         /// <summary>True while the View bar's "More" block is open: the framing rect then starts under it.</summary>
         public static bool MoreOpen { get; set; }
@@ -261,7 +267,32 @@ namespace Samples.Shared.SemanticDebug
             foreach (DebugTool tool in System.Enum.GetValues(typeof(DebugTool)))
                 _core.SetAvailability(tool, SceneToolTable.Get(SceneName, tool), SceneToolTable.Note(SceneName, tool));
             _core.HiddenByHost = UiVisibility.IsHidden(UiVisibility.DebugPanel);
+            _core.HostDraw = DrawAppTargets;
             return _core;
+        }
+
+        // While the panel is open, every move handle gets a POLICY label, except a gaze adapter's target: the core's
+        // Look-at overlay labels that one. Samples.Shared cannot name the demo controllers, so it goes by component.
+        private void DrawAppTargets(KhrDebugDraw draw)
+        {
+            if (_core == null || !_core.Shown || _core.HiddenByHost) return;
+            if (Time.unscaledTime >= _widgetsFoundAt + 1f)
+            {
+                _widgetsFoundAt = Time.unscaledTime;
+                _widgets = KhrFind.All<RuntimeMoveWidget>();
+                _gazes = KhrFind.All<GazeSolver>(true);
+            }
+            var color = SemanticDebugStyle.TextColor(DebugClass.Policy);
+            foreach (var widget in _widgets)
+                if (widget != null && widget.gameObject.scene == gameObject.scene && !IsGazeTarget(widget.transform))
+                    draw.Label(widget.transform.position, AppTargetLabel, color);
+        }
+
+        private bool IsGazeTarget(Transform target)
+        {
+            foreach (var gaze in _gazes)
+                if (gaze != null && gaze.Target == target) return true;
+            return false;
         }
     }
 }

@@ -40,6 +40,15 @@ namespace KhrCharacterDebug
         public int LinesDrawn => _usedLines;
         public int LabelsRequested => _pendingLabels.Count;
 
+        /// <summary>The texts of the labels requested since the last <see cref="Begin"/>, placed or not.</summary>
+        public IEnumerable<string> LabelTexts
+        {
+            get
+            {
+                foreach (var label in _pendingLabels) yield return label.Text;
+            }
+        }
+
         public void Begin()
         {
             _usedLines = 0;

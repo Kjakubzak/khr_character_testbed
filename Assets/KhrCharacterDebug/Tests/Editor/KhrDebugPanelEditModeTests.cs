@@ -643,6 +643,27 @@ namespace KhrCharacterDebug.Tests
         }
 
         [Test]
+        public void TheHostDrawHookAddsLabelsBetweenBeginAndEnd()
+        {
+            var owner = Owner();
+            owner.HostDraw = draw => draw.Label(Vector3.zero, "POLICY: target placed by this app", Color.white);
+            var panel = KhrDebugPanel.Create(owner);
+            panel.SetVisible(true, true);
+            panel.Tick();
+            CollectionAssert.Contains(panel.Draw.LabelTexts.ToList(), "POLICY: target placed by this app");
+
+            owner.HostDraw = null;
+            panel.Tick();
+            CollectionAssert.DoesNotContain(panel.Draw.LabelTexts.ToList(), "POLICY: target placed by this app", "Begin clears last frame's labels");
+
+            owner.HostDraw = draw => throw new System.InvalidOperationException("host draw failed");
+            LogAssert.Expect(LogType.Exception, new Regex("host draw failed"));
+            panel.Tick();
+            panel.Tick();
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
         public void VisibilityIsWrittenOnlyWhenItChanges()
         {
             var panel = KhrDebugPanel.Create(Owner());

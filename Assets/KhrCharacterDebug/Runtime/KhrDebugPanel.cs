@@ -237,6 +237,7 @@ namespace KhrCharacterDebug
                 foreach (var tool in Views.Keys)
                     if (Owner.GetAvailability(tool) != ToolAvailability.NotOffered)
                         SafeDraw(tool, ViewFor(tool));
+            SafeHostDraw();
             Draw.End();
             _drewLines = true;
         }
@@ -602,6 +603,14 @@ namespace KhrCharacterDebug
             if (view == null || _failedViews.Contains(view)) return;
             try { view.DrawWorld(Draw, Subject, Owner); }
             catch (Exception e) { _failedViews.Add(view); LogViewFailure(tool, "draw", e); }
+        }
+
+        private void SafeHostDraw()
+        {
+            var hostDraw = Owner != null ? Owner.HostDraw : null;
+            if (hostDraw == null) return;
+            try { hostDraw(Draw); }
+            catch (Exception e) { if (_loggedFailures.Add("host/draw")) Debug.LogException(e); }
         }
 
         private void CloseSection(DebugTool tool)

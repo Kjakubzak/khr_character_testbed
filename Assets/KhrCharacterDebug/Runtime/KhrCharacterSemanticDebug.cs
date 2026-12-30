@@ -118,6 +118,12 @@ namespace KhrCharacterDebug
         /// </summary>
         public string HostViewNote { get; set; }
 
+        /// <summary>
+        /// Called each frame the panel draws, between the views' 3D overlays and the label layout, so a host can add
+        /// its own lines and labels (for example a label at an app-placed target). An exception is logged once.
+        /// </summary>
+        public Action<KhrDebugDraw> HostDraw { get; set; }
+
         public bool Shown { get; private set; }
 
         /// <summary>Raised after Show, Hide or an overlay change.</summary>
