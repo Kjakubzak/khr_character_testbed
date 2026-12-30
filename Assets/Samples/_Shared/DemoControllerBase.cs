@@ -26,7 +26,7 @@ namespace Samples.Shared
         /// <c>DemoUiBuilder.Create</c> so the base can guarantee navigation exists.</summary>
         protected DemoUiBuilder CreatePanel(string title)
         {
-            Ui = DemoUiBuilder.Create(title);
+            Ui = DemoUiBuilder.Create(title, default, this);
             Ui.HubAction = () => BackToHub().GoToHub();
             _backToHubAdded = false;
             StartCoroutine(EnsureBackToHub());

@@ -110,7 +110,7 @@ namespace Samples.Characters
         // minimal panel so the user is never stranded without a Back-to-Hub button (A18).
         private void ShowFailure(string message, BackToHubButton back)
         {
-            var ui = DemoUiBuilder.Create("Expressions");
+            var ui = DemoUiBuilder.Create("Expressions", default, this);
             ui.AddLabel(message);
             CharacterPicker.AddReloadingPicker(ui, GlbPath, _pickNotice);
             ui.AddButton("Back to Hub", back.GoToHub);

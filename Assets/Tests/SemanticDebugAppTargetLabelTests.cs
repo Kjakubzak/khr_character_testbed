@@ -124,7 +124,8 @@ namespace KhrCharacterTestbed.Tests
             var gaze = InScene<GazeSolver>();
             if (gaze == null) Assert.Ignore("GazeAndCamera: no gaze adapter (the character has no expressions here).");
 
-            var add = KhrFind.All<Button>().FirstOrDefault(b => b.GetComponentInChildren<Text>(true)?.text == "Add movable target");
+            var add = _loaded.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Button>(true))
+                .FirstOrDefault(b => b.GetComponentInChildren<Text>(true)?.text == "Add movable target");
             Assert.IsNotNull(add, "the demo panel offers a movable gaze target");
             add.onClick.Invoke();
             Assert.IsNotNull(gaze.Target);

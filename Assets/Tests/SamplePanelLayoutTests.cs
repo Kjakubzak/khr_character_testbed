@@ -29,6 +29,10 @@ namespace KhrCharacterTestbed.Tests
         {
             SemanticDebugMode.ResetForPlaySession();
             _eventSystemsBefore = new HashSet<EventSystem>(KhrFind.All<EventSystem>(true));
+            // The host measures the first panel in its scene, so a panel left here by another test would set the screen.
+            var active = SceneManager.GetActiveScene();
+            foreach (var builder in DemoUiBuilder.Live.ToList())
+                if (builder.gameObject.scene == active) Object.DestroyImmediate(builder.gameObject);
         }
 
         [TearDown]
@@ -94,6 +98,30 @@ namespace KhrCharacterTestbed.Tests
             ((RectTransform)clip).GetWorldCorners(clipCorners);
             ((RectTransform)dropdown.transform.Find("Arrow")).GetWorldCorners(arrowCorners);
             Assert.LessOrEqual(clipCorners[2].x, arrowCorners[0].x, "the clip ends before the arrow starts");
+        }
+
+        [UnityTest]
+        public IEnumerator APanelLivesAndUnloadsWithItsOwnersScene()
+        {
+            var scene = SceneManager.CreateScene("PanelOwnerScene");
+            var owner = new GameObject("Owner");
+            SceneManager.MoveGameObjectToScene(owner, scene);
+            var owned = DemoUiBuilder.Create("Owned", default, owner.transform);
+            var loose = DemoUiBuilder.Create("Loose");
+            _created.Add(loose.gameObject);
+            bool checkedScenes = false;
+            try
+            {
+                Assert.AreEqual(scene, owned.gameObject.scene, "an additively loaded scene's panel is in that scene");
+                Assert.AreEqual(SceneManager.GetActiveScene(), loose.gameObject.scene, "without an owner: the active scene");
+                checkedScenes = true;
+            }
+            finally
+            {
+                if (!checkedScenes) SceneManager.UnloadSceneAsync(scene);
+            }
+            yield return SceneManager.UnloadSceneAsync(scene);
+            Assert.IsTrue(owned == null, "the panel unloads with its owner's scene");
         }
 
         [Test]

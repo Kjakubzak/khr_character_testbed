@@ -49,7 +49,7 @@ namespace Samples.Shared
             _rig = cam != null ? cam.GetComponent<OrbitCameraRig>() : null;
             if (_rig == null) return; // no orbit camera in this scene -> nothing to control
 
-            _ui = DemoUiBuilder.Create("Camera", Size);
+            _ui = DemoUiBuilder.Create("Camera", Size, this);
             _ui.VisibilityId = UiVisibility.CameraPanel;
             _ui.Dock(InterimRect(PanelLayout.Solve(Screen.width / UiScale.Value, Screen.height / UiScale.Value, false)));
 

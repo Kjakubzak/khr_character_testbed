@@ -47,7 +47,7 @@ namespace Samples.Shared
 
         private void Start()
         {
-            var ui = DemoUiBuilder.Create("KHR Character Samples");
+            var ui = DemoUiBuilder.Create("KHR Character Samples", default, this);
             Ui = ui;
             ui.AddLabel("Community example: the Khronos KHR_character / avatar glTF extensions via UnityGLTF.");
 
