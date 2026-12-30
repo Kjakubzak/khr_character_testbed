@@ -26,9 +26,9 @@ namespace Samples.Shared
     }
 
     /// <summary>
-    /// A small line at the bottom of the screen naming the motion dataset of any credited clip that is playing on a
-    /// legacy <see cref="Animation"/>, whether a demo auto-played it or the user picked it. Installed once per play
-    /// session and kept across scene loads.
+    /// A small line at the bottom centre of the free centre naming the motion dataset of any credited clip that is
+    /// playing on a legacy <see cref="Animation"/>, whether a demo auto-played it or the user picked it. It stays
+    /// visible while H hides the panels. Installed once per play session and kept across scene loads.
     /// </summary>
     public sealed class MotionCreditOverlay : MonoBehaviour
     {
@@ -43,6 +43,14 @@ namespace Samples.Shared
         /// <summary>The credit text on screen, or null when none is shown.</summary>
         public static string Current =>
             _instance != null && _instance._strip != null && _instance._strip.activeSelf ? _instance._text.text : null;
+
+        /// <summary>The strip, anchored at the canvas's bottom-left with its pivot at its bottom centre.</summary>
+        public static RectTransform Strip => _instance != null && _instance._strip != null ? (RectTransform)_instance._strip.transform : null;
+
+        /// <summary>The strip's centre in canvas units: under the free centre of the current layout, or at the
+        /// canvas's centre when no sample host has solved one.</summary>
+        public static float StripCentre(PanelRegions? regions, float canvasWidth) =>
+            regions.HasValue && regions.Value.Credit.width > 0f ? regions.Value.Credit.center.x : canvasWidth * 0.5f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install() => Ensure();
@@ -63,8 +71,9 @@ namespace Samples.Shared
             _strip = new GameObject("Strip", typeof(RectTransform), typeof(Image));
             var rt = (RectTransform)_strip.transform;
             rt.SetParent(transform, false);
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0f);
-            rt.anchoredPosition = new Vector2(0f, 6f);
+            rt.anchorMin = rt.anchorMax = Vector2.zero;
+            rt.pivot = new Vector2(0.5f, 0f);
+            Place();
             var bg = _strip.GetComponent<Image>();
             bg.color = new Color(0f, 0f, 0f, 0.55f);
             bg.raycastTarget = false;
@@ -89,8 +98,18 @@ namespace Samples.Shared
             if (_instance == this) _instance = null;
         }
 
+        // Re-centred every frame: the free centre moves when the Debug panel opens or the screen changes.
+        private void Place()
+        {
+            var rt = (RectTransform)_strip.transform;
+            float width = ((RectTransform)transform).rect.width;
+            var position = new Vector2(StripCentre(SemanticDebug.SemanticDebugHost.CurrentRegions, width), PanelLayout.CreditBottom);
+            if (rt.anchoredPosition != position) rt.anchoredPosition = position;
+        }
+
         private void Update()
         {
+            Place();
             if (Time.unscaledTime < _nextPoll) return;
             _nextPoll = Time.unscaledTime + PollSeconds;
 

@@ -7,13 +7,13 @@ using UnityGLTF.KhrCharacter;
 namespace Samples.Shared
 {
     /// <summary>
-    /// Self-building asset-inspection panel, docked bottom-right (or bottom-left, see <see cref="Dock"/>). Lazily
+    /// Self-building asset-inspection panel at the bottom of the left column (see <see cref="InterimRect"/>). Lazily
     /// finds the loaded <see cref="KhrCharacter"/> (controllers load async, so the hub appears after Start) and, on
     /// <see cref="KhrCharacter.WhenReady"/>, lists capability/health, expressions (count + domain breakdown +
     /// vocabularies), skeleton, camera hints, gaze, geometry counts (<see cref="SceneBoundsUtil.Count"/>), and the
     /// source <c>extensionsUsed</c>. Also hosts the Bounds/Skeleton/Wireframe toggles that drive the scene's
     /// <see cref="AssetVisualizer"/>, so the UI and the keyboard share one visualization-state owner. Rebinds on
-    /// character swap; no-ops gracefully when nothing is loaded (e.g. the hub scene). RP-agnostic overlay uGUI.
+    /// character swap; builds nothing on the Hub. RP-agnostic overlay uGUI.
     /// </summary>
     [DisallowMultipleComponent]
     public class AssetInspectionPanel : MonoBehaviour
@@ -28,32 +28,54 @@ namespace Samples.Shared
         private Toggle _boundsToggle;
         private Toggle _skeletonToggle;
         private Toggle _wireToggle;
-        private bool _dockLeft;
-        private float _height = Size.y;
 
         public static readonly Vector2 Size = new Vector2(320f, 420f);
 
+        /// <summary>The docked panel, or null on the Hub (it has no character to inspect).</summary>
         public RectTransform Panel => _ui != null ? _ui.Panel : null;
 
-        /// <summary>Docks the panel in a bottom corner at <paramref name="height"/>; the semantic Debug host moves it to
-        /// the bottom-left while its panel takes the right column, and back afterwards.</summary>
-        public void Dock(bool left, float height)
+        /// <summary>Puts the panel at <paramref name="rect"/> (see <see cref="DemoUiBuilder.Dock"/>).</summary>
+        public void Dock(Rect rect)
         {
-            _dockLeft = left;
-            _height = height;
-            Dock();
+            if (_ui != null) _ui.Dock(rect, fitContent: false);
+        }
+
+        /// <summary>Inspect's height in the left column: two fifths of it, between the smallest panel size and
+        /// <see cref="Size"/>.</summary>
+        public static float InterimHeight(float screenHeight) =>
+            Mathf.Clamp(Mathf.Round((screenHeight - 3f * PanelLayout.Margin) * 0.4f), KhrPanelDrag.MinSize.y, Size.y);
+
+        /// <summary>
+        /// Where the panel goes until the scene panel's Asset tab replaces it: the bottom of the left column, below the
+        /// scene panel; while the left column is a rail, the bottom-left corner of the free centre.
+        /// </summary>
+        public static Rect InterimRect(PanelRegions regions)
+        {
+            float height = InterimHeight(regions.Screen.height);
+            if (regions.LeftRail)
+                return new Rect(regions.FreeCentre.x, regions.Screen.height - PanelLayout.Margin - height, PanelLayout.LeftMinWidth, height);
+            return new Rect(regions.Left.x, regions.Left.yMax - height, regions.Left.width, height);
         }
 
         private void Start()
         {
+            if (InHub()) return;
             _ui = DemoUiBuilder.Create("Inspect", Size);
             _ui.VisibilityId = UiVisibility.InspectPanel;
-            Dock();
+            Dock(InterimRect(PanelLayout.Solve(Screen.width / UiScale.Value, Screen.height / UiScale.Value, false)));
             Rebuild();
+        }
+
+        private bool InHub()
+        {
+            foreach (var root in gameObject.scene.GetRootGameObjects())
+                if (root.GetComponentInChildren<SampleHubController>(true) != null) return true;
+            return false;
         }
 
         private void Update()
         {
+            if (_ui == null) return;
             // Bind on first appearance / swap; data rows fill in on readiness.
             var hub = InspectedHub.Current;
             if (hub != _hub)
@@ -280,14 +302,5 @@ namespace Samples.Shared
             _ui.AddLabel(used != null && used.Count > 0 ? $"used: {string.Join(", ", used)}" : "used: -");
         }
 
-        // The bottom corners are free: the camera panel docks top-right and the scene's panel top-left.
-        private void Dock()
-        {
-            if (_ui == null || _ui.Panel == null) return;
-            var rt = _ui.Panel;
-            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(_dockLeft ? 0f : 1f, 0f);
-            rt.anchoredPosition = new Vector2(_dockLeft ? 10f : -10f, 10f);
-            rt.sizeDelta = new Vector2(Size.x, _height);
-        }
     }
 }

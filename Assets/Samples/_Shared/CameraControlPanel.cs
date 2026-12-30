@@ -1,3 +1,4 @@
+using KhrCharacterDebug;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -48,9 +49,9 @@ namespace Samples.Shared
             _rig = cam != null ? cam.GetComponent<OrbitCameraRig>() : null;
             if (_rig == null) return; // no orbit camera in this scene -> nothing to control
 
-            _ui = DemoUiBuilder.Create("Camera", new Vector2(300f, 470f));
+            _ui = DemoUiBuilder.Create("Camera", Size);
             _ui.VisibilityId = UiVisibility.CameraPanel;
-            DockRight(_ui);
+            _ui.Dock(InterimRect(PanelLayout.Solve(Screen.width / UiScale.Value, Screen.height / UiScale.Value, false)));
 
             _yaw = _ui.AddSlider("Orbit (Yaw)", v => { _rig.Yaw = v; _rig.Apply(); }, -180f, 180f, WrapYaw(_rig.Yaw));
             _pitch = _ui.AddSlider("Pitch", v => { _rig.Pitch = v; _rig.Apply(); }, _rig.MinPitch, _rig.MaxPitch, _rig.Pitch);
@@ -106,14 +107,25 @@ namespace Samples.Shared
 
         private static float WrapYaw(float yaw) => Mathf.Repeat(yaw + 180f, 360f) - 180f;
 
-        private static void DockRight(DemoUiBuilder ui)
+        /// <summary>The panel's size; it fits its rows up to this height.</summary>
+        public static readonly Vector2 Size = new Vector2(300f, 470f);
+
+        /// <summary>Puts the panel at <paramref name="rect"/>, fitted to its rows (see <see cref="DemoUiBuilder.Dock"/>).</summary>
+        public void Dock(Rect rect)
         {
-            if (ui == null || ui.Panel == null) return;
-            var rt = ui.Panel;
-            rt.anchorMin = new Vector2(1f, 1f);
-            rt.anchorMax = new Vector2(1f, 1f);
-            rt.pivot = new Vector2(1f, 1f);
-            rt.anchoredPosition = new Vector2(-10f, -10f);
+            if (_ui != null) _ui.Dock(rect);
+        }
+
+        /// <summary>
+        /// Where the panel goes until the View bar replaces it: the top-right corner of the free centre, beside the
+        /// Debug column while that shows. It may cover a corner of the View bar region, which nothing else uses yet.
+        /// </summary>
+        public static Rect InterimRect(PanelRegions regions)
+        {
+            const float margin = PanelLayout.Margin;
+            float right = regions.HasRight ? regions.Right.xMin - margin : regions.Screen.width - margin;
+            float height = Mathf.Min(Size.y, Mathf.Max(0f, regions.Screen.height - 2f * margin));
+            return new Rect(right - Size.x, margin, Size.x, height);
         }
     }
 }
