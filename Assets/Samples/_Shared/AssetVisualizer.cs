@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using KhrCharacterDebug;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityGLTF.KhrCharacter;
@@ -19,8 +20,21 @@ namespace Samples.Shared
         // 16-point path over the 8 box corners that traces all 12 edges in one polyline (3 edges retraced).
         private static readonly int[] BoxPath = { 0, 1, 2, 3, 0, 4, 5, 6, 7, 4, 5, 1, 2, 6, 7, 3 };
 
-        public Color BoundsColor = new Color(0.2f, 0.9f, 1f, 1f);
-        public Color SkeletonColor = new Color(1f, 0.55f, 0.1f, 1f);
+        // Both overlays draw Unity data (renderer bounds, the SkeletonMap's bones), so both are UNITY. Read-only on
+        // purpose: the scenes store colours under these names, which a serialized field would load.
+
+        /// <summary>The bounds box: the UNITY token colour.</summary>
+        public Color BoundsColor => SemanticDebugStyle.TextColor(DebugClass.Derived);
+
+        /// <summary>The bone lines: the UNITY token colour at a lower alpha than the bounds box.</summary>
+        public Color SkeletonColor
+        {
+            get
+            {
+                var c = SemanticDebugStyle.TextColor(DebugClass.Derived);
+                return new Color(c.r, c.g, c.b, 0.55f);
+            }
+        }
 
         private KhrCharacter _hub;
         private GameObject _characterRoot;

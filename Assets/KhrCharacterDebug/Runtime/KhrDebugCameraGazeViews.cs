@@ -25,16 +25,20 @@ namespace KhrCharacterDebug
         public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.Derived, DebugClass.Policy };
 
         private KhrCharacterSemanticDebug _owner;
+        private FileFacts _file;
+        private GameObject _restore;
         private readonly Dictionary<CameraHint, (bool Ok, Matrix4x4 Frame)> _frames = new Dictionary<CameraHint, (bool, Matrix4x4)>();
         private float _framesTakenAt = float.NegativeInfinity;
         private Text _sampleRow;
         private Text _mainLens;
         private Text _viewMatrixRow;
+        private Text _hostNote;
 
         public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
         {
             _owner = owner;
             var file = KhrSourceJson.FactsFor(subject);
+            _file = file;
             var set = subject.GetComponentInChildren<CameraHintSet>(true);
             var hints = file != null ? file.CameraHints : null;
             if ((hints == null || hints.Count == 0) && (set == null || set.Hints.Count == 0))
@@ -75,15 +79,33 @@ namespace KhrCharacterDebug
                             $"subject point: node {fact.TargetNode} \"{file.NodeName(fact.TargetNode.Value)}\". It does not orient the camera (CAM:68-72).");
                     if (validCamera)
                     {
-                        var camera = file.Camera(fact.Camera.Value);
-                        ActionButton(block, "Apply this file projection to Main Camera (app adaptation)", () => ApplyProjection(camera, owner));
+                        int index = fact.Camera.Value;
+                        var camera = file.Camera(index);
+                        ActionButton(block, CameraHintAudit.UseLensLabel(index), () => ApplyProjection(index, camera, owner));
                     }
                 }
             }
             _sampleRow = ClassRow(body, DebugClass.Policy, string.Empty);
+            if (owner != null)
+                _restore = ActionButton(body, CameraHintAudit.RestoreLensLabel, () =>
+                {
+                    owner.RestoreLens();
+                    SlowRefresh();
+                });
             _mainLens = ClassRow(body, DebugClass.Policy, string.Empty);
             _viewMatrixRow = ClassRow(body, DebugClass.Policy, string.Empty);
+            _hostNote = ClassRow(body, DebugClass.Policy, string.Empty);
             SlowRefresh();
+        }
+
+        /// <summary>Shows <paramref name="note"/> in <paramref name="row"/>, or hides the row while it is empty.</summary>
+        internal static void ShowHostNote(Text row, string note)
+        {
+            if (row == null) return;
+            bool show = !string.IsNullOrEmpty(note);
+            var go = row.transform.parent.gameObject;
+            if (go.activeSelf != show) go.SetActive(show);
+            if (show && row.text != note) row.text = note;
         }
 
         public static GameObject ActionButton(Transform parent, string label, UnityEngine.Events.UnityAction onClick)
@@ -91,32 +113,37 @@ namespace KhrCharacterDebug
             var go = DefaultControls.CreateButton(new DefaultControls.Resources());
             go.transform.SetParent(parent, false);
             go.GetComponentInChildren<Text>(true).text = label;
-            go.AddComponent<LayoutElement>().minHeight = 22f;
+            go.AddComponent<LayoutElement>().minHeight = KhrDebugTheme.ControlHeight;
             var button = go.GetComponent<Button>();
             KhrDebugTheme.StyleButton(button);
-            button.colors = KhrDebugTheme.Block(Color.Lerp(DebugColors.Policy, KhrDebugTheme.Background, 0.55f),
-                Color.Lerp(DebugColors.Policy, KhrDebugTheme.Background, 0.3f), DebugColors.Policy);
-            foreach (var t in go.GetComponentsInChildren<Text>(true)) t.fontSize = SemanticDebugStyle.Panel.FontSizeSmall;
+            foreach (var t in go.GetComponentsInChildren<Text>(true)) t.fontSize = KhrDebugTheme.SmallFontSize;
             button.onClick.AddListener(onClick);
             return go;
         }
 
-        private static void ApplyProjection(CameraFact camera, KhrCharacterSemanticDebug owner)
+        private void ApplyProjection(int index, CameraFact camera, KhrCharacterSemanticDebug owner)
         {
-            var cam = Camera.main;
-            if (cam == null || camera == null) return;
+            if (owner != null) owner.ApplyFileLens(index, camera);
+            else if (Camera.main != null && camera != null) ApplyLens(Camera.main, camera);
+            SlowRefresh();
+        }
+
+        /// <summary>Writes the file camera's projection, near and far planes to <paramref name="cam"/>.</summary>
+        internal static void ApplyLens(Camera cam, CameraFact camera)
+        {
             cam.orthographic = camera.Type == "orthographic";
             if (cam.orthographic) cam.orthographicSize = (float)(camera.Ymag ?? cam.orthographicSize);
             else if (camera.Yfov.HasValue) cam.fieldOfView = (float)(camera.Yfov.Value * Mathf.Rad2Deg);
             if (camera.Znear.HasValue) cam.nearClipPlane = (float)camera.Znear.Value;
             if (camera.Zfar.HasValue) cam.farClipPlane = (float)camera.Zfar.Value;
-            if (owner != null) owner.AppliedFileProjection = true;
         }
 
         public override void SlowRefresh()
         {
             if (_sampleRow == null) return;
-            _sampleRow.text = CameraHintAudit.SampleProjection(_owner != null && _owner.AppliedFileProjection).Text;
+            int? applied = _owner != null && _owner.AppliedFileProjection ? _owner.AppliedFileCamera : null;
+            _sampleRow.text = CameraHintAudit.SampleProjection(applied, applied.HasValue ? CameraHintAudit.CameraName(_file, applied.Value) : null).Text;
+            if (_restore != null && _restore.activeSelf != applied.HasValue) _restore.SetActive(applied.HasValue);
             var cam = Camera.main;
             _mainLens.text = cam == null ? "No Main Camera in this scene"
                 : (cam.orthographic ? $"Main Camera lens: orthographic, size {cam.orthographicSize.ToString("0.000", CultureInfo.InvariantCulture)}"
@@ -125,6 +152,7 @@ namespace KhrCharacterDebug
             _viewMatrixRow.text = cam != null && ViewMatrixOverridden(cam)
                 ? "Main Camera's view matrix is set directly. Changes to its Transform have no visible effect."
                 : "Main Camera follows its Transform";
+            ShowHostNote(_hostNote, _owner != null ? _owner.HostViewNote : null);
         }
 
         private static Camera[] _cameras = new Camera[4];
@@ -238,6 +266,8 @@ namespace KhrCharacterDebug
         public const string MarkerOnlyNote = "marker";
 
         private GameObject _subject;
+        private KhrCharacterSemanticDebug _owner;
+        private Text _hostNote;
         private GazeSolver _gaze;
         private GameObject _gazeSubject;
         private ExpressionController _controller;
@@ -248,6 +278,7 @@ namespace KhrCharacterDebug
         public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
         {
             _subject = subject;
+            _owner = owner;
             var file = KhrSourceJson.FactsFor(subject);
             var markers = file != null ? file.LookAtMarkers : null;
             var set = subject.GetComponentInChildren<LookAtTargetSet>(true);
@@ -283,6 +314,8 @@ namespace KhrCharacterDebug
             KhrDebugTheme.Chip(chips, DebugClass.Policy);
             KhrDebugTheme.WrappingLabel(chips, "UNITY adapter (GazeSolver), configured by this app, not spec", SemanticDebugStyle.Panel.FontSize, DebugColors.Unity);
             ClassRow(body, DebugClass.Policy, $"mode {_gaze.Mode}, weight {_gaze.Weight.ToString("0.00", CultureInfo.InvariantCulture)}, 90° saturation");
+            _hostNote = ClassRow(body, DebugClass.Policy, string.Empty);
+            RefreshHostNote();
             _levelWarning = ClassRow(body, DebugClass.Warning, string.Empty);
             _levelWarning.transform.parent.gameObject.SetActive(false);
             _angles = ClassRow(body, DebugClass.Derived, string.Empty);
@@ -346,6 +379,7 @@ namespace KhrCharacterDebug
         // The app may add or remove its rig constraints after the panel is built.
         public override void SlowRefresh()
         {
+            RefreshHostNote();
             if (_rigRows == null || _subject == null) return;
             _rigLines.Clear();
             WritersView.ReadRigConstraints(_subject, _rigLines);
@@ -354,6 +388,31 @@ namespace KhrCharacterDebug
             _rigKey = key;
             Clear(_rigRows);
             foreach (var line in _rigLines) ClassRow(_rigRows, DebugClass.Policy, line);
+        }
+
+        // The host note is about Main Camera, so it belongs here only while the camera is the gaze target.
+        private void RefreshHostNote()
+        {
+            if (_hostNote == null) return;
+            bool cameraMode = _gaze != null && _gaze.Mode == GazeSolver.LookAtMode.Camera;
+            CameraHintsView.ShowHostNote(_hostNote, cameraMode && _owner != null ? _owner.HostViewNote : null);
+        }
+
+        /// <summary>
+        /// The world anchors <see cref="DrawWorld"/> draws: each look-at marker, then the gaze target when it is a
+        /// scene object. In Camera mode the target is the camera, which is left out.
+        /// </summary>
+        internal static void CollectPoints(GameObject subject, bool markerOnly, List<Vector3> points)
+        {
+            if (subject == null) return;
+            var set = subject.GetComponentInChildren<LookAtTargetSet>(true);
+            if (set != null)
+                for (int i = 0; i < set.Targets.Count; i++)
+                    if (LookAtTargetSet.TryGetTargetPoint(set.Targets[i], out var point)) points.Add(point);
+            if (markerOnly) return;
+            var gaze = subject.GetComponentInChildren<GazeSolver>(true);
+            if (gaze != null && gaze.Mode == GazeSolver.LookAtMode.CustomTarget && gaze.Target != null)
+                points.Add(gaze.Target.position);
         }
 
         private RectTransform _rigRows;

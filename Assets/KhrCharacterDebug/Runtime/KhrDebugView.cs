@@ -31,23 +31,46 @@ namespace KhrCharacterDebug
         // ── Row helpers ────────────────────────────────────────────────
 
         /// <summary>
-        /// One fact in its class colour. FILE facts sit in a blue-framed cell; violations, warnings and absent values
-        /// lead with their badge, so the meaning never rests on colour alone.
+        /// One fact in its class colour. FILE facts sit in a cell framed in the FILE rule colour; violations, warnings
+        /// and absent values lead with their badge, so the meaning never rests on colour alone.
         /// </summary>
         public static Text ClassRow(Transform parent, DebugClass cls, string text)
         {
             var row = KhrDebugPanel.Row(parent, "Row", 6f);
             if (cls == DebugClass.File)
             {
-                KhrDebugTheme.AddOutline(row, new Color(0f, 114f / 255f, 178f / 255f, 0.75f), 4);
+                var frame = KhrDebugTheme.FileRule;
+                KhrDebugTheme.AddOutline(row, new Color(frame.r, frame.g, frame.b, 0.75f), 4);
                 row.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(6, 6, 2, 2);
             }
+            if (cls == DebugClass.Violation) ViolationRule(row);
             if (cls == DebugClass.Violation || cls == DebugClass.Warning || cls == DebugClass.Absent ||
                 cls == DebugClass.Host || cls == DebugClass.SpecCalc)
                 KhrDebugTheme.Chip(row, cls);
-            var color = cls == DebugClass.Credit ? KhrDebugTheme.TextSecondary : SemanticDebugStyle.TextColor(cls);
+            // Vermillion text is 4.17:1 on the card; the rule and the chip carry the colour instead.
+            var color = cls == DebugClass.Credit ? KhrDebugTheme.TextSecondary
+                : cls == DebugClass.Violation ? KhrDebugTheme.TextPrimary
+                : SemanticDebugStyle.TextColor(cls);
             var style = SemanticDebugStyle.For(cls).Italic ? FontStyle.Italic : FontStyle.Normal;
-            return KhrDebugTheme.WrappingLabel(row, text, SemanticDebugStyle.Panel.FontSize, color, style);
+            return KhrDebugTheme.WrappingLabel(row, text, KhrDebugTheme.BodyFontSize, color, style);
+        }
+
+        // A 3 px vermillion rule down the row's left edge.
+        private static void ViolationRule(RectTransform row)
+        {
+            var go = new GameObject("Rule", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(row, false);
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(3f, 0f);
+            go.GetComponent<LayoutElement>().ignoreLayout = true;
+            var image = go.GetComponent<Image>();
+            image.color = SemanticDebugStyle.Fill(DebugClass.Violation);
+            image.raycastTarget = false;
+            row.GetComponent<HorizontalLayoutGroup>().padding = new RectOffset(8, 0, 1, 1);
         }
 
         /// <summary>A column heading: the class chip and its legend words.</summary>
@@ -55,12 +78,13 @@ namespace KhrCharacterDebug
         {
             var row = KhrDebugPanel.Row(parent, "Heading", 6f);
             KhrDebugTheme.Chip(row, cls);
-            var t = KhrDebugTheme.Label(row, legend, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextSecondary, FontStyle.Bold);
+            var t = KhrDebugTheme.Label(row, legend, KhrDebugTheme.SmallFontSize, KhrDebugTheme.TextSecondary, FontStyle.Bold);
             t.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
         }
 
+        /// <summary>A help line or note: upright 12 px hint text (italic is only for SPEC-CALC and n/a).</summary>
         public static Text Note(Transform parent, string text) =>
-            KhrDebugTheme.WrappingLabel(parent, text, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.HintText, FontStyle.Italic);
+            KhrDebugTheme.WrappingLabel(parent, text, KhrDebugTheme.SmallFontSize, KhrDebugTheme.HintText);
 
         internal static void ClearBody(Transform parent) => Clear(parent);
 

@@ -80,7 +80,7 @@ namespace Samples.Characters
 
         private void BuildClipButtons()
         {
-            _ui.AddLabel("── Procedural clips (paths resolved from KHR skeleton_mapping) ──");
+            _ui.AddSection("Procedural clips (paths resolved from KHR skeleton_mapping)");
             foreach (var clip in HumanoidClipFactory.AllForCharacter(_character))
             {
                 var captured = clip; // capture for closure

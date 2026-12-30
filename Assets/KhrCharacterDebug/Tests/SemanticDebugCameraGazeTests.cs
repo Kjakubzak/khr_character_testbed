@@ -66,9 +66,33 @@ namespace KhrCharacterDebug.Tests
         [Test]
         public void TheSampleKeepingItsProjectionIsPolicy()
         {
-            Assert.AreEqual(DebugClass.Policy, CameraHintAudit.SampleProjection(false).Class);
-            StringAssert.Contains("kept its own projection", CameraHintAudit.SampleProjection(false).Text);
-            StringAssert.Contains("applied the file projection", CameraHintAudit.SampleProjection(true).Text);
+            Assert.AreEqual(DebugClass.Policy, CameraHintAudit.SampleProjection(null).Class);
+            StringAssert.Contains("kept its own projection", CameraHintAudit.SampleProjection(null).Text);
+            Assert.AreEqual(DebugClass.Policy, CameraHintAudit.SampleProjection(0, "cam_portrait").Class);
+            Assert.AreEqual("Main Camera uses the file lens of camera 0 (cam_portrait). This app applied it. " +
+                            "The spec allows this adaptation (CAM:123-132).", CameraHintAudit.SampleProjection(0, "cam_portrait").Text);
+            Assert.AreEqual("Main Camera uses the file lens of camera 2. This app applied it. " +
+                            "The spec allows this adaptation (CAM:123-132).", CameraHintAudit.SampleProjection(2, null).Text,
+                "a camera with no name drops the parentheses");
+        }
+
+        [Test]
+        public void TheLensButtonsNameTheCameraByIndexAndSayTheyAreAppActions()
+        {
+            Assert.AreEqual("Use the file lens of camera 1 on Main Camera (app action)", CameraHintAudit.UseLensLabel(1));
+            Assert.AreEqual("Restore lens (app action)", CameraHintAudit.RestoreLensLabel);
+        }
+
+        [Test]
+        public void TheFileCameraNameComesFromTheCamerasArray()
+        {
+            var facts = FileFacts.Parse("{\"asset\":{\"version\":\"2.0\"},\"cameras\":[{\"name\":\"cam_portrait\",\"type\":\"perspective\"}," +
+                                        "{\"type\":\"orthographic\"},{\"name\":\"\",\"type\":\"perspective\"}]}");
+            Assert.AreEqual("cam_portrait", CameraHintAudit.CameraName(facts, 0));
+            Assert.IsNull(CameraHintAudit.CameraName(facts, 1), "no name");
+            Assert.IsNull(CameraHintAudit.CameraName(facts, 2), "an empty name is no name");
+            Assert.IsNull(CameraHintAudit.CameraName(facts, 3), "out of range");
+            Assert.IsNull(CameraHintAudit.CameraName(null, 0));
         }
 
         [TestCase("Portrait", "PortraitCamera", "portrait", "Portrait")]

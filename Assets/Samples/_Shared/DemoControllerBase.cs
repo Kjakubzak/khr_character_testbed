@@ -1,4 +1,5 @@
 using System.Collections;
+using KhrCharacterDebug;
 using UnityEngine;
 
 namespace Samples.Shared
@@ -25,7 +26,8 @@ namespace Samples.Shared
         /// <c>DemoUiBuilder.Create</c> so the base can guarantee navigation exists.</summary>
         protected DemoUiBuilder CreatePanel(string title)
         {
-            Ui = DemoUiBuilder.Create(title);
+            Ui = DemoUiBuilder.Create(title, default, this);
+            Ui.HubAction = () => BackToHub().GoToHub();
             _backToHubAdded = false;
             StartCoroutine(EnsureBackToHub());
             return Ui;
@@ -36,9 +38,14 @@ namespace Samples.Shared
         protected void AddBackToHub()
         {
             if (_backToHubAdded || Ui == null) return;
-            var back = gameObject.AddComponent<BackToHubButton>();
-            Ui.AddButton("Back to Hub", back.GoToHub);
+            Ui.AddButton("Back to Hub", BackToHub().GoToHub);
             _backToHubAdded = true;
+        }
+
+        private BackToHubButton BackToHub()
+        {
+            var back = GetComponent<BackToHubButton>();
+            return back != null ? back : gameObject.AddComponent<BackToHubButton>();
         }
 
         // End-of-build-frame safety net: after the controller's synchronous UI build, ensure a way back exists. A
@@ -54,7 +61,7 @@ namespace Samples.Shared
         /// duplicated. No-op when there is no rig or the scene has no renderable bounds.</summary>
         protected static void FrameScene(GameObject scene)
         {
-            var rig = Object.FindFirstObjectByType<OrbitCameraRig>();
+            var rig = KhrFind.Any<OrbitCameraRig>();
             if (rig == null || scene == null) return;
             if (!SceneBoundsUtil.TryAggregate(scene, out var bounds)) return;
             rig.FrameAndFace(bounds, scene.transform);
@@ -64,7 +71,7 @@ namespace Samples.Shared
         /// scene has no aggregable renderers (used by demos that load bone-only / mesh-light characters).</summary>
         protected static void FrameScene(GameObject scene, Bounds fallback)
         {
-            var rig = Object.FindFirstObjectByType<OrbitCameraRig>();
+            var rig = KhrFind.Any<OrbitCameraRig>();
             if (rig == null || scene == null) return;
             rig.FrameAndFace(SceneBoundsUtil.TryAggregate(scene, out var bounds) ? bounds : fallback, scene.transform);
         }

@@ -1,9 +1,10 @@
+using KhrCharacterDebug;
 using UnityEngine;
 
 namespace Samples.Shared
 {
     /// <summary>
-    /// Makes its GameObject draggable at runtime via a small visible handle (a colored sphere primitive with a
+    /// Makes its GameObject draggable at runtime via a small visible handle (a POLICY-orange sphere primitive with a
     /// collider). Mouse-down raycasts <c>Camera.main</c> against the handle's collider; on a hit it drags the
     /// transform in the screen-facing plane (a plane through the handle, perpendicular to the camera) and sets
     /// <see cref="OrbitCameraRig.InputCaptured"/> so the camera does not orbit during the drag. Mouse-up clears it.
@@ -13,7 +14,8 @@ namespace Samples.Shared
     public class RuntimeMoveWidget : MonoBehaviour
     {
         public float HandleRadius = 0.08f;
-        public Color HandleColor = new Color(0.2f, 0.9f, 1f, 1f);
+        /// <summary>The handle marks a target this app placed, so it takes the POLICY colour, never FILE blue.</summary>
+        public Color HandleColor = SemanticDebugStyle.Fill(DebugClass.Policy);
 
         private Transform _handle;
         private Collider _handleCollider;

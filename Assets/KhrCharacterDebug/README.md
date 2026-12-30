@@ -72,12 +72,30 @@ an EventSystem with the matching input module only when the scene has none, acti
 | `SetAvailability(DebugTool, ToolAvailability, note)` | Which tools are offered and which start open. Notes the views act on: `expanded` (D1 adds, per capability, status → cause → file fact, and the missing roles), `file-only` (D2 shows no live columns), `look rows` (D2 starts filtered to "look"), `marker` (D5 shows the file's markers without the gaze adapter), `missing roles` (D6 lists only roles the Humanoid adapter did not use); any other note is shown in the section title only |
 | `ShowGlyphCheck` | Adds a legend row of the Unicode glyphs, to check the font draws them |
 | `ToggleFrusta()`, `ToggleGaze()`, `ToggleRoles()`, `ToggleFreeze()`, `Frozen` | Overlay and readout switches |
-| `Panel` (`KhrDebugPanel`): `Group`, `Subject`, `SelectSubject()`, `SetOpen()`, `DockRight(top, bottom, right)` | The canvas once built. The panel fills the screen's right column (480 px wide, 10 px margins) and follows the screen height; `DockRight` moves its insets, for example below an app's own panel |
+| `OverlayDrawn(DebugTool)`, `OverlayPoints(DebugTool, List<Vector3>)` | Whether a tool's 3D overlay draws now, and the world points it draws (Look-at: the markers, and the gaze target when it is a scene object, never the camera), so a host can keep them in view |
+| `AppliedFileProjection`, `AppliedFileCamera`, `ProjectionChanged` | Whether the Camera hints card applied a file lens to Main Camera ("Use the file lens of camera <i> on Main Camera (app action)"), the index of that file camera, and an event when either changes. "Restore lens (app action)" gives back the lens Main Camera had before the first apply (projection, size, field of view, near and far planes) |
+| `HostDraw` | A host callback (`Action<KhrDebugDraw>`) called each frame the panel draws, after the views' overlays and before the labels are placed, so the host can add its own lines and labels. An exception is logged once |
+| `HostViewNote` | A host sentence about how the app moves Main Camera; a POLICY row on the Camera hints card and, in the gaze adapter's Camera mode, on the Look-at card. Empty hides it |
+| `Panel` (`KhrDebugPanel`): `Group`, `Subject`, `SelectSubject()`, `SetOpen()`, `DockRight(top, bottom, right)`, `DockRect(Rect)` | The canvas once built. The panel fills the screen's right column (480 px wide, 10 px margins) and follows the screen height; `DockRight` moves its insets. `DockRect` puts it at a rect from the host's own layout, in canvas units from the top-left; the host calls it again when its layout changes |
+| `UiScale.Value`, `Offered`, `Follow(CanvasScaler)` | One UI size for every canvas: 100% (default; no DPI auto-scale), 115% or 125%. The panel's canvas follows it; layout is in logical units (`Screen.width / Value`) |
 | `KhrSourceJson`: `SetSourceJson`, `SetSourceBytes`, `SetSourcePath`, `Facts`, `ParseError`, `Policy`, `Credit` | Source JSON, host-reported choices and a footer credit per subject (the footer falls back to the file's `asset.copyright`) |
 | `KhrDebugLog.EnsureInstalled()` | Collect UnityGLTF's `[KHR_character]` console messages before the first `Show()` (for example during import) |
 | `FileFacts.Parse` / `FromGlb` / `FromFile`, `.Summary()` | FILE and SPEC-CALC facts; `Summary()` is the shared `khr-character-semantics/1` snapshot |
 | `ProvenanceCard.Build(...)`, `DegradedCauses.Explain(...)` | The card rows as data |
-| `KhrDebugTheme` | The panel look (rounded panels, chips, styled controls) for other uGUI panels |
+| `KhrDebugTheme` | The panel look for other uGUI panels: `PanelShell<TDrag>` (rounded panel, 32 px title bar, move and resize), `OverlayCanvas(go, order)` (with the `Sort*` order constants and `UiScale`), `Dropdown`, chips and styled controls. Chrome colours are greys: `ChromeSelected` (`SetSelected`), `ChromeDimmed` (`SetDimmed`), `ControlOutline`, `UvTrack`; the type scale is `TitleFontSize` 16, `SectionTitleFontSize` 14, `BodyFontSize` 13, `SmallFontSize` 12 and `ChipFontSize` 11 (chip words only) |
+
+## Unity-only deviations from token values
+
+`Shared~/debug-tokens.json` does not change, but this Unity build stops following these token values. Other
+tools can choose to follow them or not.
+
+| Token value | Unity uses | Reason |
+|---|---|---|
+| `classes.violation.text` #D55E00 for `[X] SPEC` row text | TextPrimary, plus a 3 px #D55E00 rule and the chip | #D55E00 is 4.17:1 on the #1E2128 card surface |
+| `panel.accent` #56B4E9 for chrome | `ChromeSelected` (TextPrimary, bold, 2 px underline, hover fill) | Blue means only FILE and SPEC-CALC |
+| `panel.fontSizeSmall` 11 for secondary text | 12 (chip words stay 11) | No text under 12 px except chip words |
+| (no token) u/v bar track | `UvTrack` #3A404C, no stroke | Track contrast without a second outline: on the bar, an outline means u |
+| `rules[1]`: tool warnings "worded '<tool> says ...'" | Hub plugin rows "UnityGLTF settings: ..." | This app reads `GLTFSettings`; UnityGLTF does not report the state, so "UnityGLTF says" would overclaim. Parse-error rows follow the rule ("This debug tool says ...") |
 
 ## Shared data
 
