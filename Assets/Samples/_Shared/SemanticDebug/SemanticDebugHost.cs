@@ -58,6 +58,9 @@ namespace Samples.Shared.SemanticDebug
         /// no host has docked.</summary>
         public static PanelRegions? CurrentRegions { get; private set; }
 
+        /// <summary>The regions this host solved last; null until it has a canvas to measure.</summary>
+        public PanelRegions? Regions { get; private set; }
+
         /// <summary>Debug mode is on in this scene: switched on in the hub, or by the first Tab here.</summary>
         public bool Active => SemanticDebugMode.Enabled || _sceneOn;
 
@@ -123,6 +126,7 @@ namespace Samples.Shared.SemanticDebug
             if (!TryLogicalScreen(out var screen)) return;
             var panel = Panel;
             var regions = PanelLayout.Solve(screen.x, screen.y, panel != null && _core.Shown, MoreOpen);
+            Regions = regions;
             if (Hosts.Count > 0 && Hosts[0] == this) CurrentRegions = regions;
             SyncFraming(regions);
 
@@ -149,7 +153,9 @@ namespace Samples.Shared.SemanticDebug
         }
 
         // Tab only changes the framing rect, so the rig eases its offset and never re-frames. The one re-frame is when
-        // the user turns the Look-at overlay on; turning it off leaves the shot until the next F or Reset.
+        // the user turns the Look-at overlay on; turning it off leaves the shot until the next F or Reset. While the
+        // overlay has no points yet (the character is loading, or the subject has no gaze adapter and the user then
+        // picks one that has), that re-frame waits for them.
         private void SyncFraming(PanelRegions regions)
         {
             if (_rig == null) return;
@@ -162,10 +168,10 @@ namespace Samples.Shared.SemanticDebug
             if (_core.ShowGaze && !_gazeWasOn) _refitForGaze = true;
             if (!_core.ShowGaze) _refitForGaze = false;
             _gazeWasOn = _core.ShowGaze;
-            if (_refitForGaze && _core.OverlayDrawn(DebugTool.Gaze))
+            if (_refitForGaze && _overlayPoints.Count > 0)
             {
                 _refitForGaze = false;
-                if (_overlayPoints.Count > 0 && _rig.enabled) _rig.FrameAgain();
+                if (_rig.enabled) _rig.FrameAgain();
             }
 
             // While a camera-hint view holds Main Camera (rig off), the offset is not applied.

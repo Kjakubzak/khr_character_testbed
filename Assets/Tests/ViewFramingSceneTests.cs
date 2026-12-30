@@ -77,8 +77,46 @@ namespace KhrCharacterTestbed.Tests
             float end = Time.realtimeSinceStartup + 60f;
             while (InScene<GazeSolver>() == null && Time.realtimeSinceStartup < end) yield return null;
             if (InScene<GazeSolver>() == null) Assert.Ignore($"{scene}: no gaze adapter (the character has no expressions here).");
+            Assert.IsTrue(DemoUiBuilder.Live.Any(b => b.gameObject.scene == _loaded), $"{scene}'s panels are in {scene}, where its host docks them");
+            FixScreen();
             _rig.enabled = true;
             yield return Settle();
+        }
+
+        private static readonly Vector2 ScreenSize = new Vector2(1920f, 1080f);
+
+        // Overlay canvases follow the game view (640x480 in a batch run), so every canvas the host measures becomes a
+        // fixed screen, small and far below the floor so that it stays out of the shot.
+        private void FixScreen()
+        {
+            var canvases = DemoUiBuilder.Live.Where(b => b.gameObject.scene == _loaded).Select(b => b.transform).ToList();
+            if (_host.Panel != null) canvases.Add(_host.Panel.transform);
+            foreach (var t in canvases)
+            {
+                var canvas = t.GetComponentInParent<Canvas>(true).rootCanvas;
+                if (canvas.renderMode == RenderMode.WorldSpace) continue;
+                canvas.renderMode = RenderMode.WorldSpace;
+                var rt = (RectTransform)canvas.transform;
+                rt.pivot = Vector2.zero;
+                rt.position = new Vector3(0f, -1000f, 0f);
+                rt.localScale = Vector3.one * 1e-4f;
+                rt.sizeDelta = ScreenSize;
+            }
+        }
+
+        // Tab, then the Debug panel's canvas (built by the first Tab) gets the same fixed screen.
+        private void Tab()
+        {
+            _host.HandleTab();
+            FixScreen();
+        }
+
+        // GazeAndCamera has two subjects, and the Debug panel lists SC-Body.glb before the face. The Look-at overlay
+        // and the note follow the gaze adapter of the subject, so pick the face as a user would.
+        private void SelectGazeSubject()
+        {
+            var subject = InScene<GazeSolver>().GetComponentInParent<KhrCharacter>();
+            if (subject != null) _host.Panel.SelectSubject(subject.gameObject);
         }
 
         // Longer than the 0.2 s offset ease.
@@ -91,11 +129,14 @@ namespace KhrCharacterTestbed.Tests
 
         private Camera Cam => _rig.GetComponent<Camera>();
 
-        private Rect SolvedViewport(bool fileLens = false)
+        private PanelRegions Regions()
         {
-            Assert.IsTrue(SemanticDebugHost.CurrentRegions.HasValue, "the host solved the layout");
-            return FramingMath.Viewport(SemanticDebugHost.CurrentRegions.Value, fileLens);
+            Assert.IsTrue(_host.Regions.HasValue, "the host solved the layout");
+            Assert.AreEqual(ScreenSize, _host.Regions.Value.Screen.size, "on the fixed screen");
+            return _host.Regions.Value;
         }
+
+        private Rect SolvedViewport(bool fileLens = false) => FramingMath.Viewport(Regions(), fileLens);
 
         private void AssertInsideFraming(Vector3 world, string what)
         {
@@ -130,7 +171,7 @@ namespace KhrCharacterTestbed.Tests
             var pivot = _rig.Pivot;
             float distance = _rig.Distance, yaw = _rig.Yaw, pitch = _rig.Pitch, fov = _rig.Fov;
 
-            _host.HandleTab();
+            Tab();
             yield return Settle();
             Assert.AreEqual(SolvedViewport(), _rig.FramingViewport, "the framing rect of the open Debug panel");
             Assert.AreEqual(_rig.ViewOffsetTarget, _rig.ViewOffset);
@@ -150,11 +191,11 @@ namespace KhrCharacterTestbed.Tests
         {
             yield return Load("CharacterShowcase");
             SemanticDebugHost.MoreOpen = moreOpen;
-            _host.HandleTab();
+            Tab();
             yield return Settle();
             if (moreOpen)
             {
-                var regions = SemanticDebugHost.CurrentRegions.Value;
+                var regions = Regions();
                 Assert.AreEqual(regions.More.yMax + PanelLayout.Margin, regions.Framing.y, 0.01f, "the More block has no exemption");
             }
             Assert.AreEqual(SolvedViewport(), _rig.FramingViewport);
@@ -170,7 +211,8 @@ namespace KhrCharacterTestbed.Tests
         public IEnumerator GFramesTheGazeTargetAndTheLookAtMarkers([Values("CharacterShowcase", "GazeAndCamera")] string scene)
         {
             yield return Load(scene);
-            _host.HandleTab();
+            Tab();
+            SelectGazeSubject();
             yield return Settle();
             var core = _host.Core;
             yield return TurnLookAtOn(core);
@@ -185,11 +227,11 @@ namespace KhrCharacterTestbed.Tests
             _host.Panel.SetOpen(DebugTool.Gaze, true);
             yield return null;
             var pivot = _rig.Pivot;
-            _host.HandleTab();
+            Tab();
             yield return Settle();
             Assert.AreEqual(pivot, _rig.Pivot, "Tab on the Look-at tab does not re-frame");
             Assert.AreEqual(withPoints, _rig.Distance);
-            _host.HandleTab();
+            Tab();
             yield return Settle();
             Assert.AreEqual(pivot, _rig.Pivot);
             Assert.AreEqual(withPoints, _rig.Distance);
@@ -209,7 +251,8 @@ namespace KhrCharacterTestbed.Tests
             var gaze = InScene<GazeSolver>();
             gaze.Mode = GazeSolver.LookAtMode.Camera;
             gaze.TargetCamera = null;
-            _host.HandleTab();
+            Tab();
+            SelectGazeSubject();
             yield return Settle();
             var core = _host.Core;
             yield return TurnLookAtOn(core);
@@ -228,7 +271,7 @@ namespace KhrCharacterTestbed.Tests
         {
             yield return Load("CharacterShowcase");
             Assert.AreEqual(GazeSolver.LookAtMode.CustomTarget, InScene<GazeSolver>().Mode);
-            _host.HandleTab();
+            Tab();
             yield return Settle();
             StringAssert.StartsWith("This app moves Main Camera ", _host.Core.HostViewNote);
             StringAssert.EndsWith(" m to keep the character clear of the panels.", _host.Core.HostViewNote);
@@ -238,7 +281,7 @@ namespace KhrCharacterTestbed.Tests
         public IEnumerator TheFileLensTurnsTheOffsetOffUntilItIsCleared()
         {
             yield return Load("CharacterShowcase");
-            _host.HandleTab();
+            Tab();
             yield return Settle();
             Assert.AreNotEqual(Vector2.zero, _rig.ViewOffset);
 
