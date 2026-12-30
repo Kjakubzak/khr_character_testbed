@@ -40,6 +40,27 @@ namespace Samples.Shared
             }
         }
 
+        private static readonly List<DemoUiBuilder> LiveBuilders = new List<DemoUiBuilder>();
+
+        /// <summary>Every built panel that is not destroyed.</summary>
+        public static IReadOnlyList<DemoUiBuilder> Live
+        {
+            get
+            {
+                LiveBuilders.RemoveAll(b => b == null);
+                return LiveBuilders;
+            }
+        }
+
+        /// <summary>
+        /// A scene's own panel (built without an explicit size): the sample host docks it at the top of the left
+        /// column. A panel built with a size is placed by its owner.
+        /// </summary>
+        public bool IsScenePanel { get; private set; }
+
+        /// <summary>What the rail's "&lt; Hub" button does; null leaves the button out.</summary>
+        public UnityAction HubAction { get; set; }
+
         private void OnEnable()
         {
             UiVisibility.Changed += ApplyVisibility;
@@ -47,6 +68,8 @@ namespace Samples.Shared
         }
 
         private void OnDisable() => UiVisibility.Changed -= ApplyVisibility;
+
+        private void OnDestroy() => LiveBuilders.Remove(this);
 
         private void ApplyVisibility() => UiVisibility.Apply(Group, _visibilityId);
 
@@ -95,7 +118,8 @@ namespace Samples.Shared
         {
             var go = new GameObject("DemoUI");
             var builder = go.AddComponent<DemoUiBuilder>();
-            builder.Build(title, panelSize == default ? DefaultPanelSize : panelSize);
+            builder.IsScenePanel = panelSize == default;
+            builder.Build(title, builder.IsScenePanel ? DefaultPanelSize : panelSize);
             return builder;
         }
 
@@ -117,6 +141,9 @@ namespace Samples.Shared
             panelRt.sizeDelta = panelSize;
             Panel = panelRt;
             TitleBar = titleBar;
+            _collapse = TitleBarButton(titleBar, Glyph(false), () => RailExpanded = false);
+            _collapse.gameObject.SetActive(false);
+            if (!LiveBuilders.Contains(this)) LiveBuilders.Add(this);
 
             // Scroll body fills the remaining height.
             var scrollGo = DefaultControls.CreateScrollView(_res);
@@ -127,6 +154,7 @@ namespace Samples.Shared
             scrollLe.flexibleWidth = 1f;
             scrollLe.flexibleHeight = 1f;
 
+            _scrollView = scrollGo;
             var scrollRect = scrollGo.GetComponent<ScrollRect>();
             scrollRect.horizontal = false;
             scrollRect.vertical = true;
@@ -149,6 +177,142 @@ namespace Samples.Shared
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             ApplyFont(gameObject);
+        }
+
+        // ── Docking ────────────────────────────────────────────────────
+
+        private GameObject _scrollView;
+        private Button _collapse;
+        private RectTransform _railColumn;
+        private bool _rail;
+        private bool _railExpanded;
+        private bool _docked;
+        private Rect _dockColumn;
+        private bool _dockFit;
+        private Vector2 _dockedPosition;
+        private Vector2 _dockedSize;
+
+        /// <summary>
+        /// The panel's height when every row shows: shell padding, title bar, spacing and the measured rows. A
+        /// collapsed rail measures its buttons instead.
+        /// </summary>
+        public float PreferredHeight
+        {
+            get
+            {
+                var layout = Panel != null ? Panel.GetComponent<VerticalLayoutGroup>() : null;
+                if (layout == null) return 0f;
+                float body = Rail && !RailExpanded
+                    ? (_railColumn != null ? LayoutUtility.GetPreferredHeight(_railColumn) : 0f)
+                    : KhrDebugTheme.TitleBarHeight + layout.spacing + (Content != null ? Content.rect.height : 0f);
+                return layout.padding.vertical + body;
+            }
+        }
+
+        /// <summary>
+        /// Places the panel at the top-left of <paramref name="column"/> (canvas units from the canvas's top-left),
+        /// as wide as the column and, with <paramref name="fitContent"/>, only as tall as its rows up to the column
+        /// height. Called every frame by its host: a panel the user moved or resized keeps that place until the
+        /// column changes (for example on a screen resize).
+        /// </summary>
+        public void Dock(Rect column, bool fitContent = true)
+        {
+            if (Panel == null) return;
+            bool columnChanged = !_docked || column != _dockColumn || fitContent != _dockFit;
+            bool userMoved = _docked && (Panel.anchoredPosition != _dockedPosition || Panel.sizeDelta != _dockedSize);
+            if (userMoved && !columnChanged) return;
+            float height = fitContent ? Mathf.Min(Mathf.Ceil(PreferredHeight), column.height) : column.height;
+            var position = new Vector2(column.x, -column.y);
+            var size = new Vector2(column.width, Mathf.Max(0f, height));
+            _docked = true;
+            _dockColumn = column;
+            _dockFit = fitContent;
+            _dockedPosition = position;
+            _dockedSize = size;
+            Panel.anchorMin = Panel.anchorMax = Panel.pivot = new Vector2(0f, 1f);
+            if (Panel.anchoredPosition != position) Panel.anchoredPosition = position;
+            if (Panel.sizeDelta != size) Panel.sizeDelta = size;
+        }
+
+        /// <summary>
+        /// The layout solver's step 3: the panel collapses to a narrow rail that holds only "&lt; Hub" (when
+        /// <see cref="HubAction"/> is set) and an expand button.
+        /// </summary>
+        public bool Rail
+        {
+            get => _rail;
+            set
+            {
+                if (_rail == value) return;
+                _rail = value;
+                if (!value) _railExpanded = false;
+                ApplyRail();
+            }
+        }
+
+        /// <summary>While <see cref="Rail"/> is on: the user expanded the panel over the free centre.</summary>
+        public bool RailExpanded
+        {
+            get => _railExpanded;
+            set
+            {
+                if (_railExpanded == value) return;
+                _railExpanded = value && _rail;
+                ApplyRail();
+            }
+        }
+
+        private void ApplyRail()
+        {
+            bool collapsed = _rail && !_railExpanded;
+            if (collapsed && _railColumn == null) BuildRail();
+            if (_railColumn != null) _railColumn.gameObject.SetActive(collapsed);
+            if (TitleBar != null) TitleBar.gameObject.SetActive(!collapsed);
+            if (_scrollView != null) _scrollView.SetActive(!collapsed);
+            if (_collapse != null) _collapse.gameObject.SetActive(_rail && _railExpanded);
+            var layout = Panel != null ? Panel.GetComponent<VerticalLayoutGroup>() : null;
+            if (layout != null) layout.padding = collapsed ? new RectOffset(4, 4, 8, 8) : KhrDebugTheme.PanelPadding();
+        }
+
+        private void BuildRail()
+        {
+            var go = new GameObject("Rail", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            _railColumn = (RectTransform)go.transform;
+            _railColumn.SetParent(Panel, false);
+            var layout = go.GetComponent<VerticalLayoutGroup>();
+            layout.spacing = 4f;
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            if (HubAction != null) TitleBarButton(_railColumn, "< Hub", HubAction);
+            TitleBarButton(_railColumn, Glyph(true), () => RailExpanded = true);
+        }
+
+        // "[>]" / "[<]" unless the font is known to draw the arrow glyphs.
+        private static string Glyph(bool expand) =>
+            SemanticDebugStyle.UseUnicodeGlyphs ? (expand ? "\u25BA" : "\u25C4") : (expand ? "[>]" : "[<]");
+
+        private Button TitleBarButton(RectTransform parent, string caption, UnityAction onClick)
+        {
+            var go = DefaultControls.CreateButton(_res);
+            go.name = "RailButton";
+            ((RectTransform)go.transform).SetParent(parent, false);
+            var le = go.AddComponent<LayoutElement>();
+            le.minHeight = le.preferredHeight = RowHeight;
+            le.minWidth = 28f;
+            var button = go.GetComponent<Button>();
+            KhrDebugTheme.StyleButton(button);
+            var text = go.GetComponentInChildren<Text>(true);
+            if (text != null)
+            {
+                text.text = caption;
+                text.fontSize = KhrDebugTheme.TitleActionFontSize;
+                text.supportRichText = false;
+                text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            }
+            if (onClick != null) button.onClick.AddListener(onClick);
+            ApplyFont(go);
+            return button;
         }
 
         /// <summary>Destroy all appended rows (used when rebuilding for a swapped character).</summary>

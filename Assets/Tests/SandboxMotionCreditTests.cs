@@ -1,8 +1,11 @@
 using System.Collections;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using KhrCharacterDebug;
 using Samples.Shared;
+using Samples.Shared.SemanticDebug;
 
 namespace KhrCharacterTestbed.Tests
 {
@@ -38,6 +41,40 @@ namespace KhrCharacterTestbed.Tests
         public void OtherClipsHaveNoCredit(string clip)
         {
             Assert.IsNull(MotionCredit.For(clip));
+        }
+
+        [Test]
+        public void TheStripSitsUnderTheFreeCentre()
+        {
+            Assert.AreEqual(880.5f, MotionCreditOverlay.StripCentre(PanelLayout.Solve(1920f, 1080f, true), 1920f), 0.01f,
+                "between the scene panel and the Debug column");
+            Assert.AreEqual(1135f, MotionCreditOverlay.StripCentre(PanelLayout.Solve(1920f, 1080f, false), 1920f), 0.01f,
+                "the Debug panel is closed");
+            Assert.AreEqual(724f, MotionCreditOverlay.StripCentre(PanelLayout.Solve(1588f, 1304f, true), 1588f), 0.01f);
+            Assert.AreEqual(960f, MotionCreditOverlay.StripCentre(null, 1920f), "no sample host: the screen centre");
+        }
+
+        [UnityTest]
+        public IEnumerator TheStripFollowsTheSolvedLayoutAndUsesTheCreditSortOrder()
+        {
+            var overlay = MotionCreditOverlay.Ensure();
+            var ui = DemoUiBuilder.Create("Scene");
+            var host = SemanticDebugInstaller.EnsureHost(SceneManager.GetActiveScene());
+            try
+            {
+                yield return null;
+                yield return null;
+                Assert.AreEqual(KhrDebugTheme.SortCredit, overlay.GetComponent<Canvas>().sortingOrder);
+                Assert.IsTrue(SemanticDebugHost.CurrentRegions.HasValue, "the host solved the layout");
+                Assert.AreEqual(SemanticDebugHost.CurrentRegions.Value.Credit.center.x, MotionCreditOverlay.Strip.anchoredPosition.x, 0.01f);
+                Assert.AreEqual(PanelLayout.CreditBottom, MotionCreditOverlay.Strip.anchoredPosition.y, 0.01f);
+            }
+            finally
+            {
+                Object.Destroy(ui.gameObject);
+                if (host != null) Object.Destroy(host.gameObject);
+                Object.Destroy(overlay.gameObject);
+            }
         }
 
         [UnityTest]
