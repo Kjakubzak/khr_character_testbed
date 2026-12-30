@@ -21,6 +21,58 @@ namespace Samples.Shared
         /// <summary>The root panel RectTransform (top-left by default); expose it so callers can re-dock the panel.</summary>
         public RectTransform Panel { get; private set; }
 
+        /// <summary>The panel's title bar.</summary>
+        public RectTransform TitleBar { get; private set; }
+
+        /// <summary>Shows or hides the whole panel as <see cref="UiVisibility"/> says; the panel is never deactivated.</summary>
+        public CanvasGroup Group { get; private set; }
+
+        private string _visibilityId = UiVisibility.ScenePanel;
+
+        /// <summary>The panel's id in <see cref="UiVisibility"/>; every builder is a scene panel unless its owner says otherwise.</summary>
+        public string VisibilityId
+        {
+            get => _visibilityId;
+            set
+            {
+                _visibilityId = value;
+                ApplyVisibility();
+            }
+        }
+
+        private static readonly List<DemoUiBuilder> LiveBuilders = new List<DemoUiBuilder>();
+
+        /// <summary>Every built panel that is not destroyed.</summary>
+        public static IReadOnlyList<DemoUiBuilder> Live
+        {
+            get
+            {
+                LiveBuilders.RemoveAll(b => b == null);
+                return LiveBuilders;
+            }
+        }
+
+        /// <summary>
+        /// A scene's own panel (built without an explicit size): the sample host docks it at the top of the left
+        /// column. A panel built with a size is placed by its owner.
+        /// </summary>
+        public bool IsScenePanel { get; private set; }
+
+        /// <summary>What the rail's "&lt; Hub" button does; null leaves the button out.</summary>
+        public UnityAction HubAction { get; set; }
+
+        private void OnEnable()
+        {
+            UiVisibility.Changed += ApplyVisibility;
+            ApplyVisibility();
+        }
+
+        private void OnDisable() => UiVisibility.Changed -= ApplyVisibility;
+
+        private void OnDestroy() => LiveBuilders.Remove(this);
+
+        private void ApplyVisibility() => UiVisibility.Apply(Group, _visibilityId);
+
         /// <summary>The size of a panel created without one: every scene's own panel, top-left.</summary>
         public static readonly Vector2 DefaultPanelSize = new Vector2(340f, 480f);
 
@@ -61,12 +113,19 @@ namespace Samples.Shared
                 if (label != null && label.color == from) label.color = to;
         }
 
-        /// <summary>Create a panel on a fresh GameObject with a title and a scrollable body.</summary>
-        public static DemoUiBuilder Create(string title, Vector2 panelSize = default)
+        /// <summary>
+        /// Create a panel on a fresh GameObject with a title and a scrollable body. The panel goes in the scene of
+        /// <paramref name="owner"/> when given (else the active scene), so an additively loaded scene's panels unload
+        /// with it and its <c>SemanticDebugHost</c> docks them.
+        /// </summary>
+        public static DemoUiBuilder Create(string title, Vector2 panelSize = default, Component owner = null)
         {
             var go = new GameObject("DemoUI");
+            // A scene that is unloading is no longer a move target.
+            if (owner != null && owner.gameObject.scene.isLoaded) KhrFind.PlaceInSceneOf(go, owner.gameObject);
             var builder = go.AddComponent<DemoUiBuilder>();
-            builder.Build(title, panelSize == default ? DefaultPanelSize : panelSize);
+            builder.IsScenePanel = panelSize == default;
+            builder.Build(title, builder.IsScenePanel ? DefaultPanelSize : panelSize);
             return builder;
         }
 
@@ -75,37 +134,22 @@ namespace Samples.Shared
         {
             KhrDebugTheme.EnsureEventSystem();
 
-            var canvas = gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = gameObject.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
-            gameObject.AddComponent<GraphicRaycaster>();
+            KhrDebugTheme.OverlayCanvas(gameObject, KhrDebugTheme.SortScene);
+            Group = gameObject.AddComponent<CanvasGroup>();
+            ApplyVisibility();
 
-            // Root panel, pinned to the top-left.
-            var panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
-            var panelRt = (RectTransform)panel.transform;
-            panelRt.SetParent(transform, false);
+            // The shared shell, pinned to the top-left: drag the title bar to move it, the corner grip to resize it.
+            var panelRt = KhrDebugTheme.PanelShell<DemoPanelDrag>(transform, title, false, out var titleBar, out _);
             panelRt.anchorMin = new Vector2(0f, 1f);
             panelRt.anchorMax = new Vector2(0f, 1f);
             panelRt.pivot = new Vector2(0f, 1f);
-            panelRt.anchoredPosition = new Vector2(10f, -10f);
+            panelRt.anchoredPosition = new Vector2(PanelLayout.Margin, -PanelLayout.Margin);
             panelRt.sizeDelta = panelSize;
-            KhrDebugTheme.StylePanel(panel.GetComponent<Image>());
             Panel = panelRt;
-
-            var panelLayout = panel.AddComponent<VerticalLayoutGroup>();
-            panelLayout.padding = new RectOffset(6, 6, 6, 8);
-            panelLayout.spacing = 6f;
-            panelLayout.childControlWidth = true;
-            panelLayout.childControlHeight = true;
-            panelLayout.childForceExpandWidth = true;
-            panelLayout.childForceExpandHeight = false;
-
-            // Drag the title bar to move the panel; drag the corner grip to resize it.
-            var titleBar = KhrDebugTheme.TitleBar(panelRt, string.IsNullOrEmpty(title) ? "Panel" : title, out _);
-            titleBar.gameObject.AddComponent<DemoPanelDrag>().Init(panelRt, DemoPanelDrag.DragMode.Move);
-            var grip = KhrDebugTheme.Grip(panelRt);
-            grip.gameObject.AddComponent<DemoPanelDrag>().Init(panelRt, DemoPanelDrag.DragMode.Resize);
+            TitleBar = titleBar;
+            _collapse = TitleBarButton(titleBar, Glyph(false), () => RailExpanded = false);
+            _collapse.gameObject.SetActive(false);
+            if (!LiveBuilders.Contains(this)) LiveBuilders.Add(this);
 
             // Scroll body fills the remaining height.
             var scrollGo = DefaultControls.CreateScrollView(_res);
@@ -116,6 +160,7 @@ namespace Samples.Shared
             scrollLe.flexibleWidth = 1f;
             scrollLe.flexibleHeight = 1f;
 
+            _scrollView = scrollGo;
             var scrollRect = scrollGo.GetComponent<ScrollRect>();
             scrollRect.horizontal = false;
             scrollRect.vertical = true;
@@ -127,8 +172,8 @@ namespace Samples.Shared
             Content.pivot = new Vector2(0.5f, 1f);
 
             var contentLayout = Content.gameObject.AddComponent<VerticalLayoutGroup>();
-            contentLayout.padding = new RectOffset(6, 8, 4, 6);
-            contentLayout.spacing = 5f;
+            contentLayout.padding = new RectOffset(0, 8, 0, 4);
+            contentLayout.spacing = 4f;
             contentLayout.childControlWidth = true;
             contentLayout.childControlHeight = true;
             contentLayout.childForceExpandWidth = true;
@@ -138,6 +183,142 @@ namespace Samples.Shared
             fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
 
             ApplyFont(gameObject);
+        }
+
+        // ── Docking ────────────────────────────────────────────────────
+
+        private GameObject _scrollView;
+        private Button _collapse;
+        private RectTransform _railColumn;
+        private bool _rail;
+        private bool _railExpanded;
+        private bool _docked;
+        private Rect _dockColumn;
+        private bool _dockFit;
+        private Vector2 _dockedPosition;
+        private Vector2 _dockedSize;
+
+        /// <summary>
+        /// The panel's height when every row shows: shell padding, title bar, spacing and the measured rows. A
+        /// collapsed rail measures its buttons instead.
+        /// </summary>
+        public float PreferredHeight
+        {
+            get
+            {
+                var layout = Panel != null ? Panel.GetComponent<VerticalLayoutGroup>() : null;
+                if (layout == null) return 0f;
+                float body = Rail && !RailExpanded
+                    ? (_railColumn != null ? LayoutUtility.GetPreferredHeight(_railColumn) : 0f)
+                    : KhrDebugTheme.TitleBarHeight + layout.spacing + (Content != null ? Content.rect.height : 0f);
+                return layout.padding.vertical + body;
+            }
+        }
+
+        /// <summary>
+        /// Places the panel at the top-left of <paramref name="column"/> (canvas units from the canvas's top-left),
+        /// as wide as the column and, with <paramref name="fitContent"/>, only as tall as its rows up to the column
+        /// height. Called every frame by its host: a panel the user moved or resized keeps that place until the
+        /// column changes (for example on a screen resize).
+        /// </summary>
+        public void Dock(Rect column, bool fitContent = true)
+        {
+            if (Panel == null) return;
+            bool columnChanged = !_docked || column != _dockColumn || fitContent != _dockFit;
+            bool userMoved = _docked && (Panel.anchoredPosition != _dockedPosition || Panel.sizeDelta != _dockedSize);
+            if (userMoved && !columnChanged) return;
+            float height = fitContent ? Mathf.Min(Mathf.Ceil(PreferredHeight), column.height) : column.height;
+            var position = new Vector2(column.x, -column.y);
+            var size = new Vector2(column.width, Mathf.Max(0f, height));
+            _docked = true;
+            _dockColumn = column;
+            _dockFit = fitContent;
+            _dockedPosition = position;
+            _dockedSize = size;
+            Panel.anchorMin = Panel.anchorMax = Panel.pivot = new Vector2(0f, 1f);
+            if (Panel.anchoredPosition != position) Panel.anchoredPosition = position;
+            if (Panel.sizeDelta != size) Panel.sizeDelta = size;
+        }
+
+        /// <summary>
+        /// The layout solver's step 3: the panel collapses to a narrow rail that holds only "&lt; Hub" (when
+        /// <see cref="HubAction"/> is set) and an expand button.
+        /// </summary>
+        public bool Rail
+        {
+            get => _rail;
+            set
+            {
+                if (_rail == value) return;
+                _rail = value;
+                if (!value) _railExpanded = false;
+                ApplyRail();
+            }
+        }
+
+        /// <summary>While <see cref="Rail"/> is on: the user expanded the panel over the free centre.</summary>
+        public bool RailExpanded
+        {
+            get => _railExpanded;
+            set
+            {
+                if (_railExpanded == value) return;
+                _railExpanded = value && _rail;
+                ApplyRail();
+            }
+        }
+
+        private void ApplyRail()
+        {
+            bool collapsed = _rail && !_railExpanded;
+            if (collapsed && _railColumn == null) BuildRail();
+            if (_railColumn != null) _railColumn.gameObject.SetActive(collapsed);
+            if (TitleBar != null) TitleBar.gameObject.SetActive(!collapsed);
+            if (_scrollView != null) _scrollView.SetActive(!collapsed);
+            if (_collapse != null) _collapse.gameObject.SetActive(_rail && _railExpanded);
+            var layout = Panel != null ? Panel.GetComponent<VerticalLayoutGroup>() : null;
+            if (layout != null) layout.padding = collapsed ? new RectOffset(4, 4, 8, 8) : KhrDebugTheme.PanelPadding();
+        }
+
+        private void BuildRail()
+        {
+            var go = new GameObject("Rail", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            _railColumn = (RectTransform)go.transform;
+            _railColumn.SetParent(Panel, false);
+            var layout = go.GetComponent<VerticalLayoutGroup>();
+            layout.spacing = 4f;
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            if (HubAction != null) TitleBarButton(_railColumn, "< Hub", HubAction);
+            TitleBarButton(_railColumn, Glyph(true), () => RailExpanded = true);
+        }
+
+        // "[>]" / "[<]" unless the font is known to draw the arrow glyphs.
+        private static string Glyph(bool expand) =>
+            SemanticDebugStyle.UseUnicodeGlyphs ? (expand ? "\u25BA" : "\u25C4") : (expand ? "[>]" : "[<]");
+
+        private Button TitleBarButton(RectTransform parent, string caption, UnityAction onClick)
+        {
+            var go = DefaultControls.CreateButton(_res);
+            go.name = "RailButton";
+            ((RectTransform)go.transform).SetParent(parent, false);
+            var le = go.AddComponent<LayoutElement>();
+            le.minHeight = le.preferredHeight = RowHeight;
+            le.minWidth = 28f;
+            var button = go.GetComponent<Button>();
+            KhrDebugTheme.StyleButton(button);
+            var text = go.GetComponentInChildren<Text>(true);
+            if (text != null)
+            {
+                text.text = caption;
+                text.fontSize = KhrDebugTheme.TitleActionFontSize;
+                text.supportRichText = false;
+                text.horizontalOverflow = HorizontalWrapMode.Overflow;
+            }
+            if (onClick != null) button.onClick.AddListener(onClick);
+            ApplyFont(go);
+            return button;
         }
 
         /// <summary>Destroy all appended rows (used when rebuilding for a swapped character).</summary>
@@ -166,12 +347,25 @@ namespace Samples.Shared
             return t;
         }
 
-        /// <summary>Append a section header (small accent caps over a divider).</summary>
+        /// <summary>Append a section heading: the one heading style (14 px bold over a divider).</summary>
         public RectTransform AddSection(string title)
         {
             var header = KhrDebugTheme.SectionHeader(Content, title);
             ApplyFont(header.gameObject);
             return header;
+        }
+
+        /// <summary>
+        /// Append a provenance row: the class chip first, then the wrapping text in the class colour (for example a
+        /// [!] UNITY warning). It keeps its class colour while Debug mode tints plain labels.
+        /// </summary>
+        public Text AddClassRow(DebugClass cls, string text)
+        {
+            var row = NewRow("ClassRow");
+            KhrDebugTheme.Chip(row, cls);
+            var t = KhrDebugTheme.WrappingLabel(row, text, KhrDebugTheme.BodyFontSize, SemanticDebugStyle.TextColor(cls));
+            t.gameObject.GetComponent<LayoutElement>().minHeight = RowHeight - 6f;
+            return t;
         }
 
         /// <summary>Append a row of class chips, for example the Debug-mode legend.</summary>
@@ -204,6 +398,43 @@ namespace Samples.Shared
             ApplyFont(go);
             return button;
         }
+
+        /// <summary>Append a row of side-by-side buttons after an optional label; a click passes the button's index.</summary>
+        public Button[] AddButtonRow(string label, IReadOnlyList<string> captions, UnityAction<int> onClick)
+        {
+            var row = NewRow("ButtonRow");
+            row.GetComponent<HorizontalLayoutGroup>().spacing = 4f;
+            if (!string.IsNullOrEmpty(label)) MakeRowLabel(row, label);
+            var buttons = new Button[captions != null ? captions.Count : 0];
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                var go = DefaultControls.CreateButton(_res);
+                go.name = "Button";
+                ((RectTransform)go.transform).SetParent(row, false);
+                var le = go.AddComponent<LayoutElement>();
+                le.flexibleWidth = 1f;
+                le.minHeight = RowHeight;
+                var caption = go.GetComponentInChildren<Text>(true);
+                if (caption != null)
+                {
+                    caption.text = captions[i];
+                    caption.supportRichText = false;
+                }
+                var button = go.GetComponent<Button>();
+                KhrDebugTheme.StyleButton(button);
+                int index = i;
+                if (onClick != null) button.onClick.AddListener(() => onClick(index));
+                ApplyFont(go);
+                buttons[i] = button;
+            }
+            return buttons;
+        }
+
+        /// <summary>Marks a button of a choice row as the selected one (<see cref="KhrDebugTheme.ChromeSelected"/>).</summary>
+        public static void SetSelected(Button button, bool selected) => KhrDebugTheme.SetSelected(button, selected);
+
+        /// <summary>Whether <see cref="SetSelected"/> marked the button.</summary>
+        public static bool IsSelected(Button button) => KhrDebugTheme.IsSelected(button);
 
         /// <summary>Append a labelled slider.</summary>
         public Slider AddSlider(string label, UnityAction<float> onChanged, float min = 0f, float max = 1f, float value = 0f)
@@ -248,7 +479,7 @@ namespace Samples.Shared
 
             var toggle = go.GetComponent<Toggle>();
             // DefaultControls builds the toggle from an unpopulated Resources (white quads); the theme gives it a
-            // rounded box and an accent check so the checked state is visible.
+            // rounded box with the control outline and a check mark so the checked state is visible.
             KhrDebugTheme.StyleToggle(toggle);
             toggle.SetIsOnWithoutNotify(value);
             if (onChanged != null) toggle.onValueChanged.AddListener(onChanged);
@@ -263,15 +494,15 @@ namespace Samples.Shared
             var row = NewRow("DropdownRow");
             MakeRowLabel(row, label);
 
-            var go = DefaultControls.CreateDropdown(_res);
-            go.name = "Dropdown";
-            ((RectTransform)go.transform).SetParent(row, false);
+            // The theme's factory wires the caption and item texts, styles them, keeps file strings literal and clips
+            // a long caption before the arrow.
+            var dropdown = KhrDebugTheme.Dropdown(row);
+            var go = dropdown.gameObject;
             var le = go.AddComponent<LayoutElement>();
             le.preferredWidth = ControlWidth;
             le.flexibleWidth = 1f;   // fill the rest of the row so long option text has room
-            le.minHeight = 22f;
+            le.minHeight = RowHeight;
 
-            var dropdown = go.GetComponent<Dropdown>();
             dropdown.ClearOptions();
             if (options != null && options.Count > 0)
             {
@@ -280,28 +511,9 @@ namespace Samples.Shared
             }
             if (onChanged != null) dropdown.onValueChanged.AddListener(onChanged);
 
-            // DefaultControls names the always-visible caption Text "Label" and the popup item
-            // Text "Item Label". On some uGUI versions the Dropdown's captionText / itemText
-            // references come back unwired (null), so the selected value never renders and the
-            // control shows as a blank box (even for short values like "Humanoid"). Wire them
-            // explicitly by name when missing.
-            if (dropdown.captionText == null)
-            {
-                var lbl = go.transform.Find("Label");
-                if (lbl != null) dropdown.captionText = lbl.GetComponent<Text>();
-            }
-            if (dropdown.itemText == null)
-            {
-                foreach (var t in go.GetComponentsInChildren<Text>(true))
-                    if (t.gameObject.name == "Item Label") { dropdown.itemText = t; break; }
-            }
-
-            // Every dropdown Text (caption + the inactive popup item template) needs a valid font and
-            // must not wrap or truncate — the default template does, which on a narrow control shows
-            // blank text. Force overflow; a long caption is cut by a mask before the arrow instead.
-            // The theme gives them the light panel text colour.
-            KhrDebugTheme.StyleDropdown(dropdown);
-            KhrDebugTheme.ClipCaption(dropdown);
+            // Every dropdown Text (caption + the inactive popup item template) must not wrap or truncate — the
+            // default template does, which on a narrow control shows blank text. A long caption is cut by a mask
+            // before the arrow instead.
             foreach (var t in go.GetComponentsInChildren<Text>(true))
             {
                 t.font = UiFont();
@@ -331,7 +543,7 @@ namespace Samples.Shared
             ((RectTransform)go.transform).SetParent(row, false);
             var le = go.AddComponent<LayoutElement>();
             le.preferredWidth = ControlWidth;
-            le.minHeight = 22f;
+            le.minHeight = RowHeight;
 
             var field = go.GetComponent<InputField>();
             KhrDebugTheme.StyleInput(field);
@@ -385,6 +597,8 @@ namespace Samples.Shared
             t.alignment = TextAnchor.MiddleLeft;
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             t.verticalOverflow = VerticalWrapMode.Truncate;
+            // Labels carry file strings (names, paths); a name such as "<color=red>" must render literally.
+            t.supportRichText = false;
             return t;
         }
 

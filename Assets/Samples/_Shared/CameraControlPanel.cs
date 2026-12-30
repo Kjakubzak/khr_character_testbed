@@ -1,3 +1,4 @@
+using KhrCharacterDebug;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -26,8 +27,13 @@ namespace Samples.Shared
         private Slider _fov;
         private bool _headFraming;
 
-        /// <summary>True while this scene's "Hide other UI" is on; the semantic Debug host hides its canvas too.</summary>
-        public static bool OtherUiHidden { get; set; }
+        /// <summary>True while this scene's "Hide other UI" is on: every other panel, the Semantic debug panel included,
+        /// is user-hidden in <see cref="UiVisibility"/>.</summary>
+        public static bool OtherUiHidden
+        {
+            get => UiVisibility.OthersHidden(UiVisibility.CameraPanel);
+            set => UiVisibility.SetOthersHidden(UiVisibility.CameraPanel, value);
+        }
 
         /// <summary>The docked panel, or null in a scene without an orbit camera.</summary>
         public RectTransform Panel => _ui != null ? _ui.Panel : null;
@@ -43,8 +49,9 @@ namespace Samples.Shared
             _rig = cam != null ? cam.GetComponent<OrbitCameraRig>() : null;
             if (_rig == null) return; // no orbit camera in this scene -> nothing to control
 
-            _ui = DemoUiBuilder.Create("Camera", new Vector2(300f, 470f));
-            DockRight(_ui);
+            _ui = DemoUiBuilder.Create("Camera", Size, this);
+            _ui.VisibilityId = UiVisibility.CameraPanel;
+            _ui.Dock(InterimRect(PanelLayout.Solve(Screen.width / UiScale.Value, Screen.height / UiScale.Value, false)));
 
             _yaw = _ui.AddSlider("Orbit (Yaw)", v => { _rig.Yaw = v; _rig.Apply(); }, -180f, 180f, WrapYaw(_rig.Yaw));
             _pitch = _ui.AddSlider("Pitch", v => { _rig.Pitch = v; _rig.Apply(); }, _rig.MinPitch, _rig.MaxPitch, _rig.Pitch);
@@ -94,26 +101,31 @@ namespace Samples.Shared
             if (_panY != null) _panY.SetValueWithoutNotify(Mathf.Clamp(offset.y, -PanRange, PanRange));
         }
 
-        // Toggle every OTHER demo panel (the controller's control panel, expression panel, etc.) for a clean view,
-        // keeping this camera panel visible. Includes inactive objects so re-showing works after hiding.
-        public void HideOtherUi(bool hide)
-        {
-            OtherUiHidden = hide;
-            foreach (var panel in Object.FindObjectsByType<DemoUiBuilder>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                if (panel != null && panel != _ui)
-                    panel.gameObject.SetActive(!hide);
-        }
+        // Hides every OTHER panel (the scene's panel, Inspect, the Semantic debug panel) for a clean view, keeping this
+        // camera panel visible.
+        public void HideOtherUi(bool hide) => OtherUiHidden = hide;
 
         private static float WrapYaw(float yaw) => Mathf.Repeat(yaw + 180f, 360f) - 180f;
 
-        private static void DockRight(DemoUiBuilder ui)
+        /// <summary>The panel's size; it fits its rows up to this height.</summary>
+        public static readonly Vector2 Size = new Vector2(300f, 470f);
+
+        /// <summary>Puts the panel at <paramref name="rect"/>, fitted to its rows (see <see cref="DemoUiBuilder.Dock"/>).</summary>
+        public void Dock(Rect rect)
         {
-            if (ui == null || ui.Panel == null) return;
-            var rt = ui.Panel;
-            rt.anchorMin = new Vector2(1f, 1f);
-            rt.anchorMax = new Vector2(1f, 1f);
-            rt.pivot = new Vector2(1f, 1f);
-            rt.anchoredPosition = new Vector2(-10f, -10f);
+            if (_ui != null) _ui.Dock(rect);
+        }
+
+        /// <summary>
+        /// Where the panel goes until the View bar replaces it: the top-right corner of the free centre, beside the
+        /// Debug column while that shows. It may cover a corner of the View bar region, which nothing else uses yet.
+        /// </summary>
+        public static Rect InterimRect(PanelRegions regions)
+        {
+            const float margin = PanelLayout.Margin;
+            float right = regions.HasRight ? regions.Right.xMin - margin : regions.Screen.width - margin;
+            float height = Mathf.Min(Size.y, Mathf.Max(0f, regions.Screen.height - 2f * margin));
+            return new Rect(right - Size.x, margin, Size.x, height);
         }
     }
 }

@@ -174,6 +174,8 @@ namespace KhrCharacterDebug.Tests
 
             var stop = debug.Panel.GetComponentsInChildren<Button>(true)
                 .Single(b => b.GetComponentInChildren<Text>(true).text.StartsWith("Stop auto-play"));
+            Assert.AreEqual("Stop auto-play: Animation.Stop() (app action)", stop.GetComponentInChildren<Text>(true).text,
+                "a button that changes the scene ends with \"(app action)\"");
             stop.onClick.Invoke();
             Assert.IsFalse(animation.isPlaying);
             float until = Time.realtimeSinceStartup + 1.3f;

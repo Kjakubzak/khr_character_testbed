@@ -231,7 +231,7 @@ namespace KhrCharacterDebug.Tests
             var texts = Texts(debug);
             Assert.IsTrue(texts.Any(t => t == "hint camera 4 is not a valid index into cameras (0) (CAM:60)"));
             Assert.IsTrue(texts.Any(t => t == "targetNode 0 is the hint's own node. No subject point (CAM:68)"));
-            Assert.IsFalse(texts.Any(t => t.StartsWith("Apply this file projection")), "no lens to apply");
+            Assert.IsFalse(texts.Any(t => t.StartsWith("Use the file lens")), "no lens to apply");
         }
 
         [UnityTest]
@@ -311,10 +311,83 @@ namespace KhrCharacterDebug.Tests
             Assert.AreEqual(0, debug.Panel.OverlayViewCount, "A's overlay views (and their cached GazeSolver) are gone");
             Assert.AreEqual(-1, debug.SuppressionFocus);
 
+            int changes = 0;
+            debug.ProjectionChanged += () => changes++;
             debug.AppliedFileProjection = true;
+            debug.AppliedFileProjection = true;
+            Assert.AreEqual(1, changes, "ProjectionChanged fires once per change");
             var other = new GameObject("SemanticDebug2").AddComponent<KhrCharacterSemanticDebug>();
             Assert.IsFalse(other.AppliedFileProjection, "the applied-projection note belongs to one host");
             Assert.AreEqual(-1, other.SuppressionFocus);
+        }
+
+        private static Button ActiveButton(KhrCharacterSemanticDebug debug, string caption) =>
+            debug.Panel.GetComponentsInChildren<Button>(false).SingleOrDefault(b => b.GetComponentInChildren<Text>(true).text == caption);
+
+        [UnityTest]
+        public IEnumerator TheLensButtonsApplyAFileCameraAndRestoreGivesBackTheOriginalLens()
+        {
+            var cam = new GameObject("Main Camera", typeof(Camera)) { tag = "MainCamera" }.GetComponent<Camera>();
+            cam.orthographic = false;
+            cam.fieldOfView = 50f;
+            cam.orthographicSize = 3f;
+            cam.nearClipPlane = 0.2f;
+            cam.farClipPlane = 500f;
+            var subject = InlineSubject(
+                "\"extensionsUsed\":[\"KHR_node_camera_hint\"]," +
+                "\"cameras\":[{\"name\":\"cam_portrait\",\"type\":\"perspective\",\"perspective\":{\"yfov\":0.5,\"znear\":0.05,\"zfar\":100}}," +
+                "{\"type\":\"orthographic\",\"orthographic\":{\"xmag\":1,\"ymag\":0.97,\"znear\":0.01,\"zfar\":50}}]," +
+                "\"nodes\":[{\"name\":\"a\",\"extensions\":{\"KHR_node_camera_hint\":{\"role\":\"portrait\",\"camera\":0}}}," +
+                "{\"name\":\"b\",\"extensions\":{\"KHR_node_camera_hint\":{\"role\":\"full_body\",\"camera\":1}}}]");
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            int changes = 0;
+            debug.ProjectionChanged += () => changes++;
+            debug.Show();
+            debug.Panel.SelectSubject(subject);
+            debug.Panel.SetOpen(DebugTool.CameraHints, true);
+            yield return null;
+            Assert.IsNull(ActiveButton(debug, CameraHintAudit.RestoreLensLabel), "nothing to restore yet");
+            Assert.IsNull(debug.AppliedFileCamera);
+
+            ActiveButton(debug, "Use the file lens of camera 0 on Main Camera (app action)").onClick.Invoke();
+            Assert.IsFalse(cam.orthographic);
+            Assert.AreEqual(0.5f * Mathf.Rad2Deg, cam.fieldOfView, 1e-3f);
+            Assert.AreEqual(0.05f, cam.nearClipPlane, 1e-5f);
+            Assert.AreEqual(100f, cam.farClipPlane, 1e-3f);
+            Assert.IsTrue(debug.AppliedFileProjection);
+            Assert.AreEqual(0, debug.AppliedFileCamera);
+            Assert.AreEqual(1, changes, "one change per apply");
+            Assert.IsTrue(Texts(debug).Contains("Main Camera uses the file lens of camera 0 (cam_portrait). This app applied it. " +
+                                                "The spec allows this adaptation (CAM:123-132)."));
+
+            ActiveButton(debug, "Use the file lens of camera 1 on Main Camera (app action)").onClick.Invoke();
+            Assert.IsTrue(cam.orthographic, "the file lens can switch Main Camera to orthographic");
+            Assert.AreEqual(0.97f, cam.orthographicSize, 1e-5f);
+            Assert.AreEqual(0.01f, cam.nearClipPlane, 1e-5f);
+            Assert.AreEqual(50f, cam.farClipPlane, 1e-3f);
+            Assert.AreEqual(1, debug.AppliedFileCamera);
+            Assert.AreEqual(2, changes);
+            Assert.IsTrue(Texts(debug).Contains("Main Camera uses the file lens of camera 1. This app applied it. " +
+                                                "The spec allows this adaptation (CAM:123-132)."));
+
+            var restore = ActiveButton(debug, CameraHintAudit.RestoreLensLabel);
+            Assert.IsNotNull(restore, "Restore shows while a file lens is applied");
+            restore.onClick.Invoke();
+            Assert.IsFalse(cam.orthographic, "the lens saved before the first apply comes back");
+            Assert.AreEqual(50f, cam.fieldOfView, 1e-4f);
+            Assert.AreEqual(3f, cam.orthographicSize, 1e-5f);
+            Assert.AreEqual(0.2f, cam.nearClipPlane, 1e-5f);
+            Assert.AreEqual(500f, cam.farClipPlane, 1e-3f);
+            Assert.IsFalse(debug.AppliedFileProjection);
+            Assert.IsNull(debug.AppliedFileCamera);
+            Assert.AreEqual(3, changes);
+            Assert.IsTrue(Texts(debug).Any(t => t.Contains("kept its own projection")));
+            Assert.IsFalse(restore.gameObject.activeInHierarchy, "nothing left to restore");
+
+            ActiveButton(debug, "Use the file lens of camera 1 on Main Camera (app action)").onClick.Invoke();
+            cam.fieldOfView = 70f;
+            ActiveButton(debug, CameraHintAudit.RestoreLensLabel).onClick.Invoke();
+            Assert.AreEqual(50f, cam.fieldOfView, 1e-4f, "a later apply saves the lens again");
         }
 
         private static GameObject InlineSubject(string members)

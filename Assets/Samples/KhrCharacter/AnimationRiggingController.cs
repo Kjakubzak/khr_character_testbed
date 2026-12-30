@@ -88,7 +88,7 @@ namespace Samples.Characters
             // Mixamo / custom rigs, not just SC-Body's PascalCase convention).
             AnimationBinder.Play(_animator, HumanoidClipFactory.BuildForCharacter("IdleSway", _character));
             _status.text = _rigBuilder != null
-                ? "Idle base + head aim active. Drag the cyan sphere."
+                ? "Idle base + head aim active. Drag the orange target. This app placed it."
                 : "Idle base playing; head aim disabled (no head bone found).";
 
             BuildClipButtons();
@@ -179,7 +179,7 @@ namespace Samples.Characters
 
         private void BuildClipButtons()
         {
-            _ui.AddLabel("── Base clip (aim layered on top) ──");
+            _ui.AddSection("Base clip (aim layered on top)");
             foreach (var clip in HumanoidClipFactory.AllForCharacter(_character))
             {
                 var captured = clip;

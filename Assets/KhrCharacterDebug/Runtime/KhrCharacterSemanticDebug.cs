@@ -52,8 +52,78 @@ namespace KhrCharacterDebug
         /// <summary>The suppression target the graph highlights; per host, cleared when the subject changes.</summary>
         internal int SuppressionFocus = -1;
 
-        /// <summary>Whether this host's camera view applied a file projection to the Main Camera.</summary>
-        internal bool AppliedFileProjection;
+        /// <summary>Whether the Camera hints card applied a file lens to Main Camera.</summary>
+        public bool AppliedFileProjection
+        {
+            get => _appliedFileProjection;
+            internal set => SetProjection(value, value ? AppliedFileCamera : null);
+        }
+
+        /// <summary>The index of the file camera whose lens Main Camera uses, or null.</summary>
+        public int? AppliedFileCamera { get; private set; }
+
+        private bool _appliedFileProjection;
+
+        /// <summary>Raised when <see cref="AppliedFileProjection"/> or <see cref="AppliedFileCamera"/> changes.</summary>
+        public event Action ProjectionChanged;
+
+        private Camera _savedLensCamera;
+        private (bool Orthographic, float Size, float Fov, float Near, float Far)? _savedLens;
+
+        private void SetProjection(bool applied, int? camera)
+        {
+            if (_appliedFileProjection == applied && AppliedFileCamera == camera) return;
+            _appliedFileProjection = applied;
+            AppliedFileCamera = camera;
+            ProjectionChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Gives Main Camera the lens of file camera <paramref name="index"/>. The first apply saves Main Camera's own
+        /// lens for <see cref="RestoreLens"/>; a second apply (another file camera) does not save again.
+        /// </summary>
+        internal void ApplyFileLens(int index, CameraFact camera)
+        {
+            var cam = Camera.main;
+            if (cam == null || camera == null) return;
+            if (!_appliedFileProjection || _savedLens == null)
+            {
+                _savedLensCamera = cam;
+                _savedLens = (cam.orthographic, cam.orthographicSize, cam.fieldOfView, cam.nearClipPlane, cam.farClipPlane);
+            }
+            CameraHintsView.ApplyLens(cam, camera);
+            SetProjection(true, index);
+        }
+
+        /// <summary>Writes back the lens saved by the first <see cref="ApplyFileLens"/> and clears the applied state.</summary>
+        internal void RestoreLens()
+        {
+            if (_savedLens.HasValue && _savedLensCamera != null)
+            {
+                var lens = _savedLens.Value;
+                _savedLensCamera.orthographic = lens.Orthographic;
+                _savedLensCamera.orthographicSize = lens.Size;
+                _savedLensCamera.fieldOfView = lens.Fov;
+                _savedLensCamera.nearClipPlane = lens.Near;
+                _savedLensCamera.farClipPlane = lens.Far;
+            }
+            _savedLens = null;
+            _savedLensCamera = null;
+            SetProjection(false, null);
+        }
+
+        /// <summary>
+        /// A host sentence about how the app moves Main Camera. It shows as a POLICY row on the Camera hints card and,
+        /// while the gaze adapter is in Camera mode, on the Look-at card. Empty or null hides the row.
+        /// </summary>
+        public string HostViewNote { get; set; }
+
+        /// <summary>
+        /// Called each frame the panel draws, between the views' 3D overlays and the label layout, so a host can add
+        /// its own lines and labels (for example a label at an app-placed target). An exception is logged once.
+        /// </summary>
+        public Action<KhrDebugDraw> HostDraw { get; set; }
+
         public bool Shown { get; private set; }
 
         /// <summary>Raised after Show, Hide or an overlay change.</summary>
@@ -105,6 +175,34 @@ namespace KhrCharacterDebug
         {
             if (Shown) Hide();
             else Show();
+        }
+
+        /// <summary>Whether the 3D overlay of <paramref name="tool"/> draws now: the panel exists with a subject, the
+        /// host does not hide it, the scene offers the tool and its switch is on.</summary>
+        public bool OverlayDrawn(DebugTool tool)
+        {
+            if (Panel == null || Panel.Subject == null || HiddenByHost) return false;
+            if (GetAvailability(tool) == ToolAvailability.NotOffered) return false;
+            switch (tool)
+            {
+                case DebugTool.CameraHints: return ShowFrusta;
+                case DebugTool.Gaze: return ShowGaze;
+                case DebugTool.SkeletonRoles: return ShowRoles;
+                default: return false;
+            }
+        }
+
+        /// <summary>
+        /// Fills <paramref name="points"/> with the world anchors the overlay of <paramref name="tool"/> draws, so a
+        /// host can keep them in view. Look-at: each look-at marker, and the gaze target when it is a scene object (in
+        /// Camera mode the target is the camera itself, so it is left out). Empty while the overlay is not drawn.
+        /// </summary>
+        public void OverlayPoints(DebugTool tool, List<Vector3> points)
+        {
+            if (points == null) return;
+            points.Clear();
+            if (!OverlayDrawn(tool)) return;
+            if (tool == DebugTool.Gaze) GazeView.CollectPoints(Panel.Subject, GetNote(DebugTool.Gaze) == GazeView.MarkerOnlyNote, points);
         }
 
         public void ToggleFrusta() { ShowFrusta = !ShowFrusta; StateChanged?.Invoke(); }

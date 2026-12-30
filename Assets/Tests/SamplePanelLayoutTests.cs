@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -13,9 +14,10 @@ using Samples.Shared.SemanticDebug;
 namespace KhrCharacterTestbed.Tests
 {
     /// <summary>
-    /// The sample panels' layout: with the Debug panel shown it takes the right column below Camera, Inspect moves to
-    /// the bottom-left corner and back, and no two panels overlap or cover the screen's centre; a long dropdown
-    /// caption stops before the arrow.
+    /// The sample panels on the layout solver's regions: the scene panel fits its content at the top of the left
+    /// column, Inspect sits at its bottom, the Camera panel at the top-right of the free centre, and the Debug panel
+    /// takes the whole right column. No two panels overlap, and only the Camera panel enters the View bar region
+    /// until the View bar replaces it. A long dropdown caption stops before the arrow.
     /// </summary>
     public class SamplePanelLayoutTests
     {
@@ -27,6 +29,10 @@ namespace KhrCharacterTestbed.Tests
         {
             SemanticDebugMode.ResetForPlaySession();
             _eventSystemsBefore = new HashSet<EventSystem>(KhrFind.All<EventSystem>(true));
+            // The host measures the first panel in its scene, so a panel left here by another test would set the screen.
+            var active = SceneManager.GetActiveScene();
+            foreach (var builder in DemoUiBuilder.Live.ToList())
+                if (builder.gameObject.scene == active) Object.DestroyImmediate(builder.gameObject);
         }
 
         [TearDown]
@@ -44,6 +50,7 @@ namespace KhrCharacterTestbed.Tests
             DemoUiBuilder.DebugTint = false;
             DemoShortcuts.ResetHiddenState();
             SemanticDebugMode.ResetForPlaySession();
+            UiScale.ResetForPlaySession();
         }
 
         // Overlay canvases follow the game view, so the tests turn each canvas into a fixed-size screen.
@@ -93,6 +100,49 @@ namespace KhrCharacterTestbed.Tests
             Assert.LessOrEqual(clipCorners[2].x, arrowCorners[0].x, "the clip ends before the arrow starts");
         }
 
+        [UnityTest]
+        public IEnumerator APanelLivesAndUnloadsWithItsOwnersScene()
+        {
+            var scene = SceneManager.CreateScene("PanelOwnerScene");
+            var owner = new GameObject("Owner");
+            SceneManager.MoveGameObjectToScene(owner, scene);
+            var owned = DemoUiBuilder.Create("Owned", default, owner.transform);
+            var loose = DemoUiBuilder.Create("Loose");
+            _created.Add(loose.gameObject);
+            bool checkedScenes = false;
+            try
+            {
+                Assert.AreEqual(scene, owned.gameObject.scene, "an additively loaded scene's panel is in that scene");
+                Assert.AreEqual(SceneManager.GetActiveScene(), loose.gameObject.scene, "without an owner: the active scene");
+                checkedScenes = true;
+            }
+            finally
+            {
+                if (!checkedScenes) SceneManager.UnloadSceneAsync(scene);
+            }
+            yield return SceneManager.UnloadSceneAsync(scene);
+            Assert.IsTrue(owned == null, "the panel unloads with its owner's scene");
+        }
+
+        [Test]
+        public void SamplePanelsUseTheSharedShellAndShowFileStringsLiterally()
+        {
+            var ui = DemoUiBuilder.Create("Panel");
+            _created.Add(ui.gameObject);
+            Assert.AreEqual(KhrDebugTheme.SortScene, ui.GetComponent<Canvas>().sortingOrder);
+            Assert.AreEqual(1f, ui.GetComponent<CanvasScaler>().scaleFactor, "100% by default, no DPI auto-scale");
+            Assert.AreSame(ui.TitleBar, ui.Panel.Find("TitleBar"));
+            Assert.AreEqual(KhrDebugTheme.TitleBarHeight, ui.TitleBar.GetComponent<LayoutElement>().minHeight);
+            var padding = ui.Panel.GetComponent<VerticalLayoutGroup>().padding;
+            Assert.AreEqual(new[] { 10, 10, 8, 8 }, new[] { padding.left, padding.right, padding.top, padding.bottom });
+
+            var label = ui.AddLabel("<color=red>evil</color>.glb");
+            Assert.IsFalse(label.supportRichText, "a file name renders literally");
+            var dropdown = ui.AddDropdown("Character", new List<string> { "<b>bold</b>.glb" }, null);
+            foreach (var text in dropdown.GetComponentsInChildren<Text>(true))
+                Assert.IsFalse(text.supportRichText, text.name);
+        }
+
         private CameraControlPanel _camera;
         private AssetInspectionPanel _inspect;
         private DemoUiBuilder _scene;
@@ -116,6 +166,13 @@ namespace KhrCharacterTestbed.Tests
             _created.Add(_camera.Panel.root.gameObject);
             _created.Add(_inspect.Panel.root.gameObject);
             Resize(size);
+            yield return Frames();
+        }
+
+        // One frame docks; the next one fits the scene panel to the content height its layout measured.
+        private static IEnumerator Frames()
+        {
+            yield return null;
             yield return null;
         }
 
@@ -125,13 +182,17 @@ namespace KhrCharacterTestbed.Tests
             if (_host.Panel != null) AsScreen(_host.Panel.PanelRect, size);
         }
 
-        private Dictionary<string, Rect> Rects(float h) => new Dictionary<string, Rect>
+        private Dictionary<string, Rect> Rects(float h)
         {
-            { "Scene", ScreenRect(_scene.Panel, h) },
-            { "Camera", ScreenRect(_camera.Panel, h) },
-            { "Debug", ScreenRect(_host.Panel.PanelRect, h) },
-            { "Inspect", ScreenRect(_inspect.Panel, h) },
-        };
+            var rects = new Dictionary<string, Rect>
+            {
+                { "Scene", ScreenRect(_scene.Panel, h) },
+                { "Camera", ScreenRect(_camera.Panel, h) },
+                { "Inspect", ScreenRect(_inspect.Panel, h) },
+            };
+            if (_host.Panel != null && _host.Core.Shown) rects["Debug"] = ScreenRect(_host.Panel.PanelRect, h);
+            return rects;
+        }
 
         private static void AssertNoOverlap(Dictionary<string, Rect> rects, float w, float h)
         {
@@ -146,43 +207,52 @@ namespace KhrCharacterTestbed.Tests
             }
         }
 
-        // Debug below Camera, Inspect bottom-left and shortened to fit below the 480 px scene panel, the centre free.
-        private void AssertDockedBelowCamera(float w, float h)
+        // Every panel where the solver's regions put it, and the View bar region free of all but the Camera panel.
+        private void AssertOnTheRegions(float w, float h, bool debugOpen)
         {
+            var r = PanelLayout.Solve(w, h, debugOpen);
             var rects = Rects(h);
-            AssertRect(new Rect(w - 490f, 490f, 480f, h - 500f), rects["Debug"], "Debug below Camera");
-            float inspectHeight = Mathf.Min(420f, h - 510f);
-            AssertRect(new Rect(10f, h - 10f - inspectHeight, 320f, inspectHeight), rects["Inspect"], "Inspect bottom-left");
+            var column = SemanticDebugHost.SceneColumn(r, AssetInspectionPanel.InterimHeight(h));
+            var scene = rects["Scene"];
+            AssertRect(new Rect(column.x, column.y, column.width, scene.height), scene, "scene panel at the top of the left column");
+            Assert.AreEqual(Mathf.Min(_scene.PreferredHeight, column.height), scene.height, 1f, "the scene panel fits its content");
+            AssertRect(AssetInspectionPanel.InterimRect(r), rects["Inspect"], "Inspect at the bottom of the left column");
+            var camera = CameraControlPanel.InterimRect(r);
+            AssertRect(new Rect(camera.x, camera.y, camera.width, rects["Camera"].height), rects["Camera"], "Camera at the top-right of the free centre");
+            Assert.LessOrEqual(rects["Camera"].height, camera.height + 0.01f);
+            if (debugOpen) AssertRect(r.Right, rects["Debug"], "Debug in the whole right column");
+            else Assert.IsFalse(rects.ContainsKey("Debug"));
             AssertNoOverlap(rects, w, h);
-            var centre = new Rect(w / 2f - 200f, 0f, 400f, h);
-            foreach (var r in rects) Assert.IsFalse(r.Value.Overlaps(centre), $"{r.Key} keeps off the centre: {r.Value}");
+            foreach (var rect in rects)
+                if (rect.Key != "Camera") Assert.IsFalse(rect.Value.Overlaps(r.ViewBar), $"{rect.Key} keeps off the View bar region: {rect.Value}");
         }
 
-        private static Rect InspectHome(float w, float h) => new Rect(w - 330f, h - 430f, 320f, 420f);
+        [UnityTest]
+        public IEnumerator PanelsFollowTheSolverAt1920x1080() => PanelsFollowTheSolver(1920f, 1080f);
 
         [UnityTest]
-        public IEnumerator PanelsDoNotOverlapAt1920x1080() => PanelsDoNotOverlap(1920f, 1080f);
+        public IEnumerator PanelsFollowTheSolverAt1588x1304() => PanelsFollowTheSolver(1588f, 1304f);
 
         [UnityTest]
-        public IEnumerator PanelsDoNotOverlapAt1588x1304() => PanelsDoNotOverlap(1588f, 1304f);
+        public IEnumerator PanelsFollowTheSolverAt1440x900() => PanelsFollowTheSolver(1440f, 900f);
 
         [UnityTest]
-        public IEnumerator PanelsDoNotOverlapAt1440x900() => PanelsDoNotOverlap(1440f, 900f);
+        public IEnumerator PanelsFollowTheSolverAt1920x720() => PanelsFollowTheSolver(1920f, 720f);
 
-        private IEnumerator PanelsDoNotOverlap(float w, float h)
+        private IEnumerator PanelsFollowTheSolver(float w, float h)
         {
             yield return BuildPanels(new Vector2(w, h));
             Assert.IsNull(_host.Panel, "Debug mode is off");
-            AssertRect(InspectHome(w, h), ScreenRect(_inspect.Panel, h), "Inspect with Debug off");
+            AssertOnTheRegions(w, h, false);
 
             _host.HandleTab();
             Resize(new Vector2(w, h));
-            yield return null;
-            AssertDockedBelowCamera(w, h);
+            yield return Frames();
+            AssertOnTheRegions(w, h, true);
 
             _host.HandleTab();
-            yield return null;
-            AssertRect(InspectHome(w, h), ScreenRect(_inspect.Panel, h), "Inspect back in its corner once the Debug panel hides");
+            yield return Frames();
+            AssertOnTheRegions(w, h, false);
         }
 
         [UnityTest]
@@ -191,39 +261,145 @@ namespace KhrCharacterTestbed.Tests
             yield return BuildPanels(new Vector2(1920f, 1080f));
             _host.HandleTab();
             Resize(new Vector2(1920f, 1080f));
-            yield return null;
-            AssertDockedBelowCamera(1920f, 1080f);
+            yield return Frames();
+            AssertOnTheRegions(1920f, 1080f, true);
 
-            Resize(new Vector2(1920f, 720f));
-            yield return null;
-            var rects = Rects(720f);
-            AssertRect(new Rect(1120f, 10f, 480f, 700f), rects["Debug"], "too short below Camera: the whole height beside it");
-            AssertRect(new Rect(10f, 500f, 320f, 210f), rects["Inspect"], "Inspect shortened below the scene panel");
-            AssertNoOverlap(rects, 1920f, 720f);
+            Resize(new Vector2(1440f, 900f));
+            yield return Frames();
+            AssertOnTheRegions(1440f, 900f, true);
+            Assert.AreEqual(460f, ScreenRect(_host.Panel.PanelRect, 900f).width, "fallback step 2");
 
             Resize(new Vector2(1920f, 1080f));
-            yield return null;
-            AssertDockedBelowCamera(1920f, 1080f);
+            yield return Frames();
+            AssertOnTheRegions(1920f, 1080f, true);
         }
 
         [UnityTest]
-        public IEnumerator TheFirstTabWhileHHidesAllStillDocksBelowCamera()
+        public IEnumerator TheFirstTabWhileHHidesAllStillDocksInTheRightColumn()
         {
             yield return BuildPanels(new Vector2(1920f, 1080f));
             var shortcuts = new GameObject("Shortcuts").AddComponent<DemoShortcuts>();
             _created.Add(shortcuts.gameObject);
             shortcuts.ToggleHideAllUi();
             yield return null;
+            Assert.AreEqual(0f, _scene.Group.alpha, "H hides the scene panel with its CanvasGroup");
 
             _host.HandleTab();
             Resize(new Vector2(1920f, 1080f));
-            yield return null;
+            yield return Frames();
             Assert.AreEqual(0f, _host.Panel.Group.alpha, "hidden with the rest of the UI");
 
             shortcuts.ToggleHideAllUi();
             yield return null;
             Assert.AreEqual(1f, _host.Panel.Group.alpha);
-            AssertDockedBelowCamera(1920f, 1080f);
+            Assert.AreEqual(1f, _scene.Group.alpha);
+            AssertOnTheRegions(1920f, 1080f, true);
+        }
+
+        [UnityTest]
+        public IEnumerator TheScenePanelGrowsWithItsRowsUpToItsColumn()
+        {
+            yield return BuildPanels(new Vector2(1920f, 1080f));
+            float empty = ScreenRect(_scene.Panel, 1080f).height;
+            for (int i = 0; i < 4; i++) _scene.AddButton("Row " + i, null);
+            yield return Frames();
+            float some = ScreenRect(_scene.Panel, 1080f).height;
+            Assert.Greater(some, empty + 4f * KhrDebugTheme.ControlHeight - 1f, "four rows taller, no empty space below them");
+            Assert.AreEqual(_scene.PreferredHeight, some, 1f);
+
+            for (int i = 0; i < 60; i++) _scene.AddButton("More " + i, null);
+            yield return Frames();
+            var column = SemanticDebugHost.SceneColumn(PanelLayout.Solve(1920f, 1080f, false), AssetInspectionPanel.InterimHeight(1080f));
+            Assert.AreEqual(column.height, ScreenRect(_scene.Panel, 1080f).height, 0.01f, "capped at the column; the rows scroll");
+
+            _inspect.ToggleVisible();
+            yield return Frames();
+            Assert.AreEqual(1060f, ScreenRect(_scene.Panel, 1080f).height, 0.01f, "with Inspect hidden the scene panel may use the whole column");
+            _inspect.ToggleVisible();
+        }
+
+        [UnityTest]
+        public IEnumerator AMovedScenePanelStaysUntilTheScreenChanges()
+        {
+            yield return BuildPanels(new Vector2(1920f, 1080f));
+            Assert.IsNotNull(_scene.TitleBar.GetComponent<DemoPanelDrag>(), "the title bar moves the panel");
+            _scene.Panel.anchoredPosition += new Vector2(200f, 0f);
+            var moved = ScreenRect(_scene.Panel, 1080f);
+            yield return Frames();
+            AssertRect(moved, ScreenRect(_scene.Panel, 1080f), "the host leaves a moved panel alone");
+
+            Resize(new Vector2(1588f, 1304f));
+            yield return Frames();
+            Assert.AreEqual(10f, ScreenRect(_scene.Panel, 1304f).x, 0.01f, "a screen change docks it again");
+        }
+
+        [UnityTest]
+        public IEnumerator TheHubOffersThreeUiSizesAndDimsTheOnesThatDoNotFit()
+        {
+            var hub = new GameObject("Hub").AddComponent<SampleHubController>();
+            _created.Add(hub.gameObject);
+            try
+            {
+                yield return null;
+                Assert.IsNotNull(hub.Ui);
+                _created.Add(hub.Ui.gameObject);
+                var buttons = hub.UiSizeButtons;
+                Assert.AreEqual(3, buttons.Count);
+                CollectionAssert.AreEqual(new[] { "100%", "115%", "125%" }, buttons.Select(b => b.GetComponentInChildren<Text>(true).text).ToArray());
+                Assert.AreEqual(1f, UiScale.Value, "100% by default");
+                Assert.IsTrue(hub.IsUiSizeSelected(0));
+
+                hub.RefreshUiSizes(1588f, 1304f);
+                Assert.IsTrue(buttons[0].interactable);
+                Assert.IsTrue(buttons[1].interactable);
+                Assert.IsFalse(buttons[2].interactable, "125% needs the rail at 1588x1304");
+                Assert.AreEqual(KhrDebugTheme.ChromeDimmed, buttons[2].GetComponentInChildren<Text>(true).color, "dimmed, not just disabled");
+                Assert.IsTrue(KhrDebugTheme.IsSelected(buttons[0]), "the selected size shows the ChromeSelected underline");
+                Assert.AreEqual("Too large for this window: 125%", hub.UiSizeNote.text);
+                Assert.IsTrue(hub.UiSizeNote.gameObject.activeInHierarchy);
+
+                hub.RefreshUiSizes(1920f, 1080f);
+                Assert.IsTrue(buttons.All(b => b.interactable));
+                Assert.IsFalse(hub.UiSizeNote.gameObject.activeInHierarchy, "every size fits");
+
+                buttons[1].onClick.Invoke();
+                Assert.AreEqual(1.15f, UiScale.Value);
+                Assert.IsTrue(hub.IsUiSizeSelected(1));
+                Assert.IsFalse(hub.IsUiSizeSelected(0));
+                Assert.AreEqual(1.15f, hub.Ui.GetComponent<CanvasScaler>().scaleFactor, "every canvas follows the one UI size");
+
+                hub.RefreshUiSizes(1588f, 1304f);
+                Assert.AreEqual(1.15f, UiScale.Value, "a smaller window never changes the picked size");
+            }
+            finally
+            {
+                UiScale.ResetForPlaySession();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OnANarrowScreenTheScenePanelBecomesARail()
+        {
+            yield return BuildPanels(new Vector2(1270f, 1043f));
+            _host.HandleTab();
+            Resize(new Vector2(1270f, 1043f));
+            yield return Frames();
+            var r = PanelLayout.Solve(1270f, 1043f, true);
+            Assert.AreEqual(LayoutStep.LeftRail, r.Step);
+            Assert.IsTrue(_scene.Rail);
+            var rail = ScreenRect(_scene.Panel, 1043f);
+            Assert.AreEqual(PanelLayout.RailWidth, rail.width, 0.01f);
+            Assert.AreEqual(10f, rail.x, 0.01f);
+            AssertRect(r.Right, ScreenRect(_host.Panel.PanelRect, 1043f), "Debug in its 460 px column");
+
+            _scene.RailExpanded = true;
+            yield return Frames();
+            Assert.AreEqual(PanelLayout.LeftMinWidth, ScreenRect(_scene.Panel, 1043f).width, 0.01f, "expanded over the free centre");
+
+            _host.HandleTab();
+            yield return Frames();
+            Assert.IsFalse(_scene.Rail, "with the Debug panel closed the column fits again");
+            Assert.AreEqual(PanelLayout.LeftWidth, ScreenRect(_scene.Panel, 1043f).width, 0.01f);
         }
     }
 }

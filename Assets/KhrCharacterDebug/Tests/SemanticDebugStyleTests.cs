@@ -141,7 +141,7 @@ namespace KhrCharacterDebug.Tests
         public void HintTextIsReadableOnTheSectionSurfaceAndStaysBelowSecondaryText()
         {
             double hint = Contrast(KhrDebugTheme.HintText, KhrDebugTheme.Surface);
-            Assert.GreaterOrEqual(hint, 6.0, "small italic hint lines need more than the 4.8:1 of the n/a grey");
+            Assert.GreaterOrEqual(hint, 6.0, "12 px hint lines need more than the 4.8:1 of the n/a grey");
             Assert.Less(hint, Contrast(KhrDebugTheme.TextSecondary, KhrDebugTheme.Surface), "hints stay a step below secondary text");
         }
 
@@ -151,6 +151,59 @@ namespace KhrCharacterDebug.Tests
         public void TheNoSubjectLineTakesTheHostsHint(string hint, string expected)
         {
             Assert.AreEqual(expected, DebugText.NoSubject(hint));
+        }
+
+        private static bool IsGrey(Color c) =>
+            Mathf.Max(c.r, Mathf.Max(c.g, c.b)) - Mathf.Min(c.r, Mathf.Min(c.g, c.b)) < 0.1f;
+
+        [Test]
+        public void ChromeColoursAreNeutralGreysNeverFileBlue()
+        {
+            var chrome = new Dictionary<string, Color>
+            {
+                { "ChromeSelected", KhrDebugTheme.ChromeSelected }, { "ChromeDimmed", KhrDebugTheme.ChromeDimmed },
+                { "ControlOutline", KhrDebugTheme.ControlOutline }, { "UvTrack", KhrDebugTheme.UvTrack },
+                { "SliderFill", KhrDebugTheme.SliderFill }, { "SliderKnob", KhrDebugTheme.SliderKnob },
+                { "ToggleCheck", KhrDebugTheme.ToggleCheck }, { "Hover", KhrDebugTheme.Hover },
+                { "Pressed", KhrDebugTheme.Pressed }, { "CardFill", KhrDebugTheme.CardFill },
+                { "LabelPlate", KhrDebugTheme.LabelPlate },
+            };
+            foreach (var entry in chrome)
+                Assert.IsTrue(IsGrey(entry.Value), $"{entry.Key} is a grey, so blue means only FILE and SPEC-CALC");
+        }
+
+        [Test]
+        public void TheNamedChromeColoursHaveThePlanValues()
+        {
+            Assert.AreEqual(SemanticDebugStyle.ToColor("#8C8C8C"), KhrDebugTheme.ControlOutline);
+            Assert.AreEqual(SemanticDebugStyle.ToColor("#3A404C"), KhrDebugTheme.UvTrack);
+            Assert.AreEqual(1f, KhrDebugTheme.UvTrack.a, "the u/v track is opaque");
+            Assert.AreEqual(SemanticDebugStyle.ToColor("#8C8C8C"), KhrDebugTheme.SliderFill);
+            Assert.AreEqual(SemanticDebugStyle.ToColor("#C8C8C8"), KhrDebugTheme.SliderKnob);
+            Assert.AreEqual(KhrDebugTheme.TextPrimary, KhrDebugTheme.ChromeSelected);
+            Assert.AreEqual(KhrDebugTheme.TextMuted, KhrDebugTheme.ChromeDimmed);
+            Assert.AreEqual(KhrDebugTheme.TextPrimary, KhrDebugTheme.ToggleCheck);
+            Assert.AreEqual(SemanticDebugStyle.Fill(DebugClass.File), KhrDebugTheme.FileRule, "read from classes.file.fill");
+        }
+
+        [Test]
+        public void ControlOutlinesReachTheContrastFloor()
+        {
+            Assert.GreaterOrEqual(Contrast(KhrDebugTheme.ControlOutline, KhrDebugTheme.Surface), 4.2);
+            Assert.GreaterOrEqual(Contrast(KhrDebugTheme.ControlOutline, KhrDebugTheme.SurfaceRaised), 4.2);
+            Assert.GreaterOrEqual(Contrast(KhrDebugTheme.UvTrack, KhrDebugTheme.Surface), 1.5, "the track was 1.23:1");
+        }
+
+        [Test]
+        public void TheTypeScaleKeepsEveryTextAt12PxOrMoreExceptChipWords()
+        {
+            Assert.AreEqual(16, KhrDebugTheme.TitleFontSize);
+            Assert.AreEqual(14, KhrDebugTheme.SectionTitleFontSize);
+            Assert.AreEqual(SemanticDebugStyle.Panel.FontSize, KhrDebugTheme.BodyFontSize);
+            Assert.AreEqual(12, KhrDebugTheme.SmallFontSize);
+            Assert.AreEqual(12, KhrDebugTheme.TitleActionFontSize);
+            Assert.AreEqual(SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.ChipFontSize, "chip words keep the token size");
+            Assert.AreEqual(26f, KhrDebugTheme.ControlHeight);
         }
 
         [Test]
