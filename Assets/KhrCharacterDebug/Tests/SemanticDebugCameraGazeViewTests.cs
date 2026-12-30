@@ -152,5 +152,124 @@ namespace KhrCharacterDebug.Tests
             Assert.IsTrue(texts.Any(t => t.StartsWith("lookRight -> [3]")));
             Assert.IsTrue(texts.Any(t => t.Contains("yaw")));
         }
+        private const string MovesNote = "This app moves Main Camera 0.21 m to keep the character clear of the panels.";
+
+        private static Text RowWith(KhrCharacterSemanticDebug debug, string text) =>
+            debug.Panel.GetComponentsInChildren<Text>(true).FirstOrDefault(t => t.text == text);
+
+        [UnityTest]
+        public IEnumerator TheHostViewNoteIsAPolicyRowOnCameraHints()
+        {
+            var imported = new List<GameObject>();
+            yield return Import("SC-Body", imported);
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.HostViewNote = MovesNote;
+            debug.Show();
+            debug.Panel.SelectSubject(imported[0]);
+            debug.Panel.SetOpen(DebugTool.CameraHints, true);
+            yield return null;
+            var row = RowWith(debug, MovesNote);
+            Assert.IsNotNull(row, "the host note shows on the Camera hints card");
+            Assert.IsTrue(row.gameObject.activeInHierarchy);
+            Assert.AreEqual(SemanticDebugStyle.TextColor(DebugClass.Policy), row.color, "a POLICY row, never file data");
+
+            debug.HostViewNote = string.Empty;
+            yield return new WaitForSeconds(1.2f);
+            Assert.IsFalse(row.gameObject.activeInHierarchy, "an empty note hides the row");
+        }
+
+        [UnityTest]
+        public IEnumerator TheHostViewNoteShowsOnLookAtOnlyInCameraMode()
+        {
+            var imported = new List<GameObject>();
+            yield return Import("SC-FacePlus", imported);
+            var hub = imported[0].GetComponent<KhrCharacter>();
+            var gaze = imported[0].AddComponent<GazeSolver>();
+            gaze.Bind(hub.Expressions, hub.Skeleton);
+            gaze.Mode = GazeSolver.LookAtMode.Camera;
+
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.HostViewNote = MovesNote;
+            debug.Show();
+            debug.Panel.SelectSubject(imported[0]);
+            debug.Panel.SetOpen(DebugTool.Gaze, true);
+            yield return null;
+            var row = RowWith(debug, MovesNote);
+            Assert.IsNotNull(row, "Camera mode: the camera the offset moves is the gaze target");
+            Assert.IsTrue(row.gameObject.activeInHierarchy);
+
+            var target = new GameObject("GazeTarget");
+            gaze.Target = target.transform;
+            gaze.Mode = GazeSolver.LookAtMode.CustomTarget;
+            yield return new WaitForSeconds(1.2f);
+            Assert.IsFalse(row.gameObject.activeInHierarchy, "another mode: the offset does not move the gaze target");
+        }
+
+        [UnityTest]
+        public IEnumerator TheLookAtOverlayPointsAreTheMarkers()
+        {
+            var imported = new List<GameObject>();
+            yield return Import("SC-LookAt", imported);
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            var points = new List<Vector3>();
+            debug.OverlayPoints(DebugTool.Gaze, points);
+            Assert.AreEqual(0, points.Count, "nothing is drawn before the panel exists");
+
+            debug.Show();
+            debug.Panel.SelectSubject(imported[0]);
+            debug.Panel.SetOpen(DebugTool.Gaze, true);
+            yield return null;
+            Assert.IsTrue(debug.OverlayDrawn(DebugTool.Gaze));
+            debug.OverlayPoints(DebugTool.Gaze, points);
+            var set = imported[0].GetComponentInChildren<LookAtTargetSet>(true);
+            Assert.Greater(set.Targets.Count, 0);
+            Assert.AreEqual(set.Targets.Count, points.Count, "one point per drawn marker");
+            Assert.IsTrue(LookAtTargetSet.TryGetTargetPoint(set.Targets[0], out var first));
+            Assert.AreEqual(first, points[0]);
+
+            debug.HiddenByHost = true;
+            Assert.IsFalse(debug.OverlayDrawn(DebugTool.Gaze), "H hides the overlay");
+            debug.OverlayPoints(DebugTool.Gaze, points);
+            Assert.AreEqual(0, points.Count);
+            debug.HiddenByHost = false;
+
+            debug.ToggleGaze();
+            Assert.IsFalse(debug.OverlayDrawn(DebugTool.Gaze));
+            debug.OverlayPoints(DebugTool.Gaze, points);
+            Assert.AreEqual(0, points.Count, "the overlay is off");
+        }
+
+        [UnityTest]
+        public IEnumerator TheGazeTargetIsAnOverlayPointUnlessItIsTheCamera()
+        {
+            var imported = new List<GameObject>();
+            yield return Import("SC-FacePlus", imported);
+            var hub = imported[0].GetComponent<KhrCharacter>();
+            var gaze = imported[0].AddComponent<GazeSolver>();
+            gaze.Bind(hub.Expressions, hub.Skeleton);
+            var target = new GameObject("GazeTarget");
+            target.transform.position = new Vector3(0.4f, 1.7f, 2f);
+            gaze.Target = target.transform;
+            gaze.Mode = GazeSolver.LookAtMode.CustomTarget;
+
+            var debug = new GameObject("SemanticDebug").AddComponent<KhrCharacterSemanticDebug>();
+            debug.Show();
+            debug.Panel.SelectSubject(imported[0]);
+            debug.Panel.SetOpen(DebugTool.Gaze, true);
+            yield return null;
+            var points = new List<Vector3>();
+            debug.OverlayPoints(DebugTool.Gaze, points);
+            Assert.Contains(target.transform.position, points, "a scene-object gaze target is drawn, so it is a fit point");
+
+            gaze.Mode = GazeSolver.LookAtMode.Camera;
+            debug.OverlayPoints(DebugTool.Gaze, points);
+            Assert.IsFalse(points.Contains(Camera.main.transform.position), "in Camera mode the target is the camera itself");
+            Assert.IsFalse(points.Contains(target.transform.position));
+
+            gaze.Mode = GazeSolver.LookAtMode.CustomTarget;
+            debug.SetAvailability(DebugTool.Gaze, ToolAvailability.Offered, GazeView.MarkerOnlyNote);
+            debug.OverlayPoints(DebugTool.Gaze, points);
+            Assert.IsFalse(points.Contains(target.transform.position), "the marker-only scene draws no gaze target");
+        }
     }
 }

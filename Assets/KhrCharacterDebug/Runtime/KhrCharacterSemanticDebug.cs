@@ -52,8 +52,29 @@ namespace KhrCharacterDebug
         /// <summary>The suppression target the graph highlights; per host, cleared when the subject changes.</summary>
         internal int SuppressionFocus = -1;
 
-        /// <summary>Whether this host's camera view applied a file projection to the Main Camera.</summary>
-        internal bool AppliedFileProjection;
+        /// <summary>Whether this host's camera view applied a file projection to Main Camera.</summary>
+        public bool AppliedFileProjection
+        {
+            get => _appliedFileProjection;
+            internal set
+            {
+                if (_appliedFileProjection == value) return;
+                _appliedFileProjection = value;
+                ProjectionChanged?.Invoke();
+            }
+        }
+
+        private bool _appliedFileProjection;
+
+        /// <summary>Raised when <see cref="AppliedFileProjection"/> changes.</summary>
+        public event Action ProjectionChanged;
+
+        /// <summary>
+        /// A host sentence about how the app moves Main Camera. It shows as a POLICY row on the Camera hints card and,
+        /// while the gaze adapter is in Camera mode, on the Look-at card. Empty or null hides the row.
+        /// </summary>
+        public string HostViewNote { get; set; }
+
         public bool Shown { get; private set; }
 
         /// <summary>Raised after Show, Hide or an overlay change.</summary>
@@ -105,6 +126,34 @@ namespace KhrCharacterDebug
         {
             if (Shown) Hide();
             else Show();
+        }
+
+        /// <summary>Whether the 3D overlay of <paramref name="tool"/> draws now: the panel exists with a subject, the
+        /// host does not hide it, the scene offers the tool and its switch is on.</summary>
+        public bool OverlayDrawn(DebugTool tool)
+        {
+            if (Panel == null || Panel.Subject == null || HiddenByHost) return false;
+            if (GetAvailability(tool) == ToolAvailability.NotOffered) return false;
+            switch (tool)
+            {
+                case DebugTool.CameraHints: return ShowFrusta;
+                case DebugTool.Gaze: return ShowGaze;
+                case DebugTool.SkeletonRoles: return ShowRoles;
+                default: return false;
+            }
+        }
+
+        /// <summary>
+        /// Fills <paramref name="points"/> with the world anchors the overlay of <paramref name="tool"/> draws, so a
+        /// host can keep them in view. Look-at: each look-at marker, and the gaze target when it is a scene object (in
+        /// Camera mode the target is the camera itself, so it is left out). Empty while the overlay is not drawn.
+        /// </summary>
+        public void OverlayPoints(DebugTool tool, List<Vector3> points)
+        {
+            if (points == null) return;
+            points.Clear();
+            if (!OverlayDrawn(tool)) return;
+            if (tool == DebugTool.Gaze) GazeView.CollectPoints(Panel.Subject, GetNote(DebugTool.Gaze) == GazeView.MarkerOnlyNote, points);
         }
 
         public void ToggleFrusta() { ShowFrusta = !ShowFrusta; StateChanged?.Invoke(); }

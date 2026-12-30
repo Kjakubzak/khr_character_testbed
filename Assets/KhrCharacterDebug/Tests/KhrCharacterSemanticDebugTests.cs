@@ -311,7 +311,11 @@ namespace KhrCharacterDebug.Tests
             Assert.AreEqual(0, debug.Panel.OverlayViewCount, "A's overlay views (and their cached GazeSolver) are gone");
             Assert.AreEqual(-1, debug.SuppressionFocus);
 
+            int changes = 0;
+            debug.ProjectionChanged += () => changes++;
             debug.AppliedFileProjection = true;
+            debug.AppliedFileProjection = true;
+            Assert.AreEqual(1, changes, "ProjectionChanged fires once per change");
             var other = new GameObject("SemanticDebug2").AddComponent<KhrCharacterSemanticDebug>();
             Assert.IsFalse(other.AppliedFileProjection, "the applied-projection note belongs to one host");
             Assert.AreEqual(-1, other.SuppressionFocus);
