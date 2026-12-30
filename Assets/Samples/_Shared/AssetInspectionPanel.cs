@@ -47,6 +47,7 @@ namespace Samples.Shared
         private void Start()
         {
             _ui = DemoUiBuilder.Create("Inspect", Size);
+            _ui.VisibilityId = UiVisibility.InspectPanel;
             Dock();
             Rebuild();
         }
@@ -89,10 +90,7 @@ namespace Samples.Shared
         }
 
         /// <summary>Show/hide the whole inspection panel (keyboard "I").</summary>
-        public void ToggleVisible()
-        {
-            if (_ui != null) _ui.gameObject.SetActive(!_ui.gameObject.activeSelf);
-        }
+        public void ToggleVisible() => UiVisibility.ToggleUserHidden(UiVisibility.InspectPanel);
 
         private void Rebuild()
         {
@@ -124,7 +122,7 @@ namespace Samples.Shared
 
         private void AddVisualizationToggles()
         {
-            if (_viz == null) _viz = Object.FindFirstObjectByType<AssetVisualizer>();
+            if (_viz == null) _viz = KhrFind.Any<AssetVisualizer>();
 
             _ui.AddLabel("[Visualize]");
             if (_viz == null) { _ui.AddLabel("(no visualizer in scene)"); }

@@ -1,3 +1,4 @@
+using KhrCharacterDebug;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
@@ -29,17 +30,13 @@ namespace Samples.Shared
         private bool _headFraming;
         private bool _showHelp;
 
-        /// <summary>
-        /// True while <c>H</c> has hidden the demo panels. UI that is not a <see cref="DemoUiBuilder"/> panel (the
-        /// semantic Debug canvas, its world labels and lines) follows this instead of being deactivated.
-        /// </summary>
-        public static bool AllUiHidden { get; private set; }
+        /// <summary>True while <c>H</c> hides all UI (<see cref="UiVisibility.AllHidden"/>).</summary>
+        public static bool AllUiHidden => UiVisibility.AllHidden;
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        public static void ResetHiddenState() => AllUiHidden = false;
+        public static void ResetHiddenState() => UiVisibility.Reset();
 
         // Each scene brings its own panels, all visible.
-        private void Awake() => AllUiHidden = false;
+        private void Awake() => UiVisibility.Reset();
 
         private void Update()
         {
@@ -67,8 +64,8 @@ namespace Samples.Shared
                 var cam = Camera.main;
                 _rig = cam != null ? cam.GetComponent<OrbitCameraRig>() : null;
             }
-            if (_viz == null) _viz = Object.FindFirstObjectByType<AssetVisualizer>();
-            if (_inspect == null) _inspect = Object.FindFirstObjectByType<AssetInspectionPanel>();
+            if (_viz == null) _viz = KhrFind.Any<AssetVisualizer>();
+            if (_inspect == null) _inspect = KhrFind.Any<AssetInspectionPanel>();
         }
 
         private void HandleCameraKeys()
@@ -128,19 +125,15 @@ namespace Samples.Shared
 
         private void FrameCharacter()
         {
-            var hub = Object.FindFirstObjectByType<KhrCharacter>();
+            var hub = KhrFind.Any<KhrCharacter>();
             if (hub != null && SceneBoundsUtil.TryAggregate(hub.gameObject, out var bounds))
                 _rig.FrameAndFace(bounds, hub.transform);
             else
                 _rig.ResetView();
         }
 
-        public void ToggleHideAllUi()
-        {
-            AllUiHidden = !AllUiHidden;
-            foreach (var panel in Object.FindObjectsByType<DemoUiBuilder>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                if (panel != null) panel.gameObject.SetActive(!AllUiHidden);
-        }
+        /// <summary>H: hides every panel, or gives back exactly what showed before.</summary>
+        public void ToggleHideAllUi() => UiVisibility.ToggleAllHidden();
 
         private static bool Key(KeyCode code) => Input.GetKey(code);
         private static bool KeyDown(KeyCode code) => Input.GetKeyDown(code);

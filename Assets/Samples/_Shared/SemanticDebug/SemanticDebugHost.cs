@@ -83,7 +83,7 @@ namespace Samples.Shared.SemanticDebug
 
         private void LateUpdate()
         {
-            if (_core != null) _core.HiddenByHost = DemoShortcuts.AllUiHidden || CameraControlPanel.OtherUiHidden;
+            if (_core != null) _core.HiddenByHost = UiVisibility.IsHidden(UiVisibility.DebugPanel);
             DockPanels();
             SyncSkeletonOverlay();
         }
@@ -196,7 +196,7 @@ namespace Samples.Shared.SemanticDebug
             _core.NoSubjectHint = SceneToolTable.NoSubjectHint(SceneName);
             foreach (DebugTool tool in System.Enum.GetValues(typeof(DebugTool)))
                 _core.SetAvailability(tool, SceneToolTable.Get(SceneName, tool), SceneToolTable.Note(SceneName, tool));
-            _core.HiddenByHost = DemoShortcuts.AllUiHidden || CameraControlPanel.OtherUiHidden;
+            _core.HiddenByHost = UiVisibility.IsHidden(UiVisibility.DebugPanel);
             return _core;
         }
     }

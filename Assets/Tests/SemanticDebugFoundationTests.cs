@@ -212,13 +212,79 @@ namespace KhrCharacterTestbed.Tests
             shortcuts.ToggleHideAllUi();
             yield return null;
             Assert.AreEqual(0f, host.Panel.Group.alpha);
-            Assert.IsFalse(demo.gameObject.activeSelf);
+            Assert.AreEqual(0f, demo.Group.alpha);
+            Assert.IsFalse(demo.Group.blocksRaycasts);
+            Assert.IsTrue(demo.gameObject.activeSelf, "a sample panel hides with its CanvasGroup, never SetActive");
             Assert.IsTrue(host.Panel.gameObject.activeSelf);
 
             shortcuts.ToggleHideAllUi();
             yield return null;
             Assert.AreEqual(1f, host.Panel.Group.alpha);
-            Assert.IsTrue(demo.gameObject.activeSelf);
+            Assert.AreEqual(1f, demo.Group.alpha);
+            Assert.IsTrue(demo.Group.blocksRaycasts);
+        }
+
+        [UnityTest]
+        public IEnumerator HideOtherUiThenHTwiceKeepsTheOtherPanelsHidden()
+        {
+            var host = Host();
+            var shortcuts = new GameObject("Shortcuts").AddComponent<DemoShortcuts>();
+            _created.Add(shortcuts.gameObject);
+            var demo = DemoUiBuilder.Create("Demo panel");
+            _created.Add(demo.gameObject);
+            var camera = new GameObject("CameraPanel").AddComponent<CameraControlPanel>();
+            _created.Add(camera.gameObject);
+            var cameraUi = DemoUiBuilder.Create("Camera", new Vector2(300f, 300f));
+            _created.Add(cameraUi.gameObject);
+            cameraUi.VisibilityId = UiVisibility.CameraPanel;
+            host.HandleTab();
+            yield return null;
+
+            camera.HideOtherUi(true);
+            shortcuts.ToggleHideAllUi();
+            yield return null;
+            Assert.AreEqual(0f, cameraUi.Group.alpha, "H hides the Camera panel too");
+            shortcuts.ToggleHideAllUi();
+            yield return null;
+            Assert.AreEqual(1f, cameraUi.Group.alpha);
+            Assert.AreEqual(0f, demo.Group.alpha, "H, H gives back the state before H: the other panels stay hidden");
+            Assert.AreEqual(0f, host.Panel.Group.alpha);
+
+            camera.HideOtherUi(false);
+            yield return null;
+            Assert.AreEqual(1f, demo.Group.alpha);
+            Assert.AreEqual(1f, host.Panel.Group.alpha);
+        }
+
+        [UnityTest]
+        public IEnumerator TabWhileHHidesAllTakesEffectWhenHShowsTheUiAgain()
+        {
+            var host = Host();
+            var shortcuts = new GameObject("Shortcuts").AddComponent<DemoShortcuts>();
+            _created.Add(shortcuts.gameObject);
+            host.HandleTab();
+            yield return null;
+            Assert.AreEqual(1f, host.Panel.Group.alpha);
+
+            shortcuts.ToggleHideAllUi();
+            yield return null;
+            host.HandleTab();
+            yield return null;
+            Assert.AreEqual(0f, host.Panel.Group.alpha, "still hidden with the rest of the UI");
+            Assert.IsFalse(host.Core.Shown, "Tab closed the panel");
+
+            shortcuts.ToggleHideAllUi();
+            yield return null;
+            Assert.AreEqual(0f, host.Panel.Group.alpha, "H shows the UI again, and the panel stays closed");
+
+            shortcuts.ToggleHideAllUi();
+            yield return null;
+            host.HandleTab();
+            yield return null;
+            Assert.AreEqual(0f, host.Panel.Group.alpha, "Tab opened it while H hides all");
+            shortcuts.ToggleHideAllUi();
+            yield return null;
+            Assert.AreEqual(1f, host.Panel.Group.alpha, "H shows it open");
         }
 
         [UnityTest]
