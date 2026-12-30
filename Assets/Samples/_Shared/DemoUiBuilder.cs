@@ -121,7 +121,8 @@ namespace Samples.Shared
         public static DemoUiBuilder Create(string title, Vector2 panelSize = default, Component owner = null)
         {
             var go = new GameObject("DemoUI");
-            if (owner != null) KhrFind.PlaceInSceneOf(go, owner.gameObject);
+            // A scene that is unloading is no longer a move target.
+            if (owner != null && owner.gameObject.scene.isLoaded) KhrFind.PlaceInSceneOf(go, owner.gameObject);
             var builder = go.AddComponent<DemoUiBuilder>();
             builder.IsScenePanel = panelSize == default;
             builder.Build(title, builder.IsScenePanel ? DefaultPanelSize : panelSize);
