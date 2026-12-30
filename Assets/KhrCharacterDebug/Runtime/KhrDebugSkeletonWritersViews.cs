@@ -156,7 +156,7 @@ namespace KhrCharacterDebug
             KhrDebugTheme.WrappingLabel(banner, WritersStrip.Banner, KhrDebugTheme.SmallFontSize, KhrDebugTheme.TextSecondary);
             _rows = KhrDebugPanel.Column(body, "Writers", 2f);
             if (subject.GetComponentInChildren<Animation>(true) != null)
-                _stop = CameraHintsView.ActionButton(body, "Stop auto-play (app action): Animation.Stop()", () =>
+                _stop = CameraHintsView.ActionButton(body, "Stop auto-play: Animation.Stop() (app action)", () =>
                 {
                     var animation = _subject != null ? _subject.GetComponentInChildren<Animation>(true) : null;
                     if (animation != null) animation.Stop();

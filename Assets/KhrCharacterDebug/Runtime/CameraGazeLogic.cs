@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace KhrCharacterDebug
@@ -58,14 +59,32 @@ namespace KhrCharacterDebug
         private static CameraAudit Violation(string text) =>
             new CameraAudit { Kind = CameraAuditKind.Invalid, Class = DebugClass.Violation, Text = text };
 
-        public static CameraAudit SampleProjection(bool appliedFileProjection) => new CameraAudit
+        /// <summary>
+        /// The POLICY row about Main Camera's lens: the file camera this app applied (index first, then its name),
+        /// or none.
+        /// </summary>
+        public static CameraAudit SampleProjection(int? appliedCamera, string cameraName = null) => new CameraAudit
         {
             Kind = CameraAuditKind.Bound,
             Class = DebugClass.Policy,
-            Text = appliedFileProjection
-                ? "Main Camera: this app applied the file projection (an adaptation the spec allows, CAM:123-132)"
+            Text = appliedCamera.HasValue
+                ? $"Main Camera uses the file lens of camera {appliedCamera.Value}" +
+                  (string.IsNullOrEmpty(cameraName) ? string.Empty : $" ({cameraName})") +
+                  ". This app applied it. The spec allows this adaptation (CAM:123-132)."
                 : "Main Camera: this app kept its own projection",
         };
+
+        public static string UseLensLabel(int camera) => $"Use the file lens of camera {camera} on Main Camera (app action)";
+
+        public const string RestoreLensLabel = "Restore lens (app action)";
+
+        /// <summary>The file camera's <c>name</c>, or null when it has none.</summary>
+        public static string CameraName(FileFacts file, int index)
+        {
+            if (file == null || !(file.Root["cameras"] is JArray cameras) || index < 0 || index >= cameras.Count) return null;
+            string name = cameras[index] is JObject camera && camera["name"]?.Type == JTokenType.String ? (string)camera["name"] : null;
+            return string.IsNullOrEmpty(name) ? null : name;
+        }
 
         /// <summary>The file camera's lens in words, e.g. <c>perspective, yfov 27.0°</c>.</summary>
         public static string Lens(CameraFact camera)
