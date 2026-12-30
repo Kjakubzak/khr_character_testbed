@@ -349,6 +349,19 @@ namespace Samples.Shared
             return header;
         }
 
+        /// <summary>
+        /// Append a provenance row: the class chip first, then the wrapping text in the class colour (for example a
+        /// [!] UNITY warning). It keeps its class colour while Debug mode tints plain labels.
+        /// </summary>
+        public Text AddClassRow(DebugClass cls, string text)
+        {
+            var row = NewRow("ClassRow");
+            KhrDebugTheme.Chip(row, cls);
+            var t = KhrDebugTheme.WrappingLabel(row, text, KhrDebugTheme.BodyFontSize, SemanticDebugStyle.TextColor(cls));
+            t.gameObject.GetComponent<LayoutElement>().minHeight = RowHeight - 6f;
+            return t;
+        }
+
         /// <summary>Append a row of class chips, for example the Debug-mode legend.</summary>
         public RectTransform AddChipRow(IEnumerable<DebugClass> classes)
         {

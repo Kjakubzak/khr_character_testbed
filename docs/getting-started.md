@@ -67,7 +67,7 @@ tool. A future lossless passive writer or an explicit authoring conversion is re
 
 | Symptom | Cause / fix |
 |---|---|
-| **SampleHub shows a red "plugins disabled" banner** | Run **KHR Character ▸ Enable Plugins**. |
+| **SampleHub shows a `[!] UNITY` row "UnityGLTF settings: the KHR_character import (or export) plugin is off or missing"** | Run **Assets ▸ UnityGLTF ▸ KHR Character ▸ Enable Plugins**. |
 | **A demo loads a character with "no KHR Character data"** | The GLB does not list `KHR_character` in `extensionsUsed` (a plain glTF) — expected; use an `SC-*` asset. |
 | **The Console logs "Expression response data is invalid"** | Inspect required expression names and channel/target validity in the asset. Older external wire may need `Tools/ci/normalize-character-fixtures.py`; shared targets are valid. |
 | **`SC-*.glb` not found / scenes missing** | Run **Generate Sample Characters**, then **Build Sample Scenes**. |
