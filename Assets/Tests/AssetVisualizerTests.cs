@@ -104,13 +104,13 @@ namespace KhrCharacterTestbed.Tests
                     var lines = viz.GetComponentsInChildren<LineRenderer>();
                     var bounds = lines.Single(l => l.name == "BoundsBox");
                     var unity = SemanticDebugStyle.TextColor(DebugClass.Derived);
-                    Assert.AreEqual(unity, bounds.startColor);
-                    Assert.AreEqual(unity, bounds.endColor);
+                    Assert.AreEqual((Color32)unity, (Color32)bounds.startColor);
+                    Assert.AreEqual((Color32)unity, (Color32)bounds.endColor);
                     // The synthetic showcase character (SC-FacePlus) has no skeleton mapping, so it draws no bone
                     // lines; ShowSkeleton_CreatesAndDestroysLines checks their colour on SC-Body.
                     Assert.AreEqual(new Color(unity.r, unity.g, unity.b, 0.55f), viz.SkeletonColor, "not the colour the scene stores");
                     foreach (var bone in lines.Where(l => l.name == "Bone"))
-                        Assert.AreEqual(viz.SkeletonColor, bone.startColor);
+                        Assert.AreEqual((Color32)viz.SkeletonColor, (Color32)bone.startColor);
                 }
                 finally
                 {
@@ -124,6 +124,7 @@ namespace KhrCharacterTestbed.Tests
             }
         }
 
+        // LineRenderer keeps 8-bit colours, so its colours are compared as Color32.
         [UnityTest]
         public IEnumerator ShowSkeleton_CreatesAndDestroysLines()
         {
@@ -140,8 +141,8 @@ namespace KhrCharacterTestbed.Tests
             Assert.Greater(bones.Length, 0, "ShowSkeleton should create skeleton LineRenderers for a mapped rig.");
             foreach (var bone in bones)
             {
-                Assert.AreEqual(viz.SkeletonColor, bone.startColor, "UNITY at the bone alpha");
-                Assert.AreEqual(viz.SkeletonColor, bone.endColor);
+                Assert.AreEqual((Color32)viz.SkeletonColor, (Color32)bone.startColor, "UNITY at the bone alpha");
+                Assert.AreEqual((Color32)viz.SkeletonColor, (Color32)bone.endColor);
             }
 
             viz.ShowSkeleton = false;
