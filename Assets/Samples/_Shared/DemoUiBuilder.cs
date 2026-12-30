@@ -380,6 +380,55 @@ namespace Samples.Shared
             return button;
         }
 
+        /// <summary>Append a row of side-by-side buttons after an optional label; a click passes the button's index.</summary>
+        public Button[] AddButtonRow(string label, IReadOnlyList<string> captions, UnityAction<int> onClick)
+        {
+            var row = NewRow("ButtonRow");
+            row.GetComponent<HorizontalLayoutGroup>().spacing = 4f;
+            if (!string.IsNullOrEmpty(label)) MakeRowLabel(row, label);
+            var buttons = new Button[captions != null ? captions.Count : 0];
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                var go = DefaultControls.CreateButton(_res);
+                go.name = "Button";
+                ((RectTransform)go.transform).SetParent(row, false);
+                var le = go.AddComponent<LayoutElement>();
+                le.flexibleWidth = 1f;
+                le.minHeight = RowHeight;
+                var caption = go.GetComponentInChildren<Text>(true);
+                if (caption != null)
+                {
+                    caption.text = captions[i];
+                    caption.supportRichText = false;
+                }
+                var button = go.GetComponent<Button>();
+                KhrDebugTheme.StyleButton(button);
+                int index = i;
+                if (onClick != null) button.onClick.AddListener(() => onClick(index));
+                ApplyFont(go);
+                buttons[i] = button;
+            }
+            return buttons;
+        }
+
+        /// <summary>Marks a button of a choice row as the selected one: bold caption on the hover fill.</summary>
+        public static void SetSelected(Button button, bool selected)
+        {
+            if (button == null) return;
+            var caption = button.GetComponentInChildren<Text>(true);
+            if (caption != null) caption.fontStyle = selected ? FontStyle.Bold : FontStyle.Normal;
+            button.colors = selected
+                ? KhrDebugTheme.Block(KhrDebugTheme.Hover, KhrDebugTheme.Hover, KhrDebugTheme.Pressed)
+                : KhrDebugTheme.Block(KhrDebugTheme.SurfaceRaised, KhrDebugTheme.Hover, KhrDebugTheme.Pressed);
+        }
+
+        /// <summary>Whether <see cref="SetSelected"/> marked the button.</summary>
+        public static bool IsSelected(Button button)
+        {
+            var caption = button != null ? button.GetComponentInChildren<Text>(true) : null;
+            return caption != null && caption.fontStyle == FontStyle.Bold;
+        }
+
         /// <summary>Append a labelled slider.</summary>
         public Slider AddSlider(string label, UnityAction<float> onChanged, float min = 0f, float max = 1f, float value = 0f)
         {

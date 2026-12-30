@@ -57,6 +57,8 @@ namespace KhrCharacterTestbed.Tests
             Application.logMessageReceived += OnLog;
             // Unrelated import errors must not abort the capture; exceptions are asserted at the end instead.
             LogAssert.ignoreFailingMessages = true;
+            // The screenshot set is compared at one UI size.
+            UiScale.Value = 1f;
         }
 
         [TearDown]
