@@ -2,13 +2,15 @@ using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEngine;
 using Samples.Shared;
+using Samples.Shared.SemanticDebug;
 
 namespace KhrCharacterTestbed.Tests
 {
     /// <summary>
     /// The framing math behind the camera-space view offset: the framing rect as a viewport, the offset that puts the
-    /// pivot at its centre, and the fit for the framing rect with the look-at points. Logic only. The camera here
-    /// looks along +Z with no rotation, as <see cref="OrbitCameraRig.Apply"/> places it at yaw 0 and pitch 0.
+    /// pivot at its centre, the fit for the framing rect with the look-at points, and the POLICY note the host
+    /// writes. Logic only. The camera here looks along +Z with no rotation, as <see cref="OrbitCameraRig.Apply"/>
+    /// places it at yaw 0 and pitch 0.
     /// </summary>
     public class ViewFramingTests
     {
@@ -173,6 +175,34 @@ namespace KhrCharacterTestbed.Tests
                 foreach (var p in points) AssertInside(v, Project(p, cam, 60f, aspect), size, $"{size} {p}");
                 foreach (var corner in Corners(bounds)) AssertInside(v, Project(corner, cam, 60f, aspect), size, $"{size} body");
             }
+        }
+
+        [Test]
+        public void TheHostNoteStatesTheOffsetInMetres()
+        {
+            Assert.AreEqual("This app moves Main Camera 0.21 m to keep the character clear of the panels.",
+                SemanticDebugHost.ViewNote(false, 0.2113f, false));
+        }
+
+        [Test]
+        public void TheGazeSentenceShowsOnlyWhileTheGazeFollowsMainCamera()
+        {
+            Assert.AreEqual("This app moves Main Camera 0.21 m to keep the character clear of the panels. The gaze target moves with the camera.",
+                SemanticDebugHost.ViewNote(false, 0.21f, true));
+            StringAssert.DoesNotContain("gaze", SemanticDebugHost.ViewNote(false, 0.21f, false));
+        }
+
+        [Test]
+        public void WithTheFileLensTheNoteSaysTheOffsetIsOff()
+        {
+            Assert.AreEqual("Framing offset is off while Main Camera uses the file lens.", SemanticDebugHost.ViewNote(true, 0f, true));
+        }
+
+        [Test]
+        public void WithNoOffsetThereIsNoNote()
+        {
+            Assert.AreEqual(string.Empty, SemanticDebugHost.ViewNote(false, 0f, true));
+            Assert.AreEqual(string.Empty, SemanticDebugHost.ViewNote(false, 0.004f, false), "0.00 m is no offset");
         }
 
         private static IEnumerable<Vector3> Corners(Bounds b)
