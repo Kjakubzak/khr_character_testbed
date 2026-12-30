@@ -106,9 +106,10 @@ namespace KhrCharacterTestbed.Tests
                     var unity = SemanticDebugStyle.TextColor(DebugClass.Derived);
                     Assert.AreEqual(unity, bounds.startColor);
                     Assert.AreEqual(unity, bounds.endColor);
-                    var bones = lines.Where(l => l.name == "Bone").ToList();
-                    Assert.IsNotEmpty(bones, "the showcase character has a mapped skeleton");
-                    foreach (var bone in bones)
+                    // The synthetic showcase character (SC-FacePlus) has no skeleton mapping, so it draws no bone
+                    // lines; ShowSkeleton_CreatesAndDestroysLines checks their colour on SC-Body.
+                    Assert.AreEqual(new Color(unity.r, unity.g, unity.b, 0.55f), viz.SkeletonColor, "not the colour the scene stores");
+                    foreach (var bone in lines.Where(l => l.name == "Bone"))
                         Assert.AreEqual(viz.SkeletonColor, bone.startColor);
                 }
                 finally
@@ -135,8 +136,13 @@ namespace KhrCharacterTestbed.Tests
             viz.ShowSkeleton = true;
             yield return null;
 
-            Assert.Greater(viz.GetComponentsInChildren<LineRenderer>().Length, 0,
-                "ShowSkeleton should create skeleton LineRenderers for a mapped rig.");
+            var bones = viz.GetComponentsInChildren<LineRenderer>();
+            Assert.Greater(bones.Length, 0, "ShowSkeleton should create skeleton LineRenderers for a mapped rig.");
+            foreach (var bone in bones)
+            {
+                Assert.AreEqual(viz.SkeletonColor, bone.startColor, "UNITY at the bone alpha");
+                Assert.AreEqual(viz.SkeletonColor, bone.endColor);
+            }
 
             viz.ShowSkeleton = false;
             yield return null;
