@@ -21,6 +21,9 @@ namespace Samples.Shared
         /// <summary>The root panel RectTransform (top-left by default); expose it so callers can re-dock the panel.</summary>
         public RectTransform Panel { get; private set; }
 
+        /// <summary>The panel's title bar.</summary>
+        public RectTransform TitleBar { get; private set; }
+
         /// <summary>Shows or hides the whole panel as <see cref="UiVisibility"/> says; the panel is never deactivated.</summary>
         public CanvasGroup Group { get; private set; }
 
@@ -101,39 +104,19 @@ namespace Samples.Shared
         {
             KhrDebugTheme.EnsureEventSystem();
 
-            var canvas = gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            var scaler = gameObject.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
-            gameObject.AddComponent<GraphicRaycaster>();
+            KhrDebugTheme.OverlayCanvas(gameObject, KhrDebugTheme.SortScene);
             Group = gameObject.AddComponent<CanvasGroup>();
             ApplyVisibility();
 
-            // Root panel, pinned to the top-left.
-            var panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
-            var panelRt = (RectTransform)panel.transform;
-            panelRt.SetParent(transform, false);
+            // The shared shell, pinned to the top-left: drag the title bar to move it, the corner grip to resize it.
+            var panelRt = KhrDebugTheme.PanelShell<DemoPanelDrag>(transform, title, false, out var titleBar, out _);
             panelRt.anchorMin = new Vector2(0f, 1f);
             panelRt.anchorMax = new Vector2(0f, 1f);
             panelRt.pivot = new Vector2(0f, 1f);
-            panelRt.anchoredPosition = new Vector2(10f, -10f);
+            panelRt.anchoredPosition = new Vector2(PanelLayout.Margin, -PanelLayout.Margin);
             panelRt.sizeDelta = panelSize;
-            KhrDebugTheme.StylePanel(panel.GetComponent<Image>());
             Panel = panelRt;
-
-            var panelLayout = panel.AddComponent<VerticalLayoutGroup>();
-            panelLayout.padding = new RectOffset(6, 6, 6, 8);
-            panelLayout.spacing = 6f;
-            panelLayout.childControlWidth = true;
-            panelLayout.childControlHeight = true;
-            panelLayout.childForceExpandWidth = true;
-            panelLayout.childForceExpandHeight = false;
-
-            // Drag the title bar to move the panel; drag the corner grip to resize it.
-            var titleBar = KhrDebugTheme.TitleBar(panelRt, string.IsNullOrEmpty(title) ? "Panel" : title, out _);
-            titleBar.gameObject.AddComponent<DemoPanelDrag>().Init(panelRt, DemoPanelDrag.DragMode.Move);
-            var grip = KhrDebugTheme.Grip(panelRt);
-            grip.gameObject.AddComponent<DemoPanelDrag>().Init(panelRt, DemoPanelDrag.DragMode.Resize);
+            TitleBar = titleBar;
 
             // Scroll body fills the remaining height.
             var scrollGo = DefaultControls.CreateScrollView(_res);
@@ -155,8 +138,8 @@ namespace Samples.Shared
             Content.pivot = new Vector2(0.5f, 1f);
 
             var contentLayout = Content.gameObject.AddComponent<VerticalLayoutGroup>();
-            contentLayout.padding = new RectOffset(6, 8, 4, 6);
-            contentLayout.spacing = 5f;
+            contentLayout.padding = new RectOffset(0, 8, 0, 4);
+            contentLayout.spacing = 4f;
             contentLayout.childControlWidth = true;
             contentLayout.childControlHeight = true;
             contentLayout.childForceExpandWidth = true;
@@ -291,15 +274,15 @@ namespace Samples.Shared
             var row = NewRow("DropdownRow");
             MakeRowLabel(row, label);
 
-            var go = DefaultControls.CreateDropdown(_res);
-            go.name = "Dropdown";
-            ((RectTransform)go.transform).SetParent(row, false);
+            // The theme's factory wires the caption and item texts, styles them, keeps file strings literal and clips
+            // a long caption before the arrow.
+            var dropdown = KhrDebugTheme.Dropdown(row);
+            var go = dropdown.gameObject;
             var le = go.AddComponent<LayoutElement>();
             le.preferredWidth = ControlWidth;
             le.flexibleWidth = 1f;   // fill the rest of the row so long option text has room
             le.minHeight = 22f;
 
-            var dropdown = go.GetComponent<Dropdown>();
             dropdown.ClearOptions();
             if (options != null && options.Count > 0)
             {
@@ -308,28 +291,9 @@ namespace Samples.Shared
             }
             if (onChanged != null) dropdown.onValueChanged.AddListener(onChanged);
 
-            // DefaultControls names the always-visible caption Text "Label" and the popup item
-            // Text "Item Label". On some uGUI versions the Dropdown's captionText / itemText
-            // references come back unwired (null), so the selected value never renders and the
-            // control shows as a blank box (even for short values like "Humanoid"). Wire them
-            // explicitly by name when missing.
-            if (dropdown.captionText == null)
-            {
-                var lbl = go.transform.Find("Label");
-                if (lbl != null) dropdown.captionText = lbl.GetComponent<Text>();
-            }
-            if (dropdown.itemText == null)
-            {
-                foreach (var t in go.GetComponentsInChildren<Text>(true))
-                    if (t.gameObject.name == "Item Label") { dropdown.itemText = t; break; }
-            }
-
-            // Every dropdown Text (caption + the inactive popup item template) needs a valid font and
-            // must not wrap or truncate — the default template does, which on a narrow control shows
-            // blank text. Force overflow; a long caption is cut by a mask before the arrow instead.
-            // The theme gives them the light panel text colour.
-            KhrDebugTheme.StyleDropdown(dropdown);
-            KhrDebugTheme.ClipCaption(dropdown);
+            // Every dropdown Text (caption + the inactive popup item template) must not wrap or truncate — the
+            // default template does, which on a narrow control shows blank text. A long caption is cut by a mask
+            // before the arrow instead.
             foreach (var t in go.GetComponentsInChildren<Text>(true))
             {
                 t.font = UiFont();
@@ -413,6 +377,8 @@ namespace Samples.Shared
             t.alignment = TextAnchor.MiddleLeft;
             t.horizontalOverflow = HorizontalWrapMode.Overflow;
             t.verticalOverflow = VerticalWrapMode.Truncate;
+            // Labels carry file strings (names, paths); a name such as "<color=red>" must render literally.
+            t.supportRichText = false;
             return t;
         }
 

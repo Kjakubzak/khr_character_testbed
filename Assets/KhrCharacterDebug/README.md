@@ -72,12 +72,13 @@ an EventSystem with the matching input module only when the scene has none, acti
 | `SetAvailability(DebugTool, ToolAvailability, note)` | Which tools are offered and which start open. Notes the views act on: `expanded` (D1 adds, per capability, status → cause → file fact, and the missing roles), `file-only` (D2 shows no live columns), `look rows` (D2 starts filtered to "look"), `marker` (D5 shows the file's markers without the gaze adapter), `missing roles` (D6 lists only roles the Humanoid adapter did not use); any other note is shown in the section title only |
 | `ShowGlyphCheck` | Adds a legend row of the Unicode glyphs, to check the font draws them |
 | `ToggleFrusta()`, `ToggleGaze()`, `ToggleRoles()`, `ToggleFreeze()`, `Frozen` | Overlay and readout switches |
-| `Panel` (`KhrDebugPanel`): `Group`, `Subject`, `SelectSubject()`, `SetOpen()`, `DockRight(top, bottom, right)` | The canvas once built. The panel fills the screen's right column (480 px wide, 10 px margins) and follows the screen height; `DockRight` moves its insets, for example below an app's own panel |
+| `Panel` (`KhrDebugPanel`): `Group`, `Subject`, `SelectSubject()`, `SetOpen()`, `DockRight(top, bottom, right)`, `DockRect(Rect)` | The canvas once built. The panel fills the screen's right column (480 px wide, 10 px margins) and follows the screen height; `DockRight` moves its insets. `DockRect` puts it at a rect from the host's own layout, in canvas units from the top-left; the host calls it again when its layout changes |
+| `UiScale.Value`, `Offered`, `Follow(CanvasScaler)` | One UI size for every canvas: 100% (default; no DPI auto-scale), 115% or 125%. The panel's canvas follows it; layout is in logical units (`Screen.width / Value`) |
 | `KhrSourceJson`: `SetSourceJson`, `SetSourceBytes`, `SetSourcePath`, `Facts`, `ParseError`, `Policy`, `Credit` | Source JSON, host-reported choices and a footer credit per subject (the footer falls back to the file's `asset.copyright`) |
 | `KhrDebugLog.EnsureInstalled()` | Collect UnityGLTF's `[KHR_character]` console messages before the first `Show()` (for example during import) |
 | `FileFacts.Parse` / `FromGlb` / `FromFile`, `.Summary()` | FILE and SPEC-CALC facts; `Summary()` is the shared `khr-character-semantics/1` snapshot |
 | `ProvenanceCard.Build(...)`, `DegradedCauses.Explain(...)` | The card rows as data |
-| `KhrDebugTheme` | The panel look (rounded panels, chips, styled controls) for other uGUI panels |
+| `KhrDebugTheme` | The panel look for other uGUI panels: `PanelShell<TDrag>` (rounded panel, 32 px title bar, move and resize), `OverlayCanvas(go, order)` (with the `Sort*` order constants and `UiScale`), `Dropdown`, chips and styled controls |
 
 ## Shared data
 

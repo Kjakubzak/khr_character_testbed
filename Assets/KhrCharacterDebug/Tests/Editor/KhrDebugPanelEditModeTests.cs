@@ -38,6 +38,7 @@ namespace KhrCharacterDebug.Tests
         public void TearDown()
         {
             KhrDebugPanel.FailBuildForTests = false;
+            UiScale.ResetForPlaySession();
             foreach (var o in _created)
                 if (o != null) Object.DestroyImmediate(o);
             _created.Clear();
@@ -334,6 +335,83 @@ namespace KhrCharacterDebug.Tests
             AsScreen(panel.PanelRect, new Vector2(1920f, 1080f));
             panel.DockRight(490f, 10f, 30f);
             AssertRect(new Rect(1410f, 490f, 480f, 580f), ScreenRect(panel.PanelRect, 1080f));
+        }
+
+        // The sample host's solver columns: 26% of the width, 480 to 520 px.
+        [TestCase(1920f, 1080f, 1411f, 499f)]
+        [TestCase(1588f, 1304f, 1098f, 480f)]
+        public void DockRectPutsThePanelInTheHostsColumn(float width, float height, float x, float columnWidth)
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            AsScreen(panel.PanelRect, new Vector2(width, height));
+            var column = new Rect(x, 10f, columnWidth, height - 20f);
+            panel.DockRect(column);
+            AssertRect(column, ScreenRect(panel.PanelRect, height));
+        }
+
+        [Test]
+        public void ResizingARectDockedPanelGrowsTowardTheFreeCentre()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            AsScreen(panel.PanelRect, new Vector2(1920f, 1080f));
+            panel.DockRect(new Rect(1411f, 10f, 499f, 1060f));
+            var grip = panel.PanelRect.Find("ResizeGrip").GetComponent<KhrPanelDrag>();
+            grip.OnDrag(new PointerEventData(null) { delta = new Vector2(-40f, 40f) });
+            AssertRect(new Rect(1371f, 10f, 539f, 1020f), ScreenRect(panel.PanelRect, 1080f));
+        }
+
+        [Test]
+        public void ThePanelShellHasA32PxTitleBarWithA16PxBoldTitleAndNoDot()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            var title = panel.PanelRect.Find("TitleBar");
+            Assert.IsNotNull(title);
+            Assert.AreEqual(KhrDebugTheme.TitleBarHeight, title.GetComponent<LayoutElement>().minHeight);
+            Assert.AreEqual(32f, KhrDebugTheme.TitleBarHeight);
+            Assert.IsNull(title.Find("Dot"), "no blue dot: blue means FILE");
+            var text = title.GetComponentsInChildren<Text>(true).First();
+            Assert.AreEqual(16, text.fontSize);
+            Assert.AreEqual(FontStyle.Bold, text.fontStyle);
+            var actions = title.GetComponentsInChildren<Text>(true).Skip(1).ToList();
+            Assert.IsTrue(actions.All(t => t.fontSize == 12), "title bar actions are 12 px");
+            var padding = panel.PanelRect.GetComponent<VerticalLayoutGroup>().padding;
+            Assert.AreEqual(new[] { 10, 10, 8, 8 }, new[] { padding.left, padding.right, padding.top, padding.bottom });
+        }
+
+        [Test]
+        public void TheDebugCanvasHasItsNamedSortOrderAndFollowsTheUiScale()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            var canvas = panel.GetComponent<Canvas>();
+            Assert.AreEqual(KhrDebugTheme.SortDebug, canvas.sortingOrder);
+            Assert.AreEqual(400, KhrDebugTheme.SortDebug);
+            var scaler = panel.GetComponent<CanvasScaler>();
+            Assert.AreEqual(CanvasScaler.ScaleMode.ConstantPixelSize, scaler.uiScaleMode);
+            Assert.AreEqual(1f, scaler.scaleFactor, "100% by default, no DPI auto-scale");
+            UiScale.Value = 1.25f;
+            Assert.AreEqual(1.25f, scaler.scaleFactor);
+            UiScale.Value = 1f;
+            Assert.AreEqual(1f, scaler.scaleFactor);
+        }
+
+        [Test]
+        public void TheSortOrdersAreNamedInOnePlace()
+        {
+            Assert.AreEqual(new[] { 100, 200, 400, 900, 1000 },
+                new[] { KhrDebugTheme.SortScene, KhrDebugTheme.SortViewBar, KhrDebugTheme.SortDebug, KhrDebugTheme.SortHelp, KhrDebugTheme.SortCredit });
+        }
+
+        [Test]
+        public void TheDropdownFactoryShowsFileStringsLiterally()
+        {
+            var root = new GameObject("Root", typeof(RectTransform));
+            _created.Add(root);
+            var dropdown = KhrDebugTheme.Dropdown(root.transform, "Picker");
+            Assert.AreEqual("Picker", dropdown.name);
+            Assert.IsNotNull(dropdown.captionText);
+            Assert.IsNotNull(dropdown.itemText);
+            Assert.IsTrue(dropdown.GetComponentsInChildren<Text>(true).All(t => !t.supportRichText));
+            Assert.IsNotNull(dropdown.captionText.transform.parent.GetComponent<RectMask2D>(), "the caption is clipped before the arrow");
         }
 
         [Test]

@@ -124,7 +124,9 @@ namespace KhrCharacterDebug
             {
                 var camPos = cam.transform.position;
                 _pendingLabels.Sort((x, y) => (x.World - camPos).sqrMagnitude.CompareTo((y.World - camPos).sqrMagnitude));
+                // The label root is a nested canvas; the UI scale is the root canvas's.
                 var canvas = _labelRoot.GetComponentInParent<Canvas>();
+                if (canvas != null) canvas = canvas.rootCanvas;
                 float scale = canvas != null && canvas.scaleFactor > 0f ? canvas.scaleFactor : 1f;
                 var measure = LabelAt(0).Item2;
                 var rects = new List<Rect>();
