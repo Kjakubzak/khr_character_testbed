@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using KhrCharacterDebug;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -57,10 +58,7 @@ namespace Samples.Shared
 
         private void Awake()
         {
-            var canvas = gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 1000;
-            gameObject.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            KhrDebugTheme.OverlayCanvas(gameObject, KhrDebugTheme.SortCredit, raycasts: false);
 
             _strip = new GameObject("Strip", typeof(RectTransform), typeof(Image));
             var rt = (RectTransform)_strip.transform;
@@ -78,8 +76,7 @@ namespace Samples.Shared
             var label = new GameObject("Text", typeof(RectTransform), typeof(Text));
             label.transform.SetParent(rt, false);
             _text = label.GetComponent<Text>();
-            _text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            if (_text.font == null) _text.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+            _text.font = KhrDebugTheme.Font;
             _text.fontSize = 12;
             _text.color = new Color(1f, 1f, 1f, 0.9f);
             _text.alignment = TextAnchor.MiddleCenter;
@@ -98,7 +95,7 @@ namespace Samples.Shared
             _nextPoll = Time.unscaledTime + PollSeconds;
 
             _lines.Clear();
-            foreach (var animation in Object.FindObjectsByType<Animation>(FindObjectsSortMode.None))
+            foreach (var animation in KhrFind.All<Animation>())
             {
                 if (!animation.isActiveAndEnabled || !animation.isPlaying) continue;
                 foreach (AnimationState state in animation)

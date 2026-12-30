@@ -93,6 +93,25 @@ namespace KhrCharacterTestbed.Tests
             Assert.LessOrEqual(clipCorners[2].x, arrowCorners[0].x, "the clip ends before the arrow starts");
         }
 
+        [Test]
+        public void SamplePanelsUseTheSharedShellAndShowFileStringsLiterally()
+        {
+            var ui = DemoUiBuilder.Create("Panel");
+            _created.Add(ui.gameObject);
+            Assert.AreEqual(KhrDebugTheme.SortScene, ui.GetComponent<Canvas>().sortingOrder);
+            Assert.AreEqual(1f, ui.GetComponent<CanvasScaler>().scaleFactor, "100% by default, no DPI auto-scale");
+            Assert.AreSame(ui.TitleBar, ui.Panel.Find("TitleBar"));
+            Assert.AreEqual(KhrDebugTheme.TitleBarHeight, ui.TitleBar.GetComponent<LayoutElement>().minHeight);
+            var padding = ui.Panel.GetComponent<VerticalLayoutGroup>().padding;
+            Assert.AreEqual(new[] { 10, 10, 8, 8 }, new[] { padding.left, padding.right, padding.top, padding.bottom });
+
+            var label = ui.AddLabel("<color=red>evil</color>.glb");
+            Assert.IsFalse(label.supportRichText, "a file name renders literally");
+            var dropdown = ui.AddDropdown("Character", new List<string> { "<b>bold</b>.glb" }, null);
+            foreach (var text in dropdown.GetComponentsInChildren<Text>(true))
+                Assert.IsFalse(text.supportRichText, text.name);
+        }
+
         private CameraControlPanel _camera;
         private AssetInspectionPanel _inspect;
         private DemoUiBuilder _scene;

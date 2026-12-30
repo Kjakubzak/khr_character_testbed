@@ -28,8 +28,22 @@ namespace KhrCharacterDebug
         public static Color Hover => Color.Lerp(SurfaceRaised, TextPrimary, 0.08f);
         public static Color Pressed => Color.Lerp(SurfaceRaised, Accent, 0.25f);
 
-        public const int TitleFontSize = Panel.FontSize + 2;
+        public const int TitleFontSize = 16;
+        /// <summary>Actions and hints at the right of a title bar.</summary>
+        public const int TitleActionFontSize = 12;
+        public const float TitleBarHeight = 32f;
         public const float ControlHeight = 26f;
+        public const float PanelSpacing = 8f;
+
+        /// <summary>Inner padding of every panel shell: 10 left and right, 8 top and bottom.</summary>
+        public static RectOffset PanelPadding() => new RectOffset(10, 10, 8, 8);
+
+        // Canvas sort orders, lowest first: later canvases draw over earlier ones.
+        public const int SortScene = 100;
+        public const int SortViewBar = 200;
+        public const int SortDebug = 400;
+        public const int SortHelp = 900;
+        public const int SortCredit = 1000;
 
         private static Font _font;
         private static readonly Dictionary<(int, bool), Sprite> Rounded = new Dictionary<(int, bool), Sprite>();
@@ -172,7 +186,8 @@ namespace KhrCharacterDebug
             if (!PanelList.Contains(panel.rectTransform)) PanelList.Add(panel.rectTransform);
         }
 
-        /// <summary>Title bar row: an accent dot and the bold title, on a raised strip the user drags to move the panel.</summary>
+        /// <summary>Title bar row, <see cref="TitleBarHeight"/> high: the bold title on a raised strip the user drags to
+        /// move the panel. Actions added after the title sit at its right.</summary>
         public static RectTransform TitleBar(RectTransform panel, string title, out Text titleText)
         {
             var bar = new GameObject("TitleBar", typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
@@ -180,27 +195,89 @@ namespace KhrCharacterDebug
             rt.SetParent(panel, false);
             Fill(bar.GetComponent<Image>(), SurfaceRaised, Panel.Radius - 2);
             var layout = bar.GetComponent<HorizontalLayoutGroup>();
-            layout.padding = new RectOffset(10, 10, 5, 5);
+            layout.padding = new RectOffset(10, 10, 4, 4);
             layout.spacing = 8f;
             layout.childAlignment = TextAnchor.MiddleLeft;
             layout.childControlWidth = layout.childControlHeight = true;
             layout.childForceExpandWidth = layout.childForceExpandHeight = false;
             var le = bar.GetComponent<LayoutElement>();
-            le.minHeight = 30f;
+            le.minHeight = le.preferredHeight = TitleBarHeight;
             le.flexibleWidth = 1f;
-
-            var dot = new GameObject("Dot", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
-            dot.transform.SetParent(rt, false);
-            Fill(dot.GetComponent<Image>(), Accent, 4);
-            dot.GetComponent<Image>().raycastTarget = false;
-            var dotLe = dot.GetComponent<LayoutElement>();
-            dotLe.minWidth = dotLe.preferredWidth = 8f;
-            dotLe.minHeight = dotLe.preferredHeight = 8f;
 
             titleText = Label(rt, title, TitleFontSize, TextPrimary, FontStyle.Bold);
             titleText.raycastTarget = false;
             titleText.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
             return rt;
+        }
+
+        /// <summary>
+        /// A screen-space overlay canvas on <paramref name="go"/> at sort order <paramref name="order"/> (one of the
+        /// <c>Sort*</c> constants), with a constant-pixel-size scaler that follows <see cref="UiScale"/>.
+        /// </summary>
+        public static Canvas OverlayCanvas(GameObject go, int order, bool raycasts = true)
+        {
+            var canvas = go.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = order;
+            UiScale.Follow(go.AddComponent<CanvasScaler>());
+            if (raycasts) go.AddComponent<GraphicRaycaster>();
+            return canvas;
+        }
+
+        /// <summary>
+        /// The one panel shell: a rounded panel named "Panel" under <paramref name="canvas"/>, with the shell padding, a
+        /// vertical layout, a title bar that moves it and a corner grip that resizes it (both with a
+        /// <typeparamref name="TDrag"/>). The caller positions it and appends its rows.
+        /// </summary>
+        public static RectTransform PanelShell<TDrag>(Transform canvas, string title, bool opaque, out RectTransform titleBar, out Text titleText)
+            where TDrag : KhrPanelDrag
+        {
+            var panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
+            var rt = (RectTransform)panel.transform;
+            rt.SetParent(canvas, false);
+            StylePanel(panel.GetComponent<Image>(), opaque);
+            var layout = panel.AddComponent<VerticalLayoutGroup>();
+            layout.padding = PanelPadding();
+            layout.spacing = PanelSpacing;
+            layout.childControlWidth = layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            titleBar = TitleBar(rt, string.IsNullOrEmpty(title) ? "Panel" : title, out titleText);
+            titleBar.gameObject.AddComponent<TDrag>().Init(rt, KhrPanelDrag.DragMode.Move);
+            var grip = Grip(rt);
+            grip.gameObject.AddComponent<TDrag>().Init(rt, KhrPanelDrag.DragMode.Resize);
+            return rt;
+        }
+
+        /// <summary>A small 12 px label at the right of a title bar.</summary>
+        public static Text TitleAction(RectTransform titleBar, string text)
+        {
+            var t = Label(titleBar, text, TitleActionFontSize, HintText);
+            t.alignment = TextAnchor.MiddleRight;
+            return t;
+        }
+
+        /// <summary>
+        /// A styled dropdown under <paramref name="parent"/>: caption and item texts wired (some uGUI versions leave
+        /// them null), file strings shown literally, and a long caption clipped before the arrow.
+        /// </summary>
+        public static Dropdown Dropdown(Transform parent, string name = "Dropdown")
+        {
+            var go = DefaultControls.CreateDropdown(new DefaultControls.Resources());
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            var dropdown = go.GetComponent<Dropdown>();
+            if (dropdown.captionText == null)
+            {
+                var label = go.transform.Find("Label");
+                if (label != null) dropdown.captionText = label.GetComponent<Text>();
+            }
+            if (dropdown.itemText == null)
+                foreach (var t in go.GetComponentsInChildren<Text>(true))
+                    if (t.gameObject.name == "Item Label") { dropdown.itemText = t; break; }
+            StyleDropdown(dropdown);
+            ClipCaption(dropdown);
+            return dropdown;
         }
 
         /// <summary>A resize grip that ignores layout; position it in a free corner.</summary>

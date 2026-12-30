@@ -123,6 +123,19 @@ namespace KhrCharacterDebug
             PanelRect.sizeDelta = new Vector2(DockWidth, -(top + bottom));
         }
 
+        /// <summary>
+        /// Places the panel at <paramref name="rect"/>, in canvas units measured from the canvas's top-left (as in a
+        /// screenshot): a host's own layout gives the panel its column. The panel keeps that rect until the next call;
+        /// its grip sits at the bottom-left, so a resize grows it away from the screen's right edge.
+        /// </summary>
+        public void DockRect(Rect rect)
+        {
+            PanelRect.anchorMin = PanelRect.anchorMax = new Vector2(0f, 1f);
+            PanelRect.pivot = Vector2.one;
+            PanelRect.anchoredPosition = new Vector2(rect.xMax, -rect.y);
+            PanelRect.sizeDelta = rect.size;
+        }
+
         public bool IsOpen(DebugTool tool) => _open.TryGetValue(tool, out bool open) && open;
 
         public void SetOpen(DebugTool tool, bool open)
@@ -352,11 +365,7 @@ namespace KhrCharacterDebug
 
         private void Build()
         {
-            var canvas = gameObject.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 400;
-            gameObject.AddComponent<CanvasScaler>().uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
-            gameObject.AddComponent<GraphicRaycaster>();
+            KhrDebugTheme.OverlayCanvas(gameObject, KhrDebugTheme.SortDebug);
             Group = gameObject.AddComponent<CanvasGroup>();
 
             WorldLabels = new GameObject("WorldLabels", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -372,23 +381,9 @@ namespace KhrCharacterDebug
             labelGroup.interactable = false;
             Draw = new KhrDebugDraw(WorldLabels);
 
-            var panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
-            PanelRect = (RectTransform)panel.transform;
-            PanelRect.SetParent(transform, false);
+            PanelRect = KhrDebugTheme.PanelShell<KhrPanelDrag>(transform, "Semantic debug", true, out var title, out _);
             DockRight();
-            KhrDebugTheme.StylePanel(panel.GetComponent<Image>(), opaque: true);
-            var layout = panel.AddComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(6, 6, 6, 8);
-            layout.spacing = 6f;
-            layout.childControlWidth = layout.childControlHeight = true;
-            layout.childForceExpandWidth = true;
-            layout.childForceExpandHeight = false;
-
-            var title = KhrDebugTheme.TitleBar(PanelRect, "Semantic debug", out _);
-            title.gameObject.AddComponent<KhrPanelDrag>().Init(PanelRect, KhrPanelDrag.DragMode.Move);
-            var hint = KhrDebugTheme.Label(title, Owner != null ? Owner.ToggleHint : string.Empty,
-                SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.HintText);
-            hint.alignment = TextAnchor.MiddleRight;
+            KhrDebugTheme.TitleAction(title, Owner != null ? Owner.ToggleHint : string.Empty);
 
             BuildLegend();
             BuildSubjectRow();
@@ -415,9 +410,6 @@ namespace KhrCharacterDebug
             footerLayout.childForceExpandHeight = false;
             _status = KhrDebugTheme.Label(PanelRect, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.HintText);
             _status.gameObject.AddComponent<LayoutElement>().minHeight = 14f;
-
-            var grip = KhrDebugTheme.Grip(PanelRect);
-            grip.gameObject.AddComponent<KhrPanelDrag>().Init(PanelRect, KhrPanelDrag.DragMode.Resize);
 
             foreach (DebugTool tool in Enum.GetValues(typeof(DebugTool)))
             {
@@ -455,18 +447,10 @@ namespace KhrCharacterDebug
             var row = Row(PanelRect, "SubjectRow", 6f);
             var label = KhrDebugTheme.Label(row, "Subject", SemanticDebugStyle.Panel.FontSize, KhrDebugTheme.TextSecondary);
             label.gameObject.AddComponent<LayoutElement>().preferredWidth = 60f;
-            var go = DefaultControls.CreateDropdown(new DefaultControls.Resources());
-            go.name = "SubjectPicker";
-            go.transform.SetParent(row, false);
-            var le = go.AddComponent<LayoutElement>();
+            _subjectPicker = KhrDebugTheme.Dropdown(row, "SubjectPicker");
+            var le = _subjectPicker.gameObject.AddComponent<LayoutElement>();
             le.flexibleWidth = 1f;
             le.minHeight = 24f;
-            _subjectPicker = go.GetComponent<Dropdown>();
-            if (_subjectPicker.captionText == null) _subjectPicker.captionText = go.transform.Find("Label")?.GetComponent<Text>();
-            if (_subjectPicker.itemText == null)
-                _subjectPicker.itemText = go.GetComponentsInChildren<Text>(true).FirstOrDefault(t => t.name == "Item Label");
-            KhrDebugTheme.StyleDropdown(_subjectPicker);
-            KhrDebugTheme.ClipCaption(_subjectPicker);
             _subjectPicker.onValueChanged.AddListener(i =>
             {
                 if (i >= 0 && i < _subjects.Count) SelectSubject(_subjects[i]);
