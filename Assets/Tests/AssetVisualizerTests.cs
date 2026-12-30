@@ -1,7 +1,10 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
+using KhrCharacterDebug;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using Samples.Shared;
 
@@ -66,6 +69,58 @@ namespace KhrCharacterTestbed.Tests
             yield return null; // Destroy() resolves at end of frame
 
             Assert.IsNull(viz.GetComponentInChildren<LineRenderer>(), "clearing ShowBounds should destroy the bounds line.");
+        }
+
+        [Test]
+        public void TheOverlayColoursAreTheUnityTokenColour()
+        {
+            var viz = NewVisualizer();
+            var unity = SemanticDebugStyle.TextColor(DebugClass.Derived);
+            Assert.AreEqual(unity, viz.BoundsColor, "renderer bounds are Unity data, never FILE blue");
+            Assert.AreEqual(new Color(unity.r, unity.g, unity.b, viz.SkeletonColor.a), viz.SkeletonColor, "Unity bone lines");
+            Assert.Less(viz.SkeletonColor.a, viz.BoundsColor.a, "bones at a lower alpha keep the two apart");
+        }
+
+        [UnityTest]
+        public IEnumerator InALoadedSceneTheLinesUseTheUnityColourNotTheStoredOnes()
+        {
+            CharacterLoader.ForceSyntheticForTests = true;
+            try
+            {
+                yield return SceneManager.LoadSceneAsync("CharacterShowcase", LoadSceneMode.Additive);
+                var scene = SceneManager.GetSceneByName("CharacterShowcase");
+                Assert.IsTrue(scene.IsValid() && scene.isLoaded, "CharacterShowcase should be in Build Settings");
+                try
+                {
+                    var viz = scene.GetRootGameObjects().Select(r => r.GetComponentInChildren<AssetVisualizer>()).FirstOrDefault(v => v != null);
+                    Assert.IsNotNull(viz, "the scene carries an AssetVisualizer");
+                    float end = Time.realtimeSinceStartup + 60f;
+                    while ((InspectedHub.Current == null || !InspectedHub.Current.IsReady) && Time.realtimeSinceStartup < end) yield return null;
+                    Assert.IsNotNull(InspectedHub.Current, "the character loaded");
+                    viz.ShowBounds = true;
+                    viz.ShowSkeleton = true;
+                    yield return null;
+                    yield return null;
+                    var lines = viz.GetComponentsInChildren<LineRenderer>();
+                    var bounds = lines.Single(l => l.name == "BoundsBox");
+                    var unity = SemanticDebugStyle.TextColor(DebugClass.Derived);
+                    Assert.AreEqual(unity, bounds.startColor);
+                    Assert.AreEqual(unity, bounds.endColor);
+                    var bones = lines.Where(l => l.name == "Bone").ToList();
+                    Assert.IsNotEmpty(bones, "the showcase character has a mapped skeleton");
+                    foreach (var bone in bones)
+                        Assert.AreEqual(viz.SkeletonColor, bone.startColor);
+                }
+                finally
+                {
+                    SceneManager.UnloadSceneAsync(scene);
+                }
+                yield return null;
+            }
+            finally
+            {
+                CharacterLoader.ForceSyntheticForTests = false;
+            }
         }
 
         [UnityTest]
