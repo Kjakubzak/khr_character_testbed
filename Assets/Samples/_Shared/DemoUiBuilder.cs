@@ -113,10 +113,15 @@ namespace Samples.Shared
                 if (label != null && label.color == from) label.color = to;
         }
 
-        /// <summary>Create a panel on a fresh GameObject with a title and a scrollable body.</summary>
-        public static DemoUiBuilder Create(string title, Vector2 panelSize = default)
+        /// <summary>
+        /// Create a panel on a fresh GameObject with a title and a scrollable body. The panel goes in the scene of
+        /// <paramref name="owner"/> when given (else the active scene), so an additively loaded scene's panels unload
+        /// with it and its <c>SemanticDebugHost</c> docks them.
+        /// </summary>
+        public static DemoUiBuilder Create(string title, Vector2 panelSize = default, Component owner = null)
         {
             var go = new GameObject("DemoUI");
+            if (owner != null) KhrFind.PlaceInSceneOf(go, owner.gameObject);
             var builder = go.AddComponent<DemoUiBuilder>();
             builder.IsScenePanel = panelSize == default;
             builder.Build(title, builder.IsScenePanel ? DefaultPanelSize : panelSize);

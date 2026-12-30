@@ -60,7 +60,7 @@ namespace Samples.Shared
         private void Start()
         {
             if (InHub()) return;
-            _ui = DemoUiBuilder.Create("Inspect", Size);
+            _ui = DemoUiBuilder.Create("Inspect", Size, this);
             _ui.VisibilityId = UiVisibility.InspectPanel;
             Dock(InterimRect(PanelLayout.Solve(Screen.width / UiScale.Value, Screen.height / UiScale.Value, false)));
             Rebuild();

@@ -103,7 +103,7 @@ namespace Samples.Shared
         private void EnsureUi()
         {
             if (Ui == null) Ui = GetComponent<DemoUiBuilder>();
-            if (Ui == null) Ui = DemoUiBuilder.Create("Expressions");
+            if (Ui == null) Ui = DemoUiBuilder.Create("Expressions", default, this);
         }
     }
 }
