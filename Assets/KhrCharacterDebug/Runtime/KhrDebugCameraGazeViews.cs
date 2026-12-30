@@ -30,6 +30,7 @@ namespace KhrCharacterDebug
         private Text _sampleRow;
         private Text _mainLens;
         private Text _viewMatrixRow;
+        private Text _hostNote;
 
         public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
         {
@@ -83,7 +84,18 @@ namespace KhrCharacterDebug
             _sampleRow = ClassRow(body, DebugClass.Policy, string.Empty);
             _mainLens = ClassRow(body, DebugClass.Policy, string.Empty);
             _viewMatrixRow = ClassRow(body, DebugClass.Policy, string.Empty);
+            _hostNote = ClassRow(body, DebugClass.Policy, string.Empty);
             SlowRefresh();
+        }
+
+        /// <summary>Shows <paramref name="note"/> in <paramref name="row"/>, or hides the row while it is empty.</summary>
+        internal static void ShowHostNote(Text row, string note)
+        {
+            if (row == null) return;
+            bool show = !string.IsNullOrEmpty(note);
+            var go = row.transform.parent.gameObject;
+            if (go.activeSelf != show) go.SetActive(show);
+            if (show && row.text != note) row.text = note;
         }
 
         public static GameObject ActionButton(Transform parent, string label, UnityEngine.Events.UnityAction onClick)
@@ -125,6 +137,7 @@ namespace KhrCharacterDebug
             _viewMatrixRow.text = cam != null && ViewMatrixOverridden(cam)
                 ? "Main Camera's view matrix is set directly. Changes to its Transform have no visible effect."
                 : "Main Camera follows its Transform";
+            ShowHostNote(_hostNote, _owner != null ? _owner.HostViewNote : null);
         }
 
         private static Camera[] _cameras = new Camera[4];
@@ -238,6 +251,8 @@ namespace KhrCharacterDebug
         public const string MarkerOnlyNote = "marker";
 
         private GameObject _subject;
+        private KhrCharacterSemanticDebug _owner;
+        private Text _hostNote;
         private GazeSolver _gaze;
         private GameObject _gazeSubject;
         private ExpressionController _controller;
@@ -248,6 +263,7 @@ namespace KhrCharacterDebug
         public override void Build(RectTransform body, GameObject subject, KhrCharacterSemanticDebug owner, string note)
         {
             _subject = subject;
+            _owner = owner;
             var file = KhrSourceJson.FactsFor(subject);
             var markers = file != null ? file.LookAtMarkers : null;
             var set = subject.GetComponentInChildren<LookAtTargetSet>(true);
@@ -283,6 +299,8 @@ namespace KhrCharacterDebug
             KhrDebugTheme.Chip(chips, DebugClass.Policy);
             KhrDebugTheme.WrappingLabel(chips, "UNITY adapter (GazeSolver), configured by this app, not spec", SemanticDebugStyle.Panel.FontSize, DebugColors.Unity);
             ClassRow(body, DebugClass.Policy, $"mode {_gaze.Mode}, weight {_gaze.Weight.ToString("0.00", CultureInfo.InvariantCulture)}, 90° saturation");
+            _hostNote = ClassRow(body, DebugClass.Policy, string.Empty);
+            RefreshHostNote();
             _levelWarning = ClassRow(body, DebugClass.Warning, string.Empty);
             _levelWarning.transform.parent.gameObject.SetActive(false);
             _angles = ClassRow(body, DebugClass.Derived, string.Empty);
@@ -346,6 +364,7 @@ namespace KhrCharacterDebug
         // The app may add or remove its rig constraints after the panel is built.
         public override void SlowRefresh()
         {
+            RefreshHostNote();
             if (_rigRows == null || _subject == null) return;
             _rigLines.Clear();
             WritersView.ReadRigConstraints(_subject, _rigLines);
@@ -354,6 +373,31 @@ namespace KhrCharacterDebug
             _rigKey = key;
             Clear(_rigRows);
             foreach (var line in _rigLines) ClassRow(_rigRows, DebugClass.Policy, line);
+        }
+
+        // The host note is about Main Camera, so it belongs here only while the camera is the gaze target.
+        private void RefreshHostNote()
+        {
+            if (_hostNote == null) return;
+            bool cameraMode = _gaze != null && _gaze.Mode == GazeSolver.LookAtMode.Camera;
+            CameraHintsView.ShowHostNote(_hostNote, cameraMode && _owner != null ? _owner.HostViewNote : null);
+        }
+
+        /// <summary>
+        /// The world anchors <see cref="DrawWorld"/> draws: each look-at marker, then the gaze target when it is a
+        /// scene object. In Camera mode the target is the camera, which is left out.
+        /// </summary>
+        internal static void CollectPoints(GameObject subject, bool markerOnly, List<Vector3> points)
+        {
+            if (subject == null) return;
+            var set = subject.GetComponentInChildren<LookAtTargetSet>(true);
+            if (set != null)
+                for (int i = 0; i < set.Targets.Count; i++)
+                    if (LookAtTargetSet.TryGetTargetPoint(set.Targets[i], out var point)) points.Add(point);
+            if (markerOnly) return;
+            var gaze = subject.GetComponentInChildren<GazeSolver>(true);
+            if (gaze != null && gaze.Mode == GazeSolver.LookAtMode.CustomTarget && gaze.Target != null)
+                points.Add(gaze.Target.position);
         }
 
         private RectTransform _rigRows;
