@@ -90,13 +90,13 @@ namespace KhrCharacterDebug
                 foreach (var row in rows)
                 {
                     var line = KhrDebugPanel.Row(body, "Role", 8f);
-                    var left = KhrDebugTheme.Label(line, row.FileText, SemanticDebugStyle.Panel.FontSizeSmall, SemanticDebugStyle.TextColor(DebugClass.File));
+                    var left = KhrDebugTheme.Label(line, row.FileText, KhrDebugTheme.SmallFontSize, SemanticDebugStyle.TextColor(DebugClass.File));
                     var leftLayout = left.gameObject.AddComponent<LayoutElement>();
                     leftLayout.minWidth = leftLayout.preferredWidth = RoleColumnWidth;
                     leftLayout.flexibleWidth = 0f;
                     left.text = LabelLayout.Ellipsize(row.FileText, RoleColumnWidth, t => { left.text = t; return left.preferredWidth; });
                     var cls = row.Selected || row.Excluded ? DebugClass.Derived : DebugClass.Absent;
-                    var right = KhrDebugTheme.Label(line, row.UnityText, SemanticDebugStyle.Panel.FontSizeSmall, SemanticDebugStyle.TextColor(cls));
+                    var right = KhrDebugTheme.Label(line, row.UnityText, KhrDebugTheme.SmallFontSize, SemanticDebugStyle.TextColor(cls));
                     right.horizontalOverflow = HorizontalWrapMode.Wrap;
                     right.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
                 }
@@ -153,7 +153,7 @@ namespace KhrCharacterDebug
             var banner = KhrDebugPanel.Row(body, "Banner", 4f);
             KhrDebugTheme.Chip(banner, DebugClass.Derived);
             KhrDebugTheme.Chip(banner, DebugClass.Policy);
-            KhrDebugTheme.WrappingLabel(banner, WritersStrip.Banner, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextSecondary);
+            KhrDebugTheme.WrappingLabel(banner, WritersStrip.Banner, KhrDebugTheme.SmallFontSize, KhrDebugTheme.TextSecondary);
             _rows = KhrDebugPanel.Column(body, "Writers", 2f);
             if (subject.GetComponentInChildren<Animation>(true) != null)
                 _stop = CameraHintsView.ActionButton(body, "Stop auto-play (app action): Animation.Stop()", () =>

@@ -391,12 +391,12 @@ namespace KhrCharacterDebug
             _toolbar = new GameObject("Tools", typeof(RectTransform), typeof(KhrToolbarGrid), typeof(LayoutElement)).GetComponent<RectTransform>();
             _toolbar.SetParent(PanelRect, false);
             var grid = _toolbar.GetComponent<KhrToolbarGrid>();
-            grid.cellSize = new Vector2(112f, 22f);
+            grid.cellSize = new Vector2(112f, KhrDebugTheme.ControlHeight);
             grid.spacing = new Vector2(4f, 4f);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 4;
             var toolbarLayout = _toolbar.GetComponent<LayoutElement>();
-            toolbarLayout.minHeight = 48f;
+            toolbarLayout.minHeight = 2f * KhrDebugTheme.ControlHeight + 4f;
             toolbarLayout.flexibleWidth = 1f;
 
             BuildScroll();
@@ -408,8 +408,8 @@ namespace KhrCharacterDebug
             footerLayout.childControlWidth = footerLayout.childControlHeight = true;
             footerLayout.childForceExpandWidth = true;
             footerLayout.childForceExpandHeight = false;
-            _status = KhrDebugTheme.Label(PanelRect, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.HintText);
-            _status.gameObject.AddComponent<LayoutElement>().minHeight = 14f;
+            _status = KhrDebugTheme.Label(PanelRect, string.Empty, KhrDebugTheme.SmallFontSize, KhrDebugTheme.HintText);
+            _status.gameObject.AddComponent<LayoutElement>().minHeight = 16f;
 
             foreach (DebugTool tool in Enum.GetValues(typeof(DebugTool)))
             {
@@ -431,14 +431,14 @@ namespace KhrCharacterDebug
             var first = Row(PanelRect, "Legend", 4f);
             foreach (var cls in new[] { DebugClass.File, DebugClass.SpecCalc, DebugClass.Derived, DebugClass.Policy })
                 KhrDebugTheme.Chip(first, cls);
-            var meaning = KhrDebugTheme.Label(first, "file · spec formula · Unity · this app", SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.HintText);
+            var meaning = KhrDebugTheme.Label(first, "file · spec formula · Unity · this app", KhrDebugTheme.SmallFontSize, KhrDebugTheme.HintText);
             meaning.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
             var second = Row(PanelRect, "Legend2", 4f);
             foreach (var cls in new[] { DebugClass.Violation, DebugClass.Warning, DebugClass.Absent, DebugClass.Host })
                 KhrDebugTheme.Chip(second, cls);
             if (Owner == null || !Owner.ShowGlyphCheck) return;
             // If these draw as boxes the ASCII tags (the default) carry the same meaning.
-            var glyphs = KhrDebugTheme.Label(second, "glyph check: ✖ ⚠ ⊘ ▼ Σ ×", SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.HintText);
+            var glyphs = KhrDebugTheme.Label(second, "glyph check: ✖ ⚠ ⊘ ▼ Σ ×", KhrDebugTheme.SmallFontSize, KhrDebugTheme.HintText);
             glyphs.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
         }
 
@@ -450,7 +450,7 @@ namespace KhrCharacterDebug
             _subjectPicker = KhrDebugTheme.Dropdown(row, "SubjectPicker");
             var le = _subjectPicker.gameObject.AddComponent<LayoutElement>();
             le.flexibleWidth = 1f;
-            le.minHeight = 24f;
+            le.minHeight = KhrDebugTheme.ControlHeight;
             _subjectPicker.onValueChanged.AddListener(i =>
             {
                 if (i >= 0 && i < _subjects.Count) SelectSubject(_subjects[i]);
@@ -501,8 +501,9 @@ namespace KhrCharacterDebug
                 var caption = go.GetComponentInChildren<Text>(true);
                 caption.text = $"D{(int)tool} {ToolLabels[(int)tool]}";
                 var button = go.GetComponent<Button>();
-                KhrDebugTheme.StyleButton(button, IsOpen(tool));
-                caption.fontSize = SemanticDebugStyle.Panel.FontSizeSmall;
+                KhrDebugTheme.StyleButton(button);
+                caption.fontSize = KhrDebugTheme.SmallFontSize;
+                KhrDebugTheme.SetSelected(button, IsOpen(tool));
                 var t = tool;
                 button.onClick.AddListener(() => SetOpen(t, !IsOpen(t)));
                 _toolButtons[tool] = button;
@@ -657,7 +658,7 @@ namespace KhrCharacterDebug
             {
                 var row = Row(_footer, "Credit", 6f);
                 KhrDebugTheme.Chip(row, DebugClass.Credit);
-                KhrDebugTheme.WrappingLabel(row, line, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextSecondary);
+                KhrDebugTheme.WrappingLabel(row, line, KhrDebugTheme.SmallFontSize, KhrDebugTheme.TextSecondary);
             }
         }
 
@@ -716,16 +717,16 @@ namespace KhrCharacterDebug
             var section = Column(_content, "Section", 4f);
             if (_tailPad != null) _tailPad.transform.SetAsLastSibling();
             var image = section.gameObject.AddComponent<Image>();
-            KhrDebugTheme.Fill(image, new Color(KhrDebugTheme.Surface.r, KhrDebugTheme.Surface.g, KhrDebugTheme.Surface.b, 0.85f), 6);
+            KhrDebugTheme.Fill(image, KhrDebugTheme.CardFill, 6);
             image.raycastTarget = false;
             section.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(8, 8, 6, 8);
             var header = Row(section, "Header", 6f);
-            var t = KhrDebugTheme.Label(header, title, SemanticDebugStyle.Panel.FontSize + 1, KhrDebugTheme.TextPrimary, FontStyle.Bold);
+            var t = KhrDebugTheme.Label(header, title, KhrDebugTheme.SectionTitleFontSize, KhrDebugTheme.TextPrimary, FontStyle.Bold);
             t.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
             if (badges != null)
                 foreach (var badge in badges) KhrDebugTheme.Chip(header, badge);
             if (!string.IsNullOrEmpty(whatThisIs))
-                KhrDebugTheme.WrappingLabel(section, whatThisIs, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.HintText, FontStyle.Italic);
+                KhrDebugTheme.WrappingLabel(section, whatThisIs, KhrDebugTheme.SmallFontSize, KhrDebugTheme.HintText);
             KhrDebugTheme.Divider(section);
             Column(section, "Body", 3f);
             return section;

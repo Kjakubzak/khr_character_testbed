@@ -188,14 +188,14 @@ namespace KhrCharacterDebug
                 rt.anchorMin = rt.anchorMax = Vector2.zero;
                 rt.pivot = new Vector2(0f, 0f);
                 var image = go.GetComponent<Image>();
-                KhrDebugTheme.Fill(image, new Color(0.08f, 0.09f, 0.11f, 0.78f), 4);
+                KhrDebugTheme.Fill(image, KhrDebugTheme.LabelPlate, 4);
                 image.raycastTarget = false;
                 var layout = go.GetComponent<HorizontalLayoutGroup>();
                 layout.padding = new RectOffset(5, 5, 1, 1);
                 layout.childControlWidth = layout.childControlHeight = true;
                 var fitter = go.GetComponent<ContentSizeFitter>();
                 fitter.horizontalFit = fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-                var text = KhrDebugTheme.Label(rt, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, Color.white);
+                var text = KhrDebugTheme.Label(rt, string.Empty, KhrDebugTheme.SmallFontSize, Color.white);
                 _labels.Add((go, text));
             }
             return _labels[index];

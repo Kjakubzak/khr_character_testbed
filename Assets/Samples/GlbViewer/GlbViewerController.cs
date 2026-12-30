@@ -72,7 +72,7 @@ namespace Samples.GlbViewer
             _ui.AddLabel("Tip: on Windows, drag a .glb/.gltf onto the window to load it.");
 
             // ── Add-source panel: any generalized folder can be added at runtime ─────
-            _ui.AddLabel("── Asset sources ──");
+            _ui.AddSection("Asset sources");
             _ui.AddButton("Refresh preset list", RefreshPresetDropdown);
             _newSourceLabelField = _ui.AddInputField("New label", string.Empty, _ => { });
             _newSourceDirField = _ui.AddInputField("New directory", string.Empty, _ => { });

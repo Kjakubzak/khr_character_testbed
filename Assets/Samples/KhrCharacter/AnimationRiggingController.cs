@@ -179,7 +179,7 @@ namespace Samples.Characters
 
         private void BuildClipButtons()
         {
-            _ui.AddLabel("── Base clip (aim layered on top) ──");
+            _ui.AddSection("Base clip (aim layered on top)");
             foreach (var clip in HumanoidClipFactory.AllForCharacter(_character))
             {
                 var captured = clip;
