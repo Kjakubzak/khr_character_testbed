@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -45,6 +46,7 @@ namespace KhrCharacterTestbed.Tests
             DemoUiBuilder.DebugTint = false;
             DemoShortcuts.ResetHiddenState();
             SemanticDebugMode.ResetForPlaySession();
+            UiScale.ResetForPlaySession();
         }
 
         // Overlay canvases follow the game view, so the tests turn each canvas into a fixed-size screen.
@@ -301,6 +303,48 @@ namespace KhrCharacterTestbed.Tests
             Resize(new Vector2(1588f, 1304f));
             yield return Frames();
             Assert.AreEqual(10f, ScreenRect(_scene.Panel, 1304f).x, 0.01f, "a screen change docks it again");
+        }
+
+        [UnityTest]
+        public IEnumerator TheHubOffersThreeUiSizesAndDimsTheOnesThatDoNotFit()
+        {
+            var hub = new GameObject("Hub").AddComponent<SampleHubController>();
+            _created.Add(hub.gameObject);
+            try
+            {
+                yield return null;
+                Assert.IsNotNull(hub.Ui);
+                _created.Add(hub.Ui.gameObject);
+                var buttons = hub.UiSizeButtons;
+                Assert.AreEqual(3, buttons.Count);
+                CollectionAssert.AreEqual(new[] { "100%", "115%", "125%" }, buttons.Select(b => b.GetComponentInChildren<Text>(true).text).ToArray());
+                Assert.AreEqual(1f, UiScale.Value, "100% by default");
+                Assert.IsTrue(hub.IsUiSizeSelected(0));
+
+                hub.RefreshUiSizes(1588f, 1304f);
+                Assert.IsTrue(buttons[0].interactable);
+                Assert.IsTrue(buttons[1].interactable);
+                Assert.IsFalse(buttons[2].interactable, "125% needs the rail at 1588x1304");
+                Assert.AreEqual("Too large for this window: 125%", hub.UiSizeNote.text);
+                Assert.IsTrue(hub.UiSizeNote.gameObject.activeInHierarchy);
+
+                hub.RefreshUiSizes(1920f, 1080f);
+                Assert.IsTrue(buttons.All(b => b.interactable));
+                Assert.IsFalse(hub.UiSizeNote.gameObject.activeInHierarchy, "every size fits");
+
+                buttons[1].onClick.Invoke();
+                Assert.AreEqual(1.15f, UiScale.Value);
+                Assert.IsTrue(hub.IsUiSizeSelected(1));
+                Assert.IsFalse(hub.IsUiSizeSelected(0));
+                Assert.AreEqual(1.15f, hub.Ui.GetComponent<CanvasScaler>().scaleFactor, "every canvas follows the one UI size");
+
+                hub.RefreshUiSizes(1588f, 1304f);
+                Assert.AreEqual(1.15f, UiScale.Value, "a smaller window never changes the picked size");
+            }
+            finally
+            {
+                UiScale.ResetForPlaySession();
+            }
         }
 
         [UnityTest]
