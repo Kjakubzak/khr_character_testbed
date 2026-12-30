@@ -325,6 +325,8 @@ namespace KhrCharacterTestbed.Tests
                 Assert.IsTrue(buttons[0].interactable);
                 Assert.IsTrue(buttons[1].interactable);
                 Assert.IsFalse(buttons[2].interactable, "125% needs the rail at 1588x1304");
+                Assert.AreEqual(KhrDebugTheme.ChromeDimmed, buttons[2].GetComponentInChildren<Text>(true).color, "dimmed, not just disabled");
+                Assert.IsTrue(KhrDebugTheme.IsSelected(buttons[0]), "the selected size shows the ChromeSelected underline");
                 Assert.AreEqual("Too large for this window: 125%", hub.UiSizeNote.text);
                 Assert.IsTrue(hub.UiSizeNote.gameObject.activeInHierarchy);
 
