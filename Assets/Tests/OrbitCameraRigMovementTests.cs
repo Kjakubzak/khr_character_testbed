@@ -200,6 +200,20 @@ namespace KhrCharacterTestbed.Tests
             Assert.IsFalse(rig.StepViewOffset(0.1f), "no Apply once the offset is still");
         }
 
+        [Test]
+        public void TheEaseEndsExactlyOnTheTarget()
+        {
+            var rig = NewFramedRig();
+            rig.SetFramingViewport(Closed);
+            rig.SetFramingViewport(Open);
+            Assert.IsTrue(rig.StepViewOffset(OrbitCameraRig.ViewOffsetEaseSeconds * 0.999f));
+            Assert.IsFalse(rig.ViewOffset.Equals(rig.ViewOffsetTarget), "a hair short of the target");
+            Assert.IsTrue(rig.ViewOffset == rig.ViewOffsetTarget, "inside Vector2's == tolerance");
+            Assert.IsTrue(rig.StepViewOffset(0.01f), "the ease still takes its last step");
+            Assert.IsTrue(rig.ViewOffset.Equals(rig.ViewOffsetTarget), $"{rig.ViewOffset.x:R}, {rig.ViewOffset.y:R}");
+            Assert.IsFalse(rig.StepViewOffset(0.01f));
+        }
+
         // LateUpdate returns early while a widget captures input or the pointer is over UI; the ease must not.
         [UnityTest]
         public IEnumerator TheOffsetReachesItsTargetWhileInputIsBlocked()

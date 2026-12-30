@@ -131,7 +131,8 @@ namespace Samples.Shared
         public bool StepViewOffset(float deltaTime)
         {
             var target = ViewOffsetTarget;
-            if (ViewOffset == target) return false;
+            // Vector2 == allows 1e-5, which would stop the ease just short of the target.
+            if (ViewOffset.Equals(target)) return false;
             _easeTime += deltaTime;
             float t = Mathf.Clamp01(_easeTime / ViewOffsetEaseSeconds);
             ViewOffset = t >= 1f ? target : Vector2.Lerp(_easeFrom, target, Mathf.SmoothStep(0f, 1f, t));
