@@ -103,12 +103,10 @@ namespace KhrCharacterDebug
             var go = DefaultControls.CreateButton(new DefaultControls.Resources());
             go.transform.SetParent(parent, false);
             go.GetComponentInChildren<Text>(true).text = label;
-            go.AddComponent<LayoutElement>().minHeight = 22f;
+            go.AddComponent<LayoutElement>().minHeight = KhrDebugTheme.ControlHeight;
             var button = go.GetComponent<Button>();
             KhrDebugTheme.StyleButton(button);
-            button.colors = KhrDebugTheme.Block(Color.Lerp(DebugColors.Policy, KhrDebugTheme.Background, 0.55f),
-                Color.Lerp(DebugColors.Policy, KhrDebugTheme.Background, 0.3f), DebugColors.Policy);
-            foreach (var t in go.GetComponentsInChildren<Text>(true)) t.fontSize = SemanticDebugStyle.Panel.FontSizeSmall;
+            foreach (var t in go.GetComponentsInChildren<Text>(true)) t.fontSize = KhrDebugTheme.SmallFontSize;
             button.onClick.AddListener(onClick);
             return go;
         }

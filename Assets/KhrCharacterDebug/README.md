@@ -81,7 +81,20 @@ an EventSystem with the matching input module only when the scene has none, acti
 | `KhrDebugLog.EnsureInstalled()` | Collect UnityGLTF's `[KHR_character]` console messages before the first `Show()` (for example during import) |
 | `FileFacts.Parse` / `FromGlb` / `FromFile`, `.Summary()` | FILE and SPEC-CALC facts; `Summary()` is the shared `khr-character-semantics/1` snapshot |
 | `ProvenanceCard.Build(...)`, `DegradedCauses.Explain(...)` | The card rows as data |
-| `KhrDebugTheme` | The panel look for other uGUI panels: `PanelShell<TDrag>` (rounded panel, 32 px title bar, move and resize), `OverlayCanvas(go, order)` (with the `Sort*` order constants and `UiScale`), `Dropdown`, chips and styled controls |
+| `KhrDebugTheme` | The panel look for other uGUI panels: `PanelShell<TDrag>` (rounded panel, 32 px title bar, move and resize), `OverlayCanvas(go, order)` (with the `Sort*` order constants and `UiScale`), `Dropdown`, chips and styled controls. Chrome colours are greys: `ChromeSelected` (`SetSelected`), `ChromeDimmed` (`SetDimmed`), `ControlOutline`, `UvTrack`; the type scale is `TitleFontSize` 16, `SectionTitleFontSize` 14, `BodyFontSize` 13, `SmallFontSize` 12 and `ChipFontSize` 11 (chip words only) |
+
+## Unity-only deviations from token values
+
+`Shared~/debug-tokens.json` does not change, but this Unity build stops following these token values. Other
+tools can choose to follow them or not.
+
+| Token value | Unity uses | Reason |
+|---|---|---|
+| `classes.violation.text` #D55E00 for `[X] SPEC` row text | TextPrimary, plus a 3 px #D55E00 rule and the chip | #D55E00 is 4.17:1 on the #1E2128 card surface |
+| `panel.accent` #56B4E9 for chrome | `ChromeSelected` (TextPrimary, bold, 2 px underline, hover fill) | Blue means only FILE and SPEC-CALC |
+| `panel.fontSizeSmall` 11 for secondary text | 12 (chip words stay 11) | No text under 12 px except chip words |
+| (no token) u/v bar track | `UvTrack` #3A404C, no stroke | Track contrast without a second outline: on the bar, an outline means u |
+| `rules[1]`: tool warnings "worded '<tool> says ...'" | Hub plugin rows "UnityGLTF settings: ..." | This app reads `GLTFSettings`; UnityGLTF does not report the state, so "UnityGLTF says" would overclaim. Parse-error rows follow the rule ("This debug tool says ...") |
 
 ## Shared data
 

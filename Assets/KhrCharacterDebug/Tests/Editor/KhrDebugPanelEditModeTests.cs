@@ -378,6 +378,175 @@ namespace KhrCharacterDebug.Tests
             Assert.AreEqual(new[] { 10, 10, 8, 8 }, new[] { padding.left, padding.right, padding.top, padding.bottom });
         }
 
+        private static bool InChip(Transform t) => t.parent != null && t.parent.name == "Chip";
+
+        [Test]
+        public void NoPanelTextIsUnder12PxExceptChipWords()
+        {
+            var panel = OpenEverything(out _);
+            foreach (var text in panel.GetComponentsInChildren<Text>(true))
+            {
+                if (InChip(text.transform)) Assert.AreEqual(KhrDebugTheme.ChipFontSize, text.fontSize, "chip words are 11 px");
+                else Assert.GreaterOrEqual(text.fontSize, 12, $"\"{text.text}\" ({text.name})");
+            }
+        }
+
+        [Test]
+        public void OnlySpecCalcAndAbsentRowsAreItalic()
+        {
+            var panel = OpenEverything(out _);
+            var allowed = new[] { SemanticDebugStyle.TextColor(DebugClass.SpecCalc), SemanticDebugStyle.TextColor(DebugClass.Absent) };
+            foreach (var text in panel.GetComponentsInChildren<Text>(true))
+            {
+                if (InChip(text.transform)) continue;
+                bool italic = text.fontStyle == FontStyle.Italic || text.fontStyle == FontStyle.BoldAndItalic;
+                if (italic) CollectionAssert.Contains(allowed, text.color, $"\"{text.text}\" is italic but not SPEC-CALC or n/a");
+            }
+        }
+
+        [Test]
+        public void ASpecViolationRowHasPrimaryTextARuleAndItsChip()
+        {
+            var text = KhrDebugView.ClassRow(Root(), DebugClass.Violation, "hint camera 4 is not a valid index (CAM:60)");
+            var row = text.transform.parent;
+            Assert.AreEqual(KhrDebugTheme.TextPrimary, text.color, "#D55E00 text is 4.17:1 on the card");
+            var rule = (RectTransform)row.Find("Rule");
+            Assert.IsNotNull(rule);
+            Assert.AreEqual(SemanticDebugStyle.Fill(DebugClass.Violation), rule.GetComponent<Image>().color);
+            Assert.AreEqual(3f, rule.sizeDelta.x);
+            Assert.IsNotNull(row.Find("Chip"), "the chip keeps the token fill and white text");
+        }
+
+        [Test]
+        public void CardTitlesAre14BoldAndPurposeLinesAreUpright12PxHintText()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            panel.SelectSubject(Subject());
+            var section = panel.GetComponentsInChildren<RectTransform>(true).First(t => t.name == "Section");
+            var title = section.Find("Header").GetComponentInChildren<Text>(true);
+            Assert.AreEqual(KhrDebugTheme.SectionTitleFontSize, title.fontSize);
+            Assert.AreEqual(FontStyle.Bold, title.fontStyle);
+            Assert.AreEqual(KhrDebugTheme.TextPrimary, title.color);
+            var purpose = section.GetComponentsInChildren<Text>(true).First(t => t.text == ProvenanceCard.WhatThisIs);
+            Assert.AreEqual(12, purpose.fontSize);
+            Assert.AreEqual(FontStyle.Normal, purpose.fontStyle);
+            Assert.AreEqual(KhrDebugTheme.HintText, purpose.color);
+        }
+
+        [Test]
+        public void AnOpenToolButtonUsesChromeSelectedNotBlue()
+        {
+            var panel = KhrDebugPanel.Create(Owner());
+            var tools = panel.transform.Find("Panel/Tools");
+            var open = tools.Find("Tool1").GetComponent<Button>();
+            var closed = tools.Find("Tool2").GetComponent<Button>();
+            Assert.IsTrue(KhrDebugTheme.IsSelected(open), "the card opens by default");
+            var openCaption = open.GetComponentInChildren<Text>(true);
+            Assert.AreEqual(FontStyle.Bold, openCaption.fontStyle);
+            Assert.AreEqual(KhrDebugTheme.ChromeSelected, openCaption.color);
+            Assert.AreEqual(KhrDebugTheme.Hover, open.colors.normalColor);
+            var underline = open.transform.Find(KhrDebugTheme.SelectedUnderlineName);
+            Assert.IsNotNull(underline);
+            Assert.IsTrue(underline.gameObject.activeSelf);
+            Assert.AreEqual(KhrDebugTheme.ChromeSelected, underline.GetComponent<Image>().color);
+            Assert.AreEqual(2f, ((RectTransform)underline).sizeDelta.y);
+
+            Assert.IsFalse(KhrDebugTheme.IsSelected(closed));
+            var closedCaption = closed.GetComponentInChildren<Text>(true);
+            Assert.AreEqual(FontStyle.Normal, closedCaption.fontStyle);
+            Assert.AreEqual(KhrDebugTheme.TextSecondary, closedCaption.color);
+            Assert.AreEqual(KhrDebugTheme.SurfaceRaised, closed.colors.normalColor);
+            Assert.AreEqual(12, closedCaption.fontSize);
+            Assert.AreEqual(KhrDebugTheme.ControlHeight, tools.GetComponent<GridLayoutGroup>().cellSize.y);
+        }
+
+        private RectTransform Root()
+        {
+            var root = new GameObject("Root", typeof(RectTransform));
+            _created.Add(root);
+            return (RectTransform)root.transform;
+        }
+
+        private static Image OutlineOf(Transform control) => control.Find("Outline").GetComponent<Image>();
+
+        [Test]
+        public void ADimmedButtonHasMutedRegularTextNoFillAndNoOutline()
+        {
+            var go = DefaultControls.CreateButton(new DefaultControls.Resources());
+            _created.Add(go);
+            var button = go.GetComponent<Button>();
+            KhrDebugTheme.StyleButton(button);
+            KhrDebugTheme.SetDimmed(button, true);
+            Assert.IsFalse(button.interactable);
+            var caption = go.GetComponentInChildren<Text>(true);
+            Assert.AreEqual(KhrDebugTheme.ChromeDimmed, caption.color);
+            Assert.AreEqual(FontStyle.Normal, caption.fontStyle);
+            Assert.AreEqual(0f, button.colors.disabledColor.a, "no fill");
+            Assert.IsFalse(go.transform.Find("Outline").gameObject.activeSelf, "no outline");
+            KhrDebugTheme.SetDimmed(button, false);
+            Assert.IsTrue(button.interactable);
+            Assert.IsTrue(go.transform.Find("Outline").gameObject.activeSelf);
+        }
+
+        [Test]
+        public void ActionButtonsAreNeutralWithAControlOutline()
+        {
+            var go = CameraHintsView.ActionButton(Root(), "Restore lens (app action)", () => { });
+            var button = go.GetComponent<Button>();
+            Assert.AreEqual(KhrDebugTheme.SurfaceRaised, button.colors.normalColor, "control fill, never a class fill");
+            Assert.AreEqual(KhrDebugTheme.ControlOutline, OutlineOf(go.transform).color);
+            var caption = go.GetComponentInChildren<Text>(true);
+            Assert.AreEqual(KhrDebugTheme.TextPrimary, caption.color);
+            Assert.AreEqual(12, caption.fontSize);
+            Assert.AreEqual(KhrDebugTheme.ControlHeight, go.GetComponent<LayoutElement>().minHeight);
+        }
+
+        [Test]
+        public void TogglesAndSlidersUseNeutralColoursAndTheControlOutline()
+        {
+            var toggleGo = DefaultControls.CreateToggle(new DefaultControls.Resources());
+            _created.Add(toggleGo);
+            var toggle = toggleGo.GetComponent<Toggle>();
+            KhrDebugTheme.StyleToggle(toggle);
+            Assert.AreEqual(KhrDebugTheme.ControlOutline, OutlineOf(toggle.targetGraphic.transform).color);
+            Assert.AreEqual(KhrDebugTheme.ToggleCheck, toggle.graphic.color);
+
+            var sliderGo = DefaultControls.CreateSlider(new DefaultControls.Resources());
+            _created.Add(sliderGo);
+            var slider = sliderGo.GetComponent<Slider>();
+            KhrDebugTheme.StyleSlider(slider);
+            var track = sliderGo.transform.Find("Background");
+            Assert.AreEqual(KhrDebugTheme.ControlOutline, OutlineOf(track).color);
+            Assert.AreEqual(KhrDebugTheme.SliderFill, slider.fillRect.GetComponent<Image>().color);
+            Assert.AreEqual(KhrDebugTheme.SliderKnob, slider.colors.normalColor, "no white knob");
+            Assert.AreNotEqual(Color.white, slider.colors.pressedColor);
+        }
+
+        [Test]
+        public void TheUvBarTrackIsAnOpaqueFillWithNoOutline()
+        {
+            var root = Root();
+            new UvBar(root);
+            var bar = root.Find("UvBar");
+            var track = bar.GetComponent<Image>();
+            Assert.AreEqual(KhrDebugTheme.UvTrack, track.color);
+            Assert.AreSame(KhrDebugTheme.RoundedSprite(3), track.sprite, "a filled sprite, not an outline");
+            Assert.IsNull(bar.Find("Outline"), "on this bar an outline means u");
+            CollectionAssert.AreEquivalent(new[] { "V", "U" }, bar.Cast<Transform>().Select(t => t.name).ToArray());
+        }
+
+        [Test]
+        public void SectionHeadersAreOneStyleWithoutCapsOrAccent()
+        {
+            var header = KhrDebugTheme.SectionHeader(Root(), "Visualize");
+            var title = header.GetComponentInChildren<Text>(true);
+            Assert.AreEqual("Visualize", title.text);
+            Assert.AreEqual(KhrDebugTheme.SectionTitleFontSize, title.fontSize);
+            Assert.AreEqual(FontStyle.Bold, title.fontStyle);
+            Assert.AreEqual(KhrDebugTheme.TextPrimary, title.color);
+            Assert.AreEqual(KhrDebugTheme.Border, header.Find("Divider").GetComponent<Image>().color);
+        }
+
         [Test]
         public void TheDebugCanvasHasItsNamedSortOrderAndFollowsTheUiScale()
         {

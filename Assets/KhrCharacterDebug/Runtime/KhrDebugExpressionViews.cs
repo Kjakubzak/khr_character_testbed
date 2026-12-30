@@ -76,7 +76,8 @@ namespace KhrCharacterDebug
         }
     }
 
-    /// <summary>A u/v bar: the orange outline is u (the host's input), the blue fill is v (after suppression).</summary>
+    /// <summary>A u/v bar: the orange outline is u (the host's input), the blue fill is v (after suppression). The
+    /// track is a flat <see cref="KhrDebugTheme.UvTrack"/> fill with no stroke, so the only outline is u.</summary>
     internal sealed class UvBar
     {
         private readonly RectTransform _fill;
@@ -86,7 +87,7 @@ namespace KhrCharacterDebug
         {
             var go = new GameObject("UvBar", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
             go.transform.SetParent(parent, false);
-            KhrDebugTheme.Fill(go.GetComponent<Image>(), new Color(KhrDebugTheme.Border.r, KhrDebugTheme.Border.g, KhrDebugTheme.Border.b, 0.6f), 3);
+            KhrDebugTheme.Fill(go.GetComponent<Image>(), KhrDebugTheme.UvTrack, 3);
             var le = go.GetComponent<LayoutElement>();
             le.minWidth = le.preferredWidth = width;
             le.minHeight = le.preferredHeight = 10f;
@@ -188,7 +189,7 @@ namespace KhrCharacterDebug
             input.transform.SetParent(controls, false);
             var inputLe = input.gameObject.AddComponent<LayoutElement>();
             inputLe.flexibleWidth = 1f;
-            inputLe.minHeight = 22f;
+            inputLe.minHeight = KhrDebugTheme.ControlHeight;
             KhrDebugTheme.StyleInput(input);
             if (input.placeholder is Text placeholder) placeholder.text = "filter: name or [index]";
             if (note == "look rows")
@@ -197,7 +198,7 @@ namespace KhrCharacterDebug
                 _query = "look";
             }
             input.onValueChanged.AddListener(q => { _query = q; Rebuild(); });
-            _countText = KhrDebugTheme.Label(controls, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.HintText);
+            _countText = KhrDebugTheme.Label(controls, string.Empty, KhrDebugTheme.SmallFontSize, KhrDebugTheme.HintText);
             _countText.gameObject.AddComponent<LayoutElement>().minWidth = 78f;
 
             _live = _src.Controller != null && !_fileOnly;
@@ -290,7 +291,8 @@ namespace KhrCharacterDebug
             layout.childControlWidth = layout.childControlHeight = true;
             layout.childForceExpandWidth = true;
             layout.childForceExpandHeight = false;
-            KhrDebugTheme.AddOutline(root, new Color(0f, 114f / 255f, 178f / 255f, 0.45f), 4);
+            var frame = KhrDebugTheme.FileRule;
+            KhrDebugTheme.AddOutline(root, new Color(frame.r, frame.g, frame.b, 0.45f), 4);
             row.Root = root;
 
             // Top 18 + bottom 15 + padding and spacing 6 fit the fixed row height.
@@ -304,7 +306,7 @@ namespace KhrCharacterDebug
             if (_live)
             {
                 row.Bar = new UvBar(top);
-                row.Numbers = KhrDebugTheme.Label(top, string.Empty, SemanticDebugStyle.Panel.FontSizeSmall, KhrDebugTheme.TextSecondary);
+                row.Numbers = KhrDebugTheme.Label(top, string.Empty, KhrDebugTheme.SmallFontSize, KhrDebugTheme.TextSecondary);
                 row.Numbers.gameObject.AddComponent<LayoutElement>().minWidth = 92f;
             }
 
@@ -375,7 +377,7 @@ namespace KhrCharacterDebug
 
         private static Text Small(Transform parent, string text, DebugClass cls)
         {
-            var t = KhrDebugTheme.Label(parent, text, SemanticDebugStyle.Panel.FontSizeSmall, SemanticDebugStyle.TextColor(cls),
+            var t = KhrDebugTheme.Label(parent, text, KhrDebugTheme.SmallFontSize, SemanticDebugStyle.TextColor(cls),
                 SemanticDebugStyle.For(cls).Italic ? FontStyle.Italic : FontStyle.Normal);
             return t;
         }
@@ -437,6 +439,7 @@ namespace KhrCharacterDebug
         public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.SpecCalc };
 
         private const float RowHeight = 24f;
+        private const float EdgeLabelHeight = 16f;
         private ExpressionSources _src;
         private List<SuppressionEdge> _edges;
         private RectTransform _graph;
@@ -474,7 +477,7 @@ namespace KhrCharacterDebug
             foreach (var target in targets)
             {
                 var block = KhrDebugPanel.Column(body, "Target" + target, 1f);
-                if (owner != null && target == owner.SuppressionFocus) KhrDebugTheme.AddOutline(block, KhrDebugTheme.Accent, 4);
+                if (owner != null && target == owner.SuppressionFocus) KhrDebugTheme.AddOutline(block, KhrDebugTheme.ChromeSelected, 4);
                 block.GetComponent<VerticalLayoutGroup>().padding = new RectOffset(4, 4, 2, 2);
                 _formulas[target] = ClassRow(block, DebugClass.SpecCalc, string.Empty);
                 _termTexts[target] = Note(block, string.Empty);
@@ -501,7 +504,7 @@ namespace KhrCharacterDebug
             image.type = Image.Type.Sliced;
             image.color = SemanticDebugStyle.Fill(DebugClass.File);
             image.raycastTarget = false;
-            var text = KhrDebugTheme.Label(rt, $"[{index}] {_src.Name(index)}", SemanticDebugStyle.Panel.FontSizeSmall, SemanticDebugStyle.TextColor(DebugClass.File));
+            var text = KhrDebugTheme.Label(rt, $"[{index}] {_src.Name(index)}", KhrDebugTheme.SmallFontSize, SemanticDebugStyle.TextColor(DebugClass.File));
             var trt = text.rectTransform;
             trt.anchorMin = Vector2.zero;
             trt.anchorMax = Vector2.one;
@@ -521,11 +524,11 @@ namespace KhrCharacterDebug
             rt.pivot = new Vector2(0f, 0.5f);
             var image = go.GetComponent<Image>();
             image.raycastTarget = false;
-            var label = KhrDebugTheme.Label(_graph, SuppressionMath.Label(edge), SemanticDebugStyle.Panel.FontSizeSmall - 1, KhrDebugTheme.TextSecondary);
+            var label = KhrDebugTheme.Label(_graph, SuppressionMath.Label(edge), KhrDebugTheme.SmallFontSize, KhrDebugTheme.TextSecondary);
             label.alignment = TextAnchor.MiddleCenter;
             var lrt = label.rectTransform;
             lrt.anchorMin = lrt.anchorMax = new Vector2(0f, 1f);
-            lrt.sizeDelta = new Vector2(90f, 14f);
+            lrt.sizeDelta = new Vector2(90f, EdgeLabelHeight);
             return (edge, rt, image, lrt);
         }
 
@@ -589,7 +592,7 @@ namespace KhrCharacterDebug
                 var a = new Vector2(width * 0.38f, s.anchoredPosition.y - (RowHeight - 4f) * 0.5f) + lift;
                 var b = new Vector2(width * 0.62f, t.anchoredPosition.y - (RowHeight - 4f) * 0.5f) + lift;
                 var text = label.GetComponent<Text>();
-                label.sizeDelta = new Vector2(Mathf.Ceil(text.preferredWidth) + 4f, 14f);
+                label.sizeDelta = new Vector2(Mathf.Ceil(text.preferredWidth) + 4f, EdgeLabelHeight);
                 edges.Add((a, b, label.sizeDelta));
                 labels.Add(label);
             }

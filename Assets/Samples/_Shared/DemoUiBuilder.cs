@@ -341,7 +341,7 @@ namespace Samples.Shared
             return t;
         }
 
-        /// <summary>Append a section header (small accent caps over a divider).</summary>
+        /// <summary>Append a section heading: the one heading style (14 px bold over a divider).</summary>
         public RectTransform AddSection(string title)
         {
             var header = KhrDebugTheme.SectionHeader(Content, title);
@@ -411,23 +411,11 @@ namespace Samples.Shared
             return buttons;
         }
 
-        /// <summary>Marks a button of a choice row as the selected one: bold caption on the hover fill.</summary>
-        public static void SetSelected(Button button, bool selected)
-        {
-            if (button == null) return;
-            var caption = button.GetComponentInChildren<Text>(true);
-            if (caption != null) caption.fontStyle = selected ? FontStyle.Bold : FontStyle.Normal;
-            button.colors = selected
-                ? KhrDebugTheme.Block(KhrDebugTheme.Hover, KhrDebugTheme.Hover, KhrDebugTheme.Pressed)
-                : KhrDebugTheme.Block(KhrDebugTheme.SurfaceRaised, KhrDebugTheme.Hover, KhrDebugTheme.Pressed);
-        }
+        /// <summary>Marks a button of a choice row as the selected one (<see cref="KhrDebugTheme.ChromeSelected"/>).</summary>
+        public static void SetSelected(Button button, bool selected) => KhrDebugTheme.SetSelected(button, selected);
 
         /// <summary>Whether <see cref="SetSelected"/> marked the button.</summary>
-        public static bool IsSelected(Button button)
-        {
-            var caption = button != null ? button.GetComponentInChildren<Text>(true) : null;
-            return caption != null && caption.fontStyle == FontStyle.Bold;
-        }
+        public static bool IsSelected(Button button) => KhrDebugTheme.IsSelected(button);
 
         /// <summary>Append a labelled slider.</summary>
         public Slider AddSlider(string label, UnityAction<float> onChanged, float min = 0f, float max = 1f, float value = 0f)
@@ -472,7 +460,7 @@ namespace Samples.Shared
 
             var toggle = go.GetComponent<Toggle>();
             // DefaultControls builds the toggle from an unpopulated Resources (white quads); the theme gives it a
-            // rounded box and an accent check so the checked state is visible.
+            // rounded box with the control outline and a check mark so the checked state is visible.
             KhrDebugTheme.StyleToggle(toggle);
             toggle.SetIsOnWithoutNotify(value);
             if (onChanged != null) toggle.onValueChanged.AddListener(onChanged);
@@ -494,7 +482,7 @@ namespace Samples.Shared
             var le = go.AddComponent<LayoutElement>();
             le.preferredWidth = ControlWidth;
             le.flexibleWidth = 1f;   // fill the rest of the row so long option text has room
-            le.minHeight = 22f;
+            le.minHeight = RowHeight;
 
             dropdown.ClearOptions();
             if (options != null && options.Count > 0)
@@ -536,7 +524,7 @@ namespace Samples.Shared
             ((RectTransform)go.transform).SetParent(row, false);
             var le = go.AddComponent<LayoutElement>();
             le.preferredWidth = ControlWidth;
-            le.minHeight = 22f;
+            le.minHeight = RowHeight;
 
             var field = go.GetComponent<InputField>();
             KhrDebugTheme.StyleInput(field);

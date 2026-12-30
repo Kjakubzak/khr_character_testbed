@@ -96,7 +96,7 @@ namespace Samples.Shared
             for (int i = 0; i < _sizeButtons.Length; i++)
             {
                 bool fits = PanelLayout.ScaleFits(screenWidth, screenHeight, UiScale.Offered[i]);
-                _sizeButtons[i].interactable = fits;
+                KhrDebugTheme.SetDimmed(_sizeButtons[i], !fits);
                 if (!fits) tooLarge.Add(UiScale.Label(UiScale.Offered[i]));
             }
             if (UiSizeNote == null) return;

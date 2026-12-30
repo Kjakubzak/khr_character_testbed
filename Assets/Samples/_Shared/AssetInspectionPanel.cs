@@ -146,7 +146,7 @@ namespace Samples.Shared
         {
             if (_viz == null) _viz = KhrFind.Any<AssetVisualizer>();
 
-            _ui.AddLabel("[Visualize]");
+            _ui.AddSection("Visualize");
             if (_viz == null) { _ui.AddLabel("(no visualizer in scene)"); }
             else
             {
@@ -159,7 +159,7 @@ namespace Samples.Shared
 
         private void AddCapabilitySection()
         {
-            _ui.AddLabel("[Capabilities]");
+            _ui.AddSection("Capabilities");
             var report = _hub.GetHealth();
             if (report == null) { _ui.AddLabel("(no health data)"); return; }
 
@@ -172,7 +172,7 @@ namespace Samples.Shared
         {
             var expressions = _hub.Expressions;
             var responses = _hub.ExpressionResponses;
-            _ui.AddLabel("[Expressions]");
+            _ui.AddSection("Expressions");
             AddDerivedExpressionTypes();
             if (responses != null) _ui.AddLabel($"Passive responses: {responses.Count} (array-indexed)");
             if (expressions == null)
@@ -247,7 +247,7 @@ namespace Samples.Shared
         private void AddSkeletonSection()
         {
             var skeleton = _hub.Skeleton;
-            _ui.AddLabel("[Skeleton]");
+            _ui.AddSection("Skeleton");
             if (skeleton == null) { _ui.AddLabel("(none)"); return; }
 
             int bones = skeleton.Result != null && skeleton.Result.Bones != null ? skeleton.Result.Bones.Count : 0;
@@ -264,7 +264,7 @@ namespace Samples.Shared
         private void AddCameraHintSection()
         {
             var hints = _hub.CameraHints;
-            _ui.AddLabel("[Camera hints]");
+            _ui.AddSection("Camera hints");
             if (hints == null || hints.Hints == null || hints.Hints.Count == 0) { _ui.AddLabel("(none)"); return; }
 
             // A diagnostic view lists every hint, including unrecognized custom roles that menus leave out.
@@ -281,14 +281,14 @@ namespace Samples.Shared
         private void AddGazeSection()
         {
             var targets = _hub.LookAtTargets;
-            _ui.AddLabel("[Look-at target metadata]");
+            _ui.AddSection("Look-at target metadata");
             int count = targets?.Targets != null ? targets.Targets.Count : 0;
             _ui.AddLabel($"Authored targets: {count}");
         }
 
         private void AddGeometrySection()
         {
-            _ui.AddLabel("[Geometry]");
+            _ui.AddSection("Geometry");
             var counts = SceneBoundsUtil.Count(_hub.gameObject);
             _ui.AddLabel($"Meshes {counts.Meshes} \u00b7 Tris {counts.Triangles}");
             _ui.AddLabel($"Materials {counts.Materials} \u00b7 Textures {counts.Textures}");
@@ -297,7 +297,7 @@ namespace Samples.Shared
 
         private void AddExtensionsSection()
         {
-            _ui.AddLabel("[Extensions (source)]");
+            _ui.AddSection("Extensions (source)");
             var used = SourceExtensionsUsed();
             _ui.AddLabel(used != null && used.Count > 0 ? $"used: {string.Join(", ", used)}" : "used: -");
         }
