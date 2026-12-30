@@ -183,6 +183,21 @@ namespace KhrCharacterTestbed.Tests
             Assert.AreEqual(r.FreeCentre.center.x, r.Credit.center.x, 0.01f, "re-centred under the free centre");
         }
 
+        [TestCase(1920f, 1080f)]
+        [TestCase(1588f, 1304f)]
+        public void WhileMoreIsOpenTheFramingRectStartsUnderTheMoreBlock(float w, float h)
+        {
+            var closed = Solve(w, h);
+            Assert.AreEqual(0f, closed.More.height, "no More block while More is closed");
+            var r = PanelLayout.Solve(w, h, true, moreOpen: true);
+            AssertRect(new Rect(r.ViewBar.x, 138f, r.ViewBar.width, 94f), r.More, "More block directly under the bar, inside its width");
+            Assert.AreEqual(242f, r.Framing.y, "framing top = More block bottom + 10");
+            Assert.AreEqual(closed.Framing.yMax, r.Framing.yMax, "the bottom stays above the credit strip");
+            Assert.AreEqual(closed.Framing.x, r.Framing.x);
+            Assert.AreEqual(closed.Framing.width, r.Framing.width);
+            Assert.IsFalse(r.More.Overlaps(r.Framing));
+        }
+
         [Test]
         public void TheHelpOverlayAndTheHubCardHaveTheirRegions()
         {

@@ -31,7 +31,10 @@ namespace Samples.Shared
         public Rect FreeCentre;
         /// <summary>Reserved at the top centre of the free centre for the View bar.</summary>
         public Rect ViewBar;
-        /// <summary>The free centre below the View bar and above the credit strip: where the character is framed.</summary>
+        /// <summary>The View bar's "More" block directly under the bar, inside its width; zero height while More is closed.</summary>
+        public Rect More;
+        /// <summary>The free centre below the View bar (and the open More block) and above the credit strip: where the
+        /// character is framed.</summary>
         public Rect Framing;
         /// <summary>The motion credit strip's row at the bottom centre of the free centre.</summary>
         public Rect Credit;
@@ -65,6 +68,8 @@ namespace Samples.Shared
         public const float RightFallbackWidth = 460f;
         public const float ViewBarMaxWidth = 640f;
         public const float ViewBarHeight = 124f;
+        public const float MoreGap = 4f;
+        public const float MoreHeight = 94f;
         public const float CreditHeight = 24f;
         public const float CreditBottom = 6f;
         public const float HelpWidth = 420f;
@@ -79,7 +84,7 @@ namespace Samples.Shared
         public static float RightWidth(float screenWidth) =>
             Mathf.Clamp((float)Math.Floor(RightFraction * screenWidth + 0.5f), RightMinWidth, RightMaxWidth);
 
-        public static PanelRegions Solve(float width, float height, bool debugOpen)
+        public static PanelRegions Solve(float width, float height, bool debugOpen, bool moreOpen = false)
         {
             float left = LeftWidth;
             float right = debugOpen ? RightWidth(width) : 0f;
@@ -121,7 +126,8 @@ namespace Samples.Shared
             float centre = r.FreeCentre.center.x;
             float barWidth = Mathf.Clamp(r.FreeCentre.width - 2f * Margin, 0f, ViewBarMaxWidth);
             r.ViewBar = new Rect(centre - barWidth * 0.5f, Margin, barWidth, ViewBarHeight);
-            float framingTop = r.ViewBar.yMax + Margin;
+            r.More = moreOpen ? new Rect(r.ViewBar.x, r.ViewBar.yMax + MoreGap, barWidth, MoreHeight) : new Rect(r.ViewBar.x, r.ViewBar.yMax, barWidth, 0f);
+            float framingTop = (moreOpen ? r.More.yMax : r.ViewBar.yMax) + Margin;
             float creditTop = height - CreditBottom - CreditHeight;
             r.Credit = new Rect(r.FreeCentre.x, creditTop, r.FreeCentre.width, CreditHeight);
             r.Framing = new Rect(r.FreeCentre.x, framingTop, r.FreeCentre.width, Mathf.Max(0f, creditTop - Margin - framingTop));

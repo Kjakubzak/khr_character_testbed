@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -11,6 +12,9 @@ namespace Samples.Shared
     /// <see cref="Frame"/> to center and fit a target's world bounds. Uses the legacy Input Manager so it works
     /// without the Input System package; if a project switches to Input-System-only, replace the reads in
     /// <c>LateUpdate</c>.
+    /// <para>The host sets a framing viewport (<see cref="SetFramingViewport"/>): the part of the screen no panel
+    /// covers. A camera-space <see cref="ViewOffset"/> moves the camera so the pivot shows at that viewport's centre,
+    /// and <see cref="Frame"/> fits the viewport, not the full screen. The projection is never changed.</para>
     /// </summary>
     [RequireComponent(typeof(Camera))]
     [DisallowMultipleComponent]
@@ -60,13 +64,87 @@ namespace Samples.Shared
         private float _shotPitch;
         private float _shotDistance;
 
+        private bool _lastHadExtras;
+        private float _lastPadding = 1.4f;
+
         private Camera _camera;
         private float _defaultFov = -1f; // captured on first access so ResetFov can restore the authored FOV
+
+        /// <summary>How long a change of the framing viewport takes to reach the camera.</summary>
+        public const float ViewOffsetEaseSeconds = 0.2f;
+
+        private Rect _framingViewport = FramingMath.FullScreen;
+        private bool _hasFramingViewport;
+        private bool _refitOnFirstViewport;
+        private Vector2 _easeFrom;
+        private float _easeTime;
+        private readonly List<Vector3> _extraFramePoints = new List<Vector3>();
+
+        /// <summary>The part of the screen the character is framed into (viewport units, origin bottom-left).</summary>
+        public Rect FramingViewport => _framingViewport;
+
+        /// <summary>The camera-space offset applied now, in normalized device units; it eases toward <see cref="ViewOffsetTarget"/>.</summary>
+        public Vector2 ViewOffset { get; private set; }
+
+        public Vector2 ViewOffsetTarget => FramingMath.ViewOffset(_framingViewport);
+
+        /// <summary>World points that <see cref="Frame"/> keeps in view with the character (the Look-at overlay's points).</summary>
+        public IReadOnlyList<Vector3> ExtraFramePoints => _extraFramePoints;
+
+        /// <summary>The camera position on the orbit, without the view offset.</summary>
+        public Vector3 OrbitPosition => Pivot + Quaternion.Euler(Pitch, Yaw, 0f) * new Vector3(0f, 0f, -Distance);
+
+        /// <summary>How far the view offset moves the camera now, in metres.</summary>
+        public float WorldOffsetLength => WorldOffset().magnitude;
 
         private void Awake()
         {
             _camera = GetComponent<Camera>();
             if (_camera != null) _defaultFov = _camera.fieldOfView;
+        }
+
+        // Not gated like LateUpdate, so the ease finishes while the pointer is over a panel.
+        private void Update() => StepViewOffset(Time.unscaledDeltaTime);
+
+        /// <summary>
+        /// Sets the framing viewport. The first one applies at once (and refits a framing made before it); later
+        /// ones ease the offset over <see cref="ViewOffsetEaseSeconds"/>. Pivot, distance and angles stay.
+        /// </summary>
+        public void SetFramingViewport(Rect viewport)
+        {
+            if (_hasFramingViewport && viewport == _framingViewport) return;
+            _framingViewport = viewport;
+            if (!_hasFramingViewport)
+            {
+                _hasFramingViewport = true;
+                ViewOffset = ViewOffsetTarget;
+                if (_refitOnFirstViewport && _hasFraming) FrameAgain();
+                else if (isActiveAndEnabled) Apply();
+                _refitOnFirstViewport = false;
+                return;
+            }
+            _easeFrom = ViewOffset;
+            _easeTime = 0f;
+        }
+
+        /// <summary>Advances the offset ease by <paramref name="deltaTime"/>; returns whether the camera moved.</summary>
+        public bool StepViewOffset(float deltaTime)
+        {
+            var target = ViewOffsetTarget;
+            if (ViewOffset == target) return false;
+            _easeTime += deltaTime;
+            float t = Mathf.Clamp01(_easeTime / ViewOffsetEaseSeconds);
+            ViewOffset = t >= 1f ? target : Vector2.Lerp(_easeFrom, target, Mathf.SmoothStep(0f, 1f, t));
+            Apply();
+            return true;
+        }
+
+        /// <summary>Sets the points <see cref="Frame"/> also fits; null or empty clears them. Nothing re-frames here.</summary>
+        public void SetExtraFramePoints(IReadOnlyList<Vector3> points)
+        {
+            _extraFramePoints.Clear();
+            if (points == null) return;
+            for (int i = 0; i < points.Count; i++) _extraFramePoints.Add(points[i]);
         }
 
         private void LateUpdate()
@@ -103,24 +181,56 @@ namespace Samples.Shared
         public void Apply()
         {
             var rot = Quaternion.Euler(Pitch, Yaw, 0f);
-            transform.position = Pivot + rot * new Vector3(0f, 0f, -Distance);
+            var offset = WorldOffset();
+            transform.position = Pivot + rot * new Vector3(-offset.x, -offset.y, -Distance);
             transform.rotation = rot;
         }
 
-        /// <summary>Center the pivot on the bounds and back the camera off to fit them in view.</summary>
+        private Vector2 WorldOffset()
+        {
+            if (ViewOffset == Vector2.zero) return Vector2.zero;
+            var cam = Cam;
+            if (cam == null) return Vector2.zero;
+            return cam.orthographic
+                ? FramingMath.WorldOffsetOrthographic(ViewOffset, cam.orthographicSize, cam.aspect)
+                : FramingMath.WorldOffset(ViewOffset, Distance, cam.fieldOfView, cam.aspect);
+        }
+
+        /// <summary>Center the pivot on the bounds and back the camera off to fit them (and <see cref="ExtraFramePoints"/>) in the framing viewport.</summary>
         public void Frame(Bounds bounds, float padding = 1.4f)
         {
-            Pivot = bounds.center;
-            float radius = Mathf.Max(bounds.extents.magnitude, 0.01f);
-            var cam = GetComponent<Camera>();
-            float fovDeg = cam != null ? cam.fieldOfView : 60f;
-            float fit = radius / Mathf.Tan(fovDeg * 0.5f * Mathf.Deg2Rad);
-            Distance = Mathf.Clamp(fit * padding, MinDistance, MaxDistance);
+            FitSphere(bounds.center, bounds.extents.magnitude, padding);
             Apply();
 
             _lastWasHead = false;
             _lastBounds = bounds;
             _lastCharacter = null;
+            _lastPadding = padding;
+            CaptureShot();
+        }
+
+        // Pivot and distance for a sphere plus the extra points; the angles stay.
+        private void FitSphere(Vector3 centre, float radius, float padding)
+        {
+            FramingMath.Enclose(centre, Mathf.Max(radius, 0.01f), _extraFramePoints, out var c, out float r);
+            Pivot = c;
+            var cam = Cam;
+            float fovDeg = cam != null ? cam.fieldOfView : 60f;
+            float aspect = cam != null && cam.aspect > 0f ? cam.aspect : 16f / 9f;
+            Distance = Mathf.Clamp(FramingMath.FitDistance(r, fovDeg, aspect, _framingViewport, padding), MinDistance, MaxDistance);
+            if (!_hasFramingViewport) _refitOnFirstViewport = true;
+        }
+
+        /// <summary>
+        /// Fits the last framed character (head or body) and <see cref="ExtraFramePoints"/> again from the current
+        /// angles, without turning the character, and makes that the shot <see cref="ResetView"/> returns to.
+        /// </summary>
+        public void FrameAgain()
+        {
+            if (!_hasFraming) return;
+            if (_lastWasHead) FitSphere(_lastHeadCenter, _lastHeadRadius, _lastPadding);
+            else FitSphere(_lastBounds.center, _lastBounds.extents.magnitude, _lastPadding);
+            Apply();
             CaptureShot();
         }
 
@@ -133,9 +243,14 @@ namespace Samples.Shared
         {
             Frame(bounds, padding);
             _lastCharacter = character; // remember the character for ResetView / SetFraming
-            if (character == null) return;
+            Face(character);
+        }
 
-            Vector3 toCam = transform.position - character.position;
+        // Toward the orbit position, not the offset camera, so Front and Side stay square.
+        private void Face(Transform character)
+        {
+            if (character == null) return;
+            Vector3 toCam = OrbitPosition - character.position;
             toCam.y = 0f;
             if (toCam.sqrMagnitude > 1e-4f)
                 character.rotation = Quaternion.LookRotation(toCam.normalized);
@@ -151,12 +266,7 @@ namespace Samples.Shared
         /// </summary>
         public void FrameAndFaceHead(Bounds fullBounds, Transform character, Vector3 headCenter, float headRadius, float padding = 1.15f)
         {
-            Pivot = headCenter;
-            float radius = Mathf.Max(headRadius, 0.01f);
-            var cam = GetComponent<Camera>();
-            float fovDeg = cam != null ? cam.fieldOfView : 60f;
-            float fit = radius / Mathf.Tan(fovDeg * 0.5f * Mathf.Deg2Rad);
-            Distance = Mathf.Clamp(fit * padding, MinDistance, MaxDistance);
+            FitSphere(headCenter, headRadius, padding);
             Pitch = 4f; // small head-on tilt for an eye-level face shot
             Apply();
 
@@ -165,18 +275,15 @@ namespace Samples.Shared
             _lastCharacter = character;
             _lastHeadCenter = headCenter;
             _lastHeadRadius = headRadius;
+            _lastPadding = padding;
             CaptureShot();
-
-            if (character == null) return;
-            Vector3 toCam = transform.position - character.position;
-            toCam.y = 0f;
-            if (toCam.sqrMagnitude > 1e-4f)
-                character.rotation = Quaternion.LookRotation(toCam.normalized);
-            if (FaceFlip180)
-                character.rotation *= Quaternion.Euler(0f, 180f, 0f);
+            Face(character);
         }
 
-        /// <summary>Restore the initial framing shot (pivot/yaw/pitch/distance) captured by the last framing call.</summary>
+        /// <summary>
+        /// Restore the initial framing shot (pivot/yaw/pitch/distance) captured by the last framing call. When the
+        /// extra frame points were set or cleared since then, the shot is fitted again with the points there are now.
+        /// </summary>
         public void ResetView()
         {
             if (!_hasFraming) return;
@@ -184,10 +291,11 @@ namespace Samples.Shared
             Yaw = _shotYaw;
             Pitch = _shotPitch;
             Distance = _shotDistance;
-            Apply();
+            if (_lastHadExtras != (_extraFramePoints.Count > 0)) FrameAgain();
+            else Apply();
         }
 
-        /// <summary>Re-frame the remembered character as a tight head shot or the full body.</summary>
+        /// <summary>Re-frame the remembered character as a tight head shot or the full body (F key, framing toggle).</summary>
         public void SetFraming(bool useHead)
         {
             if (!_hasFraming) return;
@@ -305,6 +413,7 @@ namespace Samples.Shared
             _shotYaw = Yaw;
             _shotPitch = Pitch;
             _shotDistance = Distance;
+            _lastHadExtras = _extraFramePoints.Count > 0;
             _hasFraming = true;
         }
 
