@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using System.Globalization;
 using KhrCharacterDebug;
 using UnityEngine;
+using UnityGLTF.KhrCharacter;
 
 namespace Samples.Shared.SemanticDebug
 {
@@ -9,9 +11,11 @@ namespace Samples.Shared.SemanticDebug
     /// overlay keys under the samples' shortcut rules (never while typing in a field), follows the <c>H</c> hide-all
     /// state, and turns ordinary panel labels light grey while Debug mode is on. Every frame it solves this scene's
     /// layout (<see cref="PanelLayout"/>) and docks the panels on it: the scene panel and Inspect in the left column,
-    /// the Camera panel at the top-right of the free centre, the Debug panel in the right column. The views
-    /// themselves are the debug core's <see cref="KhrCharacterSemanticDebug"/>, added only when Debug mode is first
-    /// used here.
+    /// the Camera panel at the top-right of the free centre, the Debug panel in the right column. It gives the scene's
+    /// <see cref="OrbitCameraRig"/> the framing rect (the whole screen while Main Camera uses a file lens), the
+    /// Look-at overlay's points while that overlay draws, and states the camera offset in the core's
+    /// <see cref="KhrCharacterSemanticDebug.HostViewNote"/>. The views themselves are the debug core's
+    /// <see cref="KhrCharacterSemanticDebug"/>, added only when Debug mode is first used here.
     /// </summary>
     [DefaultExecutionOrder(190)]
     [DisallowMultipleComponent]
@@ -31,7 +35,18 @@ namespace Samples.Shared.SemanticDebug
         private Rect _dockedRight;
         private AssetInspectionPanel _inspect;
         private CameraControlPanel _camera;
+        private OrbitCameraRig _rig;
         private bool _panelsSearched;
+        private readonly List<Vector3> _overlayPoints = new List<Vector3>();
+        private bool _gazeWasOn;
+        private bool _refitForGaze;
+        private (bool Lens, int Centimetres, bool Gaze)? _noteKey;
+
+        /// <summary>True while the View bar's "More" block is open: the framing rect then starts under it.</summary>
+        public static bool MoreOpen { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetForPlaySession() => MoreOpen = false;
 
         /// <summary>The regions the first host solved this frame; the motion credit strip centres on them. Null while
         /// no host has docked.</summary>
@@ -97,11 +112,13 @@ namespace Samples.Shared.SemanticDebug
                 _panelsSearched = true;
                 _inspect = InScene<AssetInspectionPanel>();
                 _camera = InScene<CameraControlPanel>();
+                _rig = InScene<OrbitCameraRig>();
             }
             if (!TryLogicalScreen(out var screen)) return;
             var panel = Panel;
-            var regions = PanelLayout.Solve(screen.x, screen.y, panel != null && _core.Shown);
+            var regions = PanelLayout.Solve(screen.x, screen.y, panel != null && _core.Shown, MoreOpen);
             if (Hosts.Count > 0 && Hosts[0] == this) CurrentRegions = regions;
+            SyncFraming(regions);
 
             if (panel != null && regions.HasRight && (panel != _dockedPanel || regions.Right != _dockedRight))
             {
@@ -123,6 +140,52 @@ namespace Samples.Shared.SemanticDebug
             }
             if (_inspect != null) _inspect.Dock(AssetInspectionPanel.InterimRect(regions));
             if (_camera != null) _camera.Dock(CameraControlPanel.InterimRect(regions));
+        }
+
+        // Tab only changes the framing rect, so the rig eases its offset and never re-frames. The one re-frame is when
+        // the user turns the Look-at overlay on; turning it off leaves the shot until the next F or Reset.
+        private void SyncFraming(PanelRegions regions)
+        {
+            if (_rig == null) return;
+            bool lens = _core != null && _core.AppliedFileProjection;
+            _rig.SetFramingViewport(FramingMath.Viewport(regions, lens));
+            if (_core == null) return;
+
+            _core.OverlayPoints(DebugTool.Gaze, _overlayPoints);
+            _rig.SetExtraFramePoints(_overlayPoints);
+            if (_core.ShowGaze && !_gazeWasOn) _refitForGaze = true;
+            if (!_core.ShowGaze) _refitForGaze = false;
+            _gazeWasOn = _core.ShowGaze;
+            if (_refitForGaze && _core.OverlayDrawn(DebugTool.Gaze))
+            {
+                _refitForGaze = false;
+                if (_overlayPoints.Count > 0 && _rig.enabled) _rig.FrameAgain();
+            }
+
+            // While a camera-hint view holds Main Camera (rig off), the offset is not applied.
+            float metres = _rig.enabled ? _rig.WorldOffsetLength : 0f;
+            (bool Lens, int Centimetres, bool Gaze) key =
+                (lens, Mathf.RoundToInt(metres * 100f), GazeFollowsMainCamera(Panel != null ? Panel.Subject : null));
+            if (_noteKey == key) return;
+            _noteKey = key;
+            _core.HostViewNote = ViewNote(lens, metres, key.Gaze);
+        }
+
+        /// <summary>The POLICY sentence about the framing offset that the Camera hints and Look-at cards show.</summary>
+        public static string ViewNote(bool fileLens, float offsetMetres, bool gazeFollowsCamera)
+        {
+            if (fileLens) return "Framing offset is off while Main Camera uses the file lens.";
+            if (offsetMetres < 0.005f) return string.Empty;
+            string note = $"This app moves Main Camera {offsetMetres.ToString("0.00", CultureInfo.InvariantCulture)} m to keep the character clear of the panels.";
+            return gazeFollowsCamera ? note + " The gaze target moves with the camera." : note;
+        }
+
+        /// <summary>The subject's gaze adapter aims at Main Camera, so the framing offset moves its target too.</summary>
+        public static bool GazeFollowsMainCamera(GameObject subject)
+        {
+            var gaze = subject != null ? subject.GetComponentInChildren<GazeSolver>(true) : null;
+            return gaze != null && gaze.Mode == GazeSolver.LookAtMode.Camera
+                && (gaze.TargetCamera == null || gaze.TargetCamera == Camera.main);
         }
 
         // The logical screen is a sample canvas's size: the Screen size divided by the UI scale.
