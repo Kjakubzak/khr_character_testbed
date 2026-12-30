@@ -25,6 +25,8 @@ namespace KhrCharacterDebug
         public override DebugClass[] Badges => new[] { DebugClass.File, DebugClass.Derived, DebugClass.Policy };
 
         private KhrCharacterSemanticDebug _owner;
+        private FileFacts _file;
+        private GameObject _restore;
         private readonly Dictionary<CameraHint, (bool Ok, Matrix4x4 Frame)> _frames = new Dictionary<CameraHint, (bool, Matrix4x4)>();
         private float _framesTakenAt = float.NegativeInfinity;
         private Text _sampleRow;
@@ -36,6 +38,7 @@ namespace KhrCharacterDebug
         {
             _owner = owner;
             var file = KhrSourceJson.FactsFor(subject);
+            _file = file;
             var set = subject.GetComponentInChildren<CameraHintSet>(true);
             var hints = file != null ? file.CameraHints : null;
             if ((hints == null || hints.Count == 0) && (set == null || set.Hints.Count == 0))
@@ -76,12 +79,19 @@ namespace KhrCharacterDebug
                             $"subject point: node {fact.TargetNode} \"{file.NodeName(fact.TargetNode.Value)}\". It does not orient the camera (CAM:68-72).");
                     if (validCamera)
                     {
-                        var camera = file.Camera(fact.Camera.Value);
-                        ActionButton(block, "Apply this file projection to Main Camera (app adaptation)", () => ApplyProjection(camera, owner));
+                        int index = fact.Camera.Value;
+                        var camera = file.Camera(index);
+                        ActionButton(block, CameraHintAudit.UseLensLabel(index), () => ApplyProjection(index, camera, owner));
                     }
                 }
             }
             _sampleRow = ClassRow(body, DebugClass.Policy, string.Empty);
+            if (owner != null)
+                _restore = ActionButton(body, CameraHintAudit.RestoreLensLabel, () =>
+                {
+                    owner.RestoreLens();
+                    SlowRefresh();
+                });
             _mainLens = ClassRow(body, DebugClass.Policy, string.Empty);
             _viewMatrixRow = ClassRow(body, DebugClass.Policy, string.Empty);
             _hostNote = ClassRow(body, DebugClass.Policy, string.Empty);
@@ -111,22 +121,29 @@ namespace KhrCharacterDebug
             return go;
         }
 
-        private static void ApplyProjection(CameraFact camera, KhrCharacterSemanticDebug owner)
+        private void ApplyProjection(int index, CameraFact camera, KhrCharacterSemanticDebug owner)
         {
-            var cam = Camera.main;
-            if (cam == null || camera == null) return;
+            if (owner != null) owner.ApplyFileLens(index, camera);
+            else if (Camera.main != null && camera != null) ApplyLens(Camera.main, camera);
+            SlowRefresh();
+        }
+
+        /// <summary>Writes the file camera's projection, near and far planes to <paramref name="cam"/>.</summary>
+        internal static void ApplyLens(Camera cam, CameraFact camera)
+        {
             cam.orthographic = camera.Type == "orthographic";
             if (cam.orthographic) cam.orthographicSize = (float)(camera.Ymag ?? cam.orthographicSize);
             else if (camera.Yfov.HasValue) cam.fieldOfView = (float)(camera.Yfov.Value * Mathf.Rad2Deg);
             if (camera.Znear.HasValue) cam.nearClipPlane = (float)camera.Znear.Value;
             if (camera.Zfar.HasValue) cam.farClipPlane = (float)camera.Zfar.Value;
-            if (owner != null) owner.AppliedFileProjection = true;
         }
 
         public override void SlowRefresh()
         {
             if (_sampleRow == null) return;
-            _sampleRow.text = CameraHintAudit.SampleProjection(_owner != null && _owner.AppliedFileProjection).Text;
+            int? applied = _owner != null && _owner.AppliedFileProjection ? _owner.AppliedFileCamera : null;
+            _sampleRow.text = CameraHintAudit.SampleProjection(applied, applied.HasValue ? CameraHintAudit.CameraName(_file, applied.Value) : null).Text;
+            if (_restore != null && _restore.activeSelf != applied.HasValue) _restore.SetActive(applied.HasValue);
             var cam = Camera.main;
             _mainLens.text = cam == null ? "No Main Camera in this scene"
                 : (cam.orthographic ? $"Main Camera lens: orthographic, size {cam.orthographicSize.ToString("0.000", CultureInfo.InvariantCulture)}"

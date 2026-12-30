@@ -52,22 +52,65 @@ namespace KhrCharacterDebug
         /// <summary>The suppression target the graph highlights; per host, cleared when the subject changes.</summary>
         internal int SuppressionFocus = -1;
 
-        /// <summary>Whether this host's camera view applied a file projection to Main Camera.</summary>
+        /// <summary>Whether the Camera hints card applied a file lens to Main Camera.</summary>
         public bool AppliedFileProjection
         {
             get => _appliedFileProjection;
-            internal set
-            {
-                if (_appliedFileProjection == value) return;
-                _appliedFileProjection = value;
-                ProjectionChanged?.Invoke();
-            }
+            internal set => SetProjection(value, value ? AppliedFileCamera : null);
         }
+
+        /// <summary>The index of the file camera whose lens Main Camera uses, or null.</summary>
+        public int? AppliedFileCamera { get; private set; }
 
         private bool _appliedFileProjection;
 
-        /// <summary>Raised when <see cref="AppliedFileProjection"/> changes.</summary>
+        /// <summary>Raised when <see cref="AppliedFileProjection"/> or <see cref="AppliedFileCamera"/> changes.</summary>
         public event Action ProjectionChanged;
+
+        private Camera _savedLensCamera;
+        private (bool Orthographic, float Size, float Fov, float Near, float Far)? _savedLens;
+
+        private void SetProjection(bool applied, int? camera)
+        {
+            if (_appliedFileProjection == applied && AppliedFileCamera == camera) return;
+            _appliedFileProjection = applied;
+            AppliedFileCamera = camera;
+            ProjectionChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Gives Main Camera the lens of file camera <paramref name="index"/>. The first apply saves Main Camera's own
+        /// lens for <see cref="RestoreLens"/>; a second apply (another file camera) does not save again.
+        /// </summary>
+        internal void ApplyFileLens(int index, CameraFact camera)
+        {
+            var cam = Camera.main;
+            if (cam == null || camera == null) return;
+            if (!_appliedFileProjection || _savedLens == null)
+            {
+                _savedLensCamera = cam;
+                _savedLens = (cam.orthographic, cam.orthographicSize, cam.fieldOfView, cam.nearClipPlane, cam.farClipPlane);
+            }
+            CameraHintsView.ApplyLens(cam, camera);
+            SetProjection(true, index);
+        }
+
+        /// <summary>Writes back the lens saved by the first <see cref="ApplyFileLens"/> and clears the applied state.</summary>
+        internal void RestoreLens()
+        {
+            if (_savedLens.HasValue && _savedLensCamera != null)
+            {
+                var lens = _savedLens.Value;
+                _savedLensCamera.orthographic = lens.Orthographic;
+                _savedLensCamera.orthographicSize = lens.Size;
+                _savedLensCamera.fieldOfView = lens.Fov;
+                _savedLensCamera.nearClipPlane = lens.Near;
+                _savedLensCamera.farClipPlane = lens.Far;
+            }
+            _savedLens = null;
+            _savedLensCamera = null;
+            SetProjection(false, null);
+        }
 
         /// <summary>
         /// A host sentence about how the app moves Main Camera. It shows as a POLICY row on the Camera hints card and,
