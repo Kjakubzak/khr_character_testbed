@@ -26,8 +26,13 @@ namespace Samples.Shared
         private Slider _fov;
         private bool _headFraming;
 
-        /// <summary>True while this scene's "Hide other UI" is on; the semantic Debug host hides its canvas too.</summary>
-        public static bool OtherUiHidden { get; set; }
+        /// <summary>True while this scene's "Hide other UI" is on: every other panel, the Semantic debug panel included,
+        /// is user-hidden in <see cref="UiVisibility"/>.</summary>
+        public static bool OtherUiHidden
+        {
+            get => UiVisibility.OthersHidden(UiVisibility.CameraPanel);
+            set => UiVisibility.SetOthersHidden(UiVisibility.CameraPanel, value);
+        }
 
         /// <summary>The docked panel, or null in a scene without an orbit camera.</summary>
         public RectTransform Panel => _ui != null ? _ui.Panel : null;
@@ -44,6 +49,7 @@ namespace Samples.Shared
             if (_rig == null) return; // no orbit camera in this scene -> nothing to control
 
             _ui = DemoUiBuilder.Create("Camera", new Vector2(300f, 470f));
+            _ui.VisibilityId = UiVisibility.CameraPanel;
             DockRight(_ui);
 
             _yaw = _ui.AddSlider("Orbit (Yaw)", v => { _rig.Yaw = v; _rig.Apply(); }, -180f, 180f, WrapYaw(_rig.Yaw));
@@ -94,15 +100,9 @@ namespace Samples.Shared
             if (_panY != null) _panY.SetValueWithoutNotify(Mathf.Clamp(offset.y, -PanRange, PanRange));
         }
 
-        // Toggle every OTHER demo panel (the controller's control panel, expression panel, etc.) for a clean view,
-        // keeping this camera panel visible. Includes inactive objects so re-showing works after hiding.
-        public void HideOtherUi(bool hide)
-        {
-            OtherUiHidden = hide;
-            foreach (var panel in Object.FindObjectsByType<DemoUiBuilder>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                if (panel != null && panel != _ui)
-                    panel.gameObject.SetActive(!hide);
-        }
+        // Hides every OTHER panel (the scene's panel, Inspect, the Semantic debug panel) for a clean view, keeping this
+        // camera panel visible.
+        public void HideOtherUi(bool hide) => OtherUiHidden = hide;
 
         private static float WrapYaw(float yaw) => Mathf.Repeat(yaw + 180f, 360f) - 180f;
 

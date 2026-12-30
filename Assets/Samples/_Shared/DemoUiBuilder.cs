@@ -21,6 +21,32 @@ namespace Samples.Shared
         /// <summary>The root panel RectTransform (top-left by default); expose it so callers can re-dock the panel.</summary>
         public RectTransform Panel { get; private set; }
 
+        /// <summary>Shows or hides the whole panel as <see cref="UiVisibility"/> says; the panel is never deactivated.</summary>
+        public CanvasGroup Group { get; private set; }
+
+        private string _visibilityId = UiVisibility.ScenePanel;
+
+        /// <summary>The panel's id in <see cref="UiVisibility"/>; every builder is a scene panel unless its owner says otherwise.</summary>
+        public string VisibilityId
+        {
+            get => _visibilityId;
+            set
+            {
+                _visibilityId = value;
+                ApplyVisibility();
+            }
+        }
+
+        private void OnEnable()
+        {
+            UiVisibility.Changed += ApplyVisibility;
+            ApplyVisibility();
+        }
+
+        private void OnDisable() => UiVisibility.Changed -= ApplyVisibility;
+
+        private void ApplyVisibility() => UiVisibility.Apply(Group, _visibilityId);
+
         /// <summary>The size of a panel created without one: every scene's own panel, top-left.</summary>
         public static readonly Vector2 DefaultPanelSize = new Vector2(340f, 480f);
 
@@ -80,6 +106,8 @@ namespace Samples.Shared
             var scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
             gameObject.AddComponent<GraphicRaycaster>();
+            Group = gameObject.AddComponent<CanvasGroup>();
+            ApplyVisibility();
 
             // Root panel, pinned to the top-left.
             var panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
